@@ -17,7 +17,7 @@ At a fast pace, ARKit sometimes loses the face early in the descent and only fin
 
 The first phase is JavaScript plus a migration, so it can ship over the air.
 
-A closer look at the traces shows that face tracking stops at about 7 in (17–18 cm) for every tester, and only picks the face up again around 18 in (46 cm) on the way up. Because of that floor, a rep can only grade Full if the face is still tracked within about 2 in (5 cm) of where tracking gives out. The RFC therefore also plans how to use the TrueDepth sensor's raw depth map, which measures distance without needing to recognize a face. The recommended approach is a hybrid: the face mesh calibrates which part of the depth map is the user's face, and the app follows that region in raw depth when the mesh drops. Before anything is built, a small spike on one dev build measures it on real push-ups. The real version would need a new build, and would carry the earlier sample-rate fix with it. A production experiment the same morning, in which Sunny went slowly until his nose touched the phone and then did six fast reps, matches the 7 in (17–18 cm) floor and shows the proximity sensor did not fire even on a nose touch.
+A closer look at the traces shows that face tracking stops at about 7 in (17–18 cm) for every tester, and only picks the face up again around 18 in (46 cm) on the way up. Today's scoring scale runs down to a floor of 0.08 m (3.1 in) that the phone never reaches, so a rep can only grade Full if the face is still tracked within about 2 in (5 cm) of where tracking gives out. Sunny confirmed that scoring should be based on the face anchor's distance, so the RFC proposes framing the scale in anchor terms: from each person's calibrated top anchor distance down to a reachable anchor bottom near that ~7 in (17–18 cm) limit. The RFC therefore also plans how to use the TrueDepth sensor's raw depth map, which measures distance without needing to recognize a face. The recommended approach is a hybrid: the face mesh calibrates which part of the depth map is the user's face, and the app follows that region in raw depth when the mesh drops. Before anything is built, a small spike on one dev build measures it on real push-ups. The real version would need a new build, and would carry the earlier sample-rate fix with it. A production experiment the same morning, in which Sunny went slowly until his nose touched the phone and then did six fast reps, matches the 7 in (17–18 cm) floor and shows the proximity sensor did not fire even on a nose touch.
 
 ## Problem and evidence
 
@@ -91,7 +91,7 @@ What this shows:
 
 - **Face tracking has a floor at about 7 in (17–18 cm), the same for everyone.** Every tester's closest tracked distance is 6.7–7.1 in (17.1–18.1 cm), even though their top positions differ by 4.5 in (11 cm). Half of all losses start under 8 in (20.3 cm). A floor that is fixed in distance rather than relative to each person's top looks like a sensing limit, not how people move. Whether it is ARKit's range, the face partly leaving the camera's view, or the head tilting is unverified.
 - **Once lost, the face is only found again much farther away.** The median reacquire is around 18 in (46 cm), and almost never under 10 in (25 cm). Losing the face takes a moment at the bottom; finding it again waits until the face is most of the way back up. That is the skip on the way up in every tester's chart.
-- **The detector can never measure a deep rep.** With today's floor setting of 0.08 m (3.1 in), the deepest depth ratio tracked in any of the 47 sets is 0.81, and Full needs 0.70. Depending on a tester's top, the Full line sits at about 7.6–8.9 in (19–23 cm) from the anchor, so a rep only grades Full if the face is still tracked within about 0.7–1.9 in (2–5 cm) of the tracking floor. That supports Sunny's sense that Full reps are hard to get because of face loss.
+- **The scale reaches below anything the phone measures.** With today's floor setting of 0.08 m (3.1 in), the deepest depth ratio tracked in any of the 47 sets is 0.81, and Full needs 0.70. Depending on a tester's top, the Full line sits at about 7.6–8.9 in (19–23 cm) from the anchor, so a rep only grades Full if the face is still tracked within about 0.7–1.9 in (2–5 cm) of the tracking floor. That supports Sunny's sense that Full reps are hard to get because of face loss.
 - **T5 (the #82 reporter) is the outlier.** 63% of T5's losses start at 10 in (25 cm) or farther, against 1–2% for T4 and T6. Those early losses happen well inside the range where the sensor works for everyone else, which is the case raw depth could cover.
 
 Limits of this data:
@@ -128,7 +128,7 @@ What this shows:
 - **On a slow descent, the face is found again while still low.** Reacquire on reps 1–5 is 8.5–10.9 in (21.6–27.6 cm), not back at the top. The long 1.7–2.5 s gaps are the hold at the bottom, plus the start of a slow ascent. Once the face is back, the rest of the way up is tracked.
 - **On a fast descent, the face is only found again at the top.** Reacquire on reps 6–11 is 17.4–19.5 in (44.2–49.5 cm), at or above the 18.5 in (46.9 cm) top, after a 500–700 ms gap. That is the usual skip on the way up.
 - **The fast reps all counted because the face was lost late, not early.** Last tracked distances, 6.9–9.1 in (17.5–23.1 cm), are well past the 13.9 in (35.2 cm) count line, so the detector already had a deep enough sample. This is the common pattern from the staging sets, not Jesse's early-loss misses (those drop at 10 in / 25 cm or farther, before the count line). Sunny's fast pace here (about 0.63–0.70 s per rep, except the first at 0.95 s) is as fast as, or faster than, Jesse's, and still counted. Pace alone is not the problem; *where* tracking drops is.
-- **Full vs Good lines up with how close tracking got, not with whether the nose touched.** The five slow reps graded Full because their last tracked samples, and their recorded bottoms, sat at or past the 7.7 in (19.7 cm) Full line. The six fast reps graded Good (61–66%) because their recorded bottoms were 8.3–9.1 in (21.1–23.1 cm), just short of Full. Some 10 Hz buckets on the fast reps were actually closer than that (rep 7's last bucket is 6.9 in / 17.5 cm, which would be Full), but the detector's smoothed bottom stayed shallower. Whether those fast reps also went all the way to the phone is unknown; the true bottom is not in the trace. This is the "Full is hard to get" effect: at this top height, a Full grade needs the face to stay tracked to within about 1 in (2–3 cm) of the tracking floor, and a fast ascent can lose the face before that sample is settled.
+- **Full vs Good lines up with how close tracking got, not with whether the nose touched.** The five slow reps graded Full because their last tracked samples, and their recorded bottoms, sat at or past the 7.7 in (19.7 cm) Full line. The six fast reps graded Good (61–66%) because their recorded bottoms were 8.3–9.1 in (21.1–23.1 cm), just short of Full. Some 10 Hz buckets on the fast reps were actually closer than that (rep 7's last bucket is 6.9 in / 17.5 cm, which would be Full), but the detector's smoothed bottom stayed shallower. Whether those fast reps also went all the way to the phone is unknown; the true bottom is not in the trace. This is the "Full is hard to get" effect: at this top height, a Full grade needs the face to stay tracked to within about 1 in (2–3 cm) of the tracking floor, and a fast ascent can lose the face before that sample is settled. On an anchor-based scale (next section) these same reps would all grade Full.
 
 Limits: one person, one phone, one set; 10 Hz bucket means, with some gap buckets omitted (the usual trace shape); nose-on-phone is Sunny's report, not a measured distance; `proximity_available` is unset.
 
@@ -146,7 +146,7 @@ Limits: one person, one phone, one set; 10 Hz bucket means, with some gap bucket
 **Non-goals**
 
 - Replacing ARKit face tracking. Phase 3 adds depth inside the same ARKit session. A second camera pipeline (option D) is only a fallback.
-- Changing the depth thresholds (`minCountRatio`, `topZoneRatio`, `fullRatio`, `goodRatio`) or the minimum rep interval in phase 1. The floor setting is a separate decision (open question 7). In these traces the tops between reps always come back into the top zone, and the 400 ms debounce never blocks a real rep at these paces.
+- Changing the depth thresholds (`minCountRatio`, `topZoneRatio`, `fullRatio`, `goodRatio`) or the minimum rep interval in phase 1. The scoring scale (the anchor-based bottom, proposal section 5) is a separate decision with its own config row (open question 7). In these traces the tops between reps always come back into the top zone, and the 400 ms debounce never blocks a real rep at these paces.
 - Re-scoring past sets or frozen challenge results.
 - Recording the device model (a separate privacy and product question).
 - A coaching feature that tells people to slow down.
@@ -194,6 +194,28 @@ If `faceSampleHz` in phase 1 shows rates well below 30 Hz, or shows that fast se
 - Stamp each sample with the ARKit frame time converted to wall-clock, not the time the event was sent, so timing is not affected by bridge delays.
 
 This changes the native fingerprint and needs a new build. It is not part of phase 1. If phase 3 (TrueDepth) goes ahead, this ships in the same build. No build starts without Sunny's OK (open question 4).
+
+### 5. Scoring scale in anchor terms (database config)
+
+Sunny confirmed that scoring is based on the **face anchor's distance**, the same number the phone and the traces use. It is not skin distance, and it is not the 0.08 m floor, which is a distance the phone never measures.
+
+- **Top:** the person's calibrated top, as an anchor distance (Sunny's production set: 18.5 in / 46.9 cm).
+- **Bottom:** a reachable anchor bottom near the tracking limit. In the 47 staging sets the closest tracked anchor distance is 6.7–7.1 in (17.1–18.1 cm) per tester, and 6.8 in (17.2 cm) in Sunny's nose-touch set. A starting value of about 7 in (about 17.8 cm) would be confirmed from the spike and more data before it is set.
+- **Depth ratio:** (top − anchor distance) ÷ (top − anchor bottom), as today, with the anchor bottom in place of `floor_distance_m`. It is one new `detector_configs` row, so past sets keep their grades. `depth_ratio()` and `rep_metrics` need no logic change.
+- **Stays consistent with TrueDepth.** If phase 3 follows the face region in raw depth, the calibration offset converts those readings back to anchor distance, so the scale means the same thing for either signal and no reading ever has to be "skin" distance.
+
+What it would change, using the same thresholds (Full 0.70, Good 0.45, count 0.30, top zone 0.20) on Sunny's set (top 18.5 in / 46.9 cm):
+
+| Line | Today (floor 3.1 in / 8 cm) | Anchor scale (bottom about 7 in / 17.8 cm) |
+| --- | --- | --- |
+| Full | 7.7 in (19.7 cm) | 10.4 in (26.5 cm) |
+| Good | 11.6 in (29.4 cm) | 13.3 in (33.8 cm) |
+| Count | 13.9 in (35.2 cm) | 15.0 in (38.2 cm) |
+| Top zone | 15.4 in (39.1 cm) | 16.2 in (41.1 cm) |
+
+Sunny's reps: slow reps 1–5 grade 0.95–1.01 (today 0.71–0.75, Full), fast reps 6–11 grade 0.82–0.89 (today 0.61–0.66, Good), so all 11 would be Full. Across the 845 staging reps with a recorded bottom, 781 (92%) would be Full, 57 Good, and 7 Shallow, against 360 Full (43%), 453 Good, and 32 Shallow today. The median ratio moves from 0.69 to 0.90, and 6 reps would land just over 1.0 (the most is 1.01).
+
+So moving only the bottom changes more than reachability. The 0.70 / 0.45 / 0.30 / 0.20 thresholds were chosen against the old scale, and on the anchor scale they would make Full almost automatic, and bring the count line and top zone about 1 in (2–3 cm) closer to the top, which could count smaller dips and shakes. The thresholds should be re-chosen with the scale, as one new config row, before it applies to new sets. This is the main decision in open question 7. Phase 1's detector keeps today's config until then.
 
 ### Where the logic lives
 
@@ -293,13 +315,13 @@ TrueDepth is the front sensor system that runs Face ID. It projects more than 30
 
 ## Options for a better distance signal
 
-| | A. Face tracking + gap bridging (phase 1) | B. Nearest object in raw depth | C. Hybrid: face mesh calibrates, depth follows | D. AVFoundation depth + Vision face box | E. Move the scoring floor |
+| | A. Face tracking + gap bridging (phase 1) | B. Nearest object in raw depth | C. Hybrid: face mesh calibrates, depth follows | D. AVFoundation depth + Vision face box | E. Anchor-based scoring scale |
 | --- | --- | --- | --- | --- | --- |
 | New build | No (OTA) | Yes | Yes | Yes, and a rewrite of the camera code | No (database config) |
 | Signal rate | About 30 Hz face (60 Hz possible) | 15 Hz in ARKit (Apple's figure) | 30–60 Hz face, 15 Hz depth | 30 Hz depth | Unchanged |
 | Early losses in the descent (T5) | Inferred, not measured | Measured | Measured | Measured | No help |
 | The skip on the way up | Bridged visually | Measured once back in depth range | Measured once back in depth range | Measured | No help |
-| Sees closer than the face-tracking floor | No | Maybe, down to the sensor's limit (unverified) | Maybe, down to the sensor's limit (unverified) | Maybe | No, but makes Full reachable within what is seen |
+| Sees closer than the face-tracking floor | No | Maybe, down to the sensor's limit (unverified) | Maybe, down to the sensor's limit (unverified) | Maybe | No, but scores within what is seen, in anchor terms |
 | Risk of following the wrong thing | None | High: hands, arms, chest, hat brim | Low: locked to the region the mesh said is the face | Medium | None |
 | Keeps the face mesh view and setup guidance | Yes | Yes | Yes | No (they depend on ARKit) | Yes |
 
@@ -307,7 +329,7 @@ TrueDepth is the front sensor system that runs Face ID. It projects more than 30
 - **B** is Sunny's idea in its simplest form. The nearest valid pixel in a push-up is often a hand or forearm near the phone, or hair. Without knowing which pixels are the user's face, it is easy to follow the wrong thing.
 - **C** answers the calibration question with a yes. The mesh tells us exactly which depth pixels are the face and how depth readings relate to today's distance, so the detector keeps one signal in the same units, and the database thresholds keep their meaning.
 - **D** is the fallback if ARKit's depth rate is too slow for fast reps. It drops ARKit, so the face mesh view and pose guidance would need replacing.
-- **E** is about scoring, not counting. The data shows the scale runs to 0.08 m, a distance the phone never sees, so Full sits close to the tracking floor. Moving the floor is a scoring decision for the database (open question 7).
+- **E** is about scoring, not counting. The scale runs to 0.08 m, a distance the phone never sees, so Full sits close to the tracking floor. Re-basing it on a reachable anchor bottom (proposal section 5) is a database decision and combines with any of A–D (open question 7).
 
 **Recommendation:** keep phase 1 (A) as planned. Run a small spike on one dev build to measure B and C on real push-ups. If the spike passes, build C, with D only if the 15 Hz rate turns out to be the limit.
 
@@ -333,7 +355,7 @@ TrueDepth is the front sensor system that runs Face ID. It projects more than 30
 
 - **Native (Swift):** turns each depth frame into one distance plus its source and quality numbers. No depth image leaves the module, and none is stored or uploaded, which matches the camera permission text.
 - **Phone (JavaScript):** `RepDetector` consumes that signal as it does today. Counting has to happen live on the phone.
-- **Database:** stays the judge. It stores which source each rep's bottom came from and decides in `rep_metrics` how depth-sourced bottoms score and what counts as plausible (for example, a depth bottom must appear in the trace, like `not_in_trace` today). Thresholds and the floor stay in `detector_configs`.
+- **Database:** stays the judge. It stores which source each rep's bottom came from and decides in `rep_metrics` how depth-sourced bottoms score and what counts as plausible (for example, a depth bottom must appear in the trace, like `not_in_trace` today). Thresholds and the anchor-based top-to-bottom scale stay in `detector_configs`.
 
 ### Data model, sketched for phase 3
 
@@ -342,7 +364,7 @@ Final shapes are settled in an update to this RFC after the spike. All additive:
 - `set_traces` gains a per-point source array, parallel to `distance_m` (null for older apps).
 - `reps.bottom_source` (`face` or `depth`, null for older apps).
 - `sets.depth_sample_hz` and the calibration offset.
-- A new `detector_configs` row for the hybrid signal, with its own floor, so older sets keep their scoring.
+- A new `detector_configs` row for the hybrid signal, with the anchor-based bottom and thresholds, so older sets keep their scoring.
 
 ### Spike: measure before building (phase 2)
 
@@ -382,7 +404,7 @@ An on-screen debug view draws the projected mesh over the depth map, so the test
 
 - If the depth rate is the only failure, look at D.
 - If depth goes blank as early as face tracking and comes back no sooner, stop the TrueDepth path and keep A.
-- Either way, the measured nearest distance informs open question 7 (the floor).
+- Either way, the measured closest anchor distance, from both the still and moving comparisons, informs the anchor bottom in open question 7.
 
 ### Risks
 
@@ -401,7 +423,7 @@ An on-screen debug view draws the projected mesh over the depth map, so the test
 1. **Phase 1, over the air (JavaScript and a migration):** gap bridging, judging depth on raw samples, full gaps in the trace, `face_sample_hz`. It ships whatever the spike finds, and stays the fallback layer afterward.
 2. **Phase 2, the spike (one dev build, throwaway):** measures options B and C on real push-ups. It can run alongside phase 1.
 3. **Phase 3, a native build (after the spike passes and Sunny agrees):** the hybrid depth signal (C), together with the frame-throttle and timestamp fix from proposal section 4, so both ride one build. Version bump, then the data model changes above.
-4. **The floor (open question 7):** a database config change, timed by Sunny's answer.
+4. **The scoring scale (proposal section 5, open question 7):** a database config row, timed by Sunny's answer. It does not need a build.
 
 ## Rollout and migration
 
@@ -443,9 +465,9 @@ An on-screen debug view draws the projected mesh over the depth map, so the test
 6. **If the spike passes, which approach should phase 3 build?**
    - Options: C, hybrid (face mesh calibrates, depth follows the face region); B, nearest object in raw depth; D, AVFoundation depth with a Vision face box (drops ARKit)
    - Recommended: C. It keeps ARKit, the mesh view, and today's units, and it locks onto the face instead of whatever is nearest. D only if the depth rate is the problem.
-7. **The scoring floor sits at 0.08 m (3.1 in), but face tracking never sees closer than about 7 in (17–18 cm).** That makes Full hard to reach. Should new sets use a floor that matches what the phone can measure?
-   - Options: set it after the spike, for whichever signal ships; set it now to the face-tracking floor, with phase 1; keep 0.08 m
-   - Recommended: after the spike. It is a scoring change, best set once for the signal that ships, and it would go in a new `detector_configs` row so past sets keep their grades. If waiting feels too long, setting it now is safe for the same reason.
+7. **Scoring is based on the face anchor distance (confirmed). What anchor bottom and thresholds should the scale use?** Today's scale runs from the top to a 0.08 m (3.1 in) floor the phone never reaches. Moving the bottom to about 7 in (17.8 cm) alone would grade 92% of staging reps Full, so the thresholds need to move with it.
+   - Options: re-base now with phase 1, bottom about 7 in (17.8 cm), with thresholds re-chosen from the staging data; wait for the spike, then set bottom and thresholds once for the signal that ships; keep 0.08 m
+   - Recommended: wait for the spike, then set the bottom and thresholds together as one new `detector_configs` row so past sets keep their grades. If waiting feels too long, doing it now with phase 1 is safe for the same reason, as long as the thresholds are re-chosen with the bottom.
 8. **Who runs the spike?**
    - Options: Sunny and Jesse; Sunny, Jesse, and one tester with a different iPhone
    - Recommended: Sunny, Jesse, and one more tester with a different iPhone model, with the models noted in the test notes, not recorded by the app.
@@ -460,4 +482,5 @@ An on-screen debug view draws the projected mesh over the depth map, so the test
 | 2026-11-28 | Write the RFC from issue #82 (Jesse's report). Status: Draft. | Saturday RFC review |
 | 2026-11-28 | Add tracking-range evidence from staging traces and a TrueDepth plan (options, face-mesh calibration, spike, phases), at Sunny's request. A new build is acceptable for this. | Sunny |
 | 2026-11-28 | Add a production case study of Sunny's 11-rep experiment (slow nose-touch reps, then fast reps). Read-only; nothing copied off production. | Sunny |
+| 2026-11-28 | Scoring is based on the face anchor distance, not skin distance or the 0.08 m floor. Frame the scale from calibrated top to a reachable anchor bottom near ~7 in. Bottom and thresholds still to be chosen (question 7). | Sunny |
 | 2026-11-28 | Note that trace distances are to the face anchor, not the skin, after Sunny saw the mesh track close during calibration. Add a close-and-still vs close-and-moving comparison to the spike. | Sunny |

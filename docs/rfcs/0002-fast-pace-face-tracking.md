@@ -399,7 +399,7 @@ An on-screen debug view draws the projected mesh over the depth map, so the test
 3. **Can we check in anonymized copies of Jesse's traces as test fixtures?** They contain only times and distances, with user and set ids removed.
    - Options: yes, anonymized; synthetic traces only
    - Recommended: yes, anonymized. Real fast-set traces are the best regression test for this bug.
-4. **If phase 1 data shows a low sample rate, may we do the native fix (phase 2) with a new build?**
+4. **If phase 1 data shows a low sample rate, may we do the native sample-rate fix (proposal section 4) with a new build?**
    - Options: yes, if the data shows it; not now
    - Recommended: if phase 3 goes ahead, include it in that build so it costs no extra build. Otherwise decide after phase 1, with the `face_sample_hz` numbers in hand. This RFC does not start a build.
 5. **May we run the TrueDepth spike on one development build?** It is a throwaway branch that logs depth against face distance to a file on the phone, and is never merged. It uses one of the 15 builds this month.

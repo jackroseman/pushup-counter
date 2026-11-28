@@ -1,0 +1,22 @@
+# RFC 0002, Appendix B: TrueDepth research
+
+Part of [RFC 0002](0002-fast-pace-face-tracking.md). Apple documentation and credible sources, with anything we could not confirm marked **unverified**.
+
+## What the research says
+
+| Property | What we found | Source |
+| --- | --- | --- |
+| Depth map size | 640×480 for a 4:3 video format, 640×360 for 16:9. The map covers the whole field of view of the color image. | Apple, [WWDC 2018 session 503](https://nonstrict.eu/wwdcindex/wwdc2018/503/) |
+| Rate, AVFoundation stream | 30 frames per second, registered to the video stream. Depth rate follows the video rate, and may be lower if the system cannot keep up. | WWDC 2018 session 503; [activeDepthDataFormat](https://apple-docs.everest.mt/docs/avfoundation/avcapturedevice/activedepthdataformat/) |
+| Rate, inside ARKit face tracking | Depth arrives as `ARFrame.capturedDepthData` at 15 Hz, while the color image and face tracking run at 60 Hz. Frames without fresh depth have `nil`. The 15 Hz figure is from Apple's 2017 talk; whether newer iPhones differ is **unverified**. | [capturedDepthData](https://developer.apple.com/documentation/arkit/arframe/captureddepthdata); [Face Tracking with ARKit tech talk](https://developer.apple.com/videos/play/tech-talks/601/) |
+| Closest usable distance | No depth values below about 140–150 mm (5.5–5.9 in) on an iPhone X. Usable from 150 mm (5.9 in). Readings were noisier up to about 300 mm (11.8 in). Newer models are **unverified**. | [Breitbarth et al. 2019, SPIE](https://doi.org/10.1117/12.2530544) |
+| Recommended range | 250–500 mm (9.8–19.7 in) for Face ID, attributed to Apple by Beltrán et al. We did not find Apple's own page for this, so treat it as **unverified**. | Beltrán et al. 2025 |
+| Far range | Detects objects up to about 5 m. | WWDC 2018 session 503 |
+| Noise | On flat test targets, the spread of points grew from 0.29 mm at 175 mm to 0.74 mm at 450 mm (6.9 to 17.7 in). Depth error grows with the square of distance. Static lab targets, not a moving face. | Beltrán et al. 2025; WWDC 2018 session 503 |
+| Holes | Pixels with no reading are 0, not a distance. Holes come from dark or shiny materials, hair, and parallax shadows between the projector and the camera. AVFoundation's filtering (on by default) fills holes from the color image and smooths over time. For measurement, Apple suggests raw data and not averaging zeros in. | WWDC 2018 session 503; [isDepthDataFiltered](https://apple-docs.everest.mt/docs/avfoundation/avdepthdata/isdepthdatafiltered/) |
+| Field of view | Same as the front color camera's image. We did not find a published angle. The spike reads it from the depth data's camera calibration. | WWDC 2018 session 503 |
+| Rear depth | `ARFrame.sceneDepth` is the rear LiDAR scanner only, so it does not apply. | [sceneDepth](https://developer.apple.com/documentation/arkit/arframe/scenedepth) |
+| Face mesh | `ARFaceGeometry` is a mesh of 1,220 vertices (a third-party count; Apple's docs do not state it), placed relative to the face anchor. | [ARFaceAnchor](https://developer.apple.com/documentation/arkit/arfaceanchor); [Oxford Echoes](https://www.oxfordechoes.com/ios-arkit-face-tracking-vertices/) |
+| Heat and battery | iOS reports a depth-module temperature factor. As pressure rises, depth quality may degrade, and Apple's advice is to lower the depth frame rate. Depth delivery can also lower the video frame rate to stay sustainable. ARKit face tracking already runs the sensor, so the extra cost would be our own processing, which is **unmeasured**. | [depthModuleTemperature](https://developer.apple.com/documentation/avfoundation/avcapturedevice/systempressurestate-swift.class/factors-swift.struct/depthmoduletemperature); activeDepthDataFormat; [activeDepthDataMinFrameDuration](https://apple-docs.everest.mt/docs/avfoundation/avcapturedevice/activedepthdataminframeduration/) |
+| Devices | The app targets iOS 26, which runs on iPhone 11 and later and on iPhone SE (2nd and 3rd generation). The SE models have Touch ID, not TrueDepth. Since iOS 14, ARKit face tracking also runs on devices without TrueDepth, but depth data comes only from the TrueDepth camera, so on an SE we would get none. | [Apple: iOS 26 compatibility](https://support.apple.com/en-us/123705); [ARFaceTrackingConfiguration](https://developer.apple.com/documentation/arkit/arfacetrackingconfiguration); capturedDepthData |
+

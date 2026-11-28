@@ -1,6 +1,6 @@
 ---
 rfc: 2
-title: "Count fast reps when face tracking drops"
+title: "Count fast reps, score by face-anchor distance, and replay head movement"
 status: Draft
 author: "Grok Bot"
 created: 2026-11-28
@@ -9,15 +9,19 @@ issues: [82]
 owner: "Sunny (Jack Roseman)"
 ---
 
-# RFC 0002: Count fast reps when face tracking drops
+# RFC 0002: Count fast reps, score by face-anchor distance, and replay head movement
 
 ## Summary
 
-At a fast pace, ARKit sometimes loses the face early in the descent and only finds it again near the top. The rep detector only counts a rep if a *tracked* sample reached the count depth, so those reps are thrown away as shallow dips. This RFC proposes counting a rep through a short tracking gap when the face was clearly on its way down and comes back at the top. The database records that the depth was inferred and decides how such reps score. The RFC also proposes judging depth on raw samples as well as the smoothed one, recording the real sample rate and full gaps in the trace, and drawing short gaps on the live chart instead of breaking the line.
+Issue #82 started as "fast reps get missed when ARKit loses the face." Looking into it showed a bigger picture, and Sunny asked to fold it all into this one RFC. It now covers five connected things, with the **scoring scale as the core**:
 
-The first phase is JavaScript plus a migration, so it can ship over the air.
+1. **Count through a short tracking gap** (the original bug). The rep detector only counts a rep if a *tracked* sample reached the count depth, so a fast rep whose face is lost early gets thrown away. The detector would count it when the face was clearly heading down and comes back at the top, and the database records that the depth was inferred.
+2. **Score on the face anchor's distance (the core).** Face tracking stops at about 7 in (17–18 cm) for every tester, but today's scale runs to a 0.08 m (3.1 in) floor the phone never reaches. Sunny confirmed that scoring is based on the face anchor's distance, so the scale would run from each set's calibrated top to a shared reachable anchor bottom near that limit. It is one new `detector_configs` row, with no build.
+3. **Record head movement.** Log the anchor's 3D position and its pitch, yaw, and roll with each trace sample, so we can see how the head moves and test why the face is lost (the chin-tuck theory). Numbers only, no camera images or face mesh.
+4. **Replay a set.** A new Replay component on Set details plays the head path back at the pace it was recorded, with play, pause, and scrub, with rep markers and grades from the database. The mockup is below.
+5. **Use TrueDepth's raw depth** (hybrid with the face mesh) to keep measuring when the face is lost, after a small throwaway spike on one dev build shows it works.
 
-A closer look at the traces shows that face tracking stops at about 7 in (17–18 cm) for every tester, and only picks the face up again around 18 in (46 cm) on the way up. Today's scoring scale runs down to a floor of 0.08 m (3.1 in) that the phone never reaches, so a rep can only grade Full if the face is still tracked within about 2 in (5 cm) of where tracking gives out. Sunny confirmed that scoring should be based on the face anchor's distance, so the RFC proposes framing the scale in anchor terms: from each person's calibrated top anchor distance down to a reachable anchor bottom near that ~7 in (17–18 cm) limit. The RFC therefore also plans how to use the TrueDepth sensor's raw depth map, which measures distance without needing to recognize a face. The recommended approach is a hybrid: the face mesh calibrates which part of the depth map is the user's face, and the app follows that region in raw depth when the mesh drops. Before anything is built, a small spike on one dev build measures it on real push-ups. The real version would need a new build, and would carry the earlier sample-rate fix with it. A production experiment the same morning, in which Sunny went slowly until his nose touched the phone and then did six fast reps, matches the 7 in (17–18 cm) floor and shows the proximity sensor did not fire even on a nose touch.
+The phases: the scoring scale and gap counting ship over the air first; a spike build measures the open questions; then one build carries the pose logging, the replay, and the rest. See "How the phases relate."
 
 ## Problem and evidence
 
@@ -58,79 +62,25 @@ This comes from a read-only look at staging on 2026-11-28 (a copy of production 
 
 Caveats: the trace is 10 Hz bucket means, not the raw samples, and "dip with no rep" is a heuristic. It could include movement that was not a push-up, such as getting up at the end of a set.
 
-### Where face tracking holds and drops
+### Where face tracking holds and drops, and a production case study
 
-A second read-only pass over the same 47 staging sets measured the face distance at the edges of every tracking gap. Every distance in these traces, and in the case study below, is what ARKit reports today: from the camera to the face anchor, whose origin Apple places "centered behind the face" ([ARFaceAnchor](https://developer.apple.com/documentation/arkit/arfaceanchor)). The skin — the nose, forehead, and the face mesh drawn on the screen — is closer to the lens than these numbers. During calibration, Sunny could see the mesh still tracking quite close to the phone, which matches that: the mesh sits on the skin, while the stored distances are to a point behind the face. A loss is a gap of more than 150 ms between tracked trace buckets. That gives 808 losses (the earlier count of 811 used a slightly different gap rule). Testers are masked as T1–T6. T5 is the reporter of #82.
+Two read-only analyses of stored traces, with the full tables in [Appendix A: trace evidence](0002-appendix-a-trace-evidence.md). Every distance is to ARKit's face anchor, whose origin Apple places "centered behind the face" ([ARFaceAnchor](https://developer.apple.com/documentation/arkit/arfaceanchor)). The skin, nose, and the face mesh drawn on the screen are closer to the lens than these numbers (Sunny saw the mesh track quite close to the phone during calibration). Testers are masked T1–T6; T5 is the reporter of #82.
 
-| Tester | Sets | Top (median) | Closest tracked | Last tracked before a loss (median) | First distance on reacquire (median) | Median gap | Losses that start at 10 in or farther |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| T1 | 9 | 19.1 in (48.4 cm) | 6.8 in (17.2 cm) | 8.3 in (21.0 cm) | 15.0 in (38.2 cm) | 500 ms | 34 of 160 (21%) |
-| T2 | 3 | 17.9 in (45.4 cm) | 7.0 in (17.7 cm) | 7.2 in (18.4 cm) | 9.9 in (25.1 cm) | 600 ms | 3 of 13 (23%) |
-| T3 | 10 | 22.4 in (56.8 cm) | 6.9 in (17.5 cm) | 9.6 in (24.3 cm) | 23.5 in (59.8 cm) | 700 ms | 61 of 154 (40%) |
-| T4 | 6 | 21.7 in (55.1 cm) | 6.8 in (17.3 cm) | 7.8 in (19.8 cm) | 21.2 in (53.8 cm) | 700 ms | 2 of 91 (2%) |
-| T5 (#82) | 3 | 22.4 in (56.8 cm) | 7.1 in (18.1 cm) | 11.8 in (30.0 cm) | 24.5 in (62.3 cm) | 700 ms | 24 of 38 (63%) |
-| T6 | 16 | 19.5 in (49.5 cm) | 6.7 in (17.1 cm) | 7.6 in (19.4 cm) | 17.3 in (43.9 cm) | 500 ms | 4 of 352 (1%) |
+**All 47 staging sets (808 tracking losses, a gap of more than 150 ms):**
 
-Last tracked distance before a loss, all 808 losses:
+- **Face tracking has a floor at about 7 in (17–18 cm), the same for everyone.** Every tester's closest tracked bucket is 6.7–7.1 in (17.1–18.1 cm), even though their calibrated tops differ by 4.5 in (11 cm). Half of all losses start under 8 in (20.3 cm), and 90.7% under 12 in (30.5 cm). A floor fixed in distance, not relative to each person's top, looks like a sensing limit or a pose effect, not how people move. Which one is **unverified**.
+- **Once lost, the face is found again much farther up.** The median reacquire is about 18 in (46 cm), and only 2.1% come back under 10 in (25 cm). Median gaps are 500–700 ms. That is the skip in every tester's chart.
+- **The scale reaches below anything the phone measures.** With today's 0.08 m (3.1 in) floor, the deepest depth ratio tracked in any set is 0.81 and Full needs 0.70, so a rep only grades Full if the face stays tracked within about 0.7–1.9 in (2–5 cm) of the tracking limit.
+- **T5 (Jesse) is the outlier.** 63% of his losses start at 10 in (25 cm) or farther, against 1–2% for T4 and T6.
+- **Limits:** nothing is recorded while the face is lost, so true bottoms are unknown; the trace is 100 ms bucket means; six testers on unknown phones.
 
-| Last tracked distance | Losses | Share | Cumulative |
-| --- | --- | --- | --- |
-| under 7 in (17.8 cm) | 54 | 6.7% | 6.7% |
-| 7–8 in (17.8–20.3 cm) | 351 | 43.4% | 50.1% |
-| 8–9 in (20.3–22.9 cm) | 224 | 27.7% | 77.8% |
-| 9–10 in (22.9–25.4 cm) | 51 | 6.3% | 84.2% |
-| 10–12 in (25.4–30.5 cm) | 53 | 6.6% | 90.7% |
-| 12–14 in (30.5–35.6 cm) | 27 | 3.3% | 94.1% |
-| 14–16 in (35.6–40.6 cm) | 11 | 1.4% | 95.4% |
-| 16–20 in (40.6–50.8 cm) | 10 | 1.2% | 96.7% |
-| 20 in (50.8 cm) or more | 27 | 3.3% | 100% |
+**Case study: Sunny's 11-rep production set (10:00 AM Eastern, Nov 28 2026, set `9bd6797e`, app 1.3.1).** Reps 1–5 slow with the nose touching the phone; reps 6–11 fast; all 11 counted.
 
-First tracked distance when the face is found again: 17 of 808 (2.1%) under 10 in (25.4 cm), 81 (10.0%) under 12 in (30.5 cm), and 294 (36.4%) at 20 in (50.8 cm) or more. The closest reacquire for each tester was 7.2, 8.7, 10.1, 9.2, 23.6, and 8.8 in (18.3, 22.1, 25.7, 23.4, 59.9, and 22.4 cm).
-
-What this shows:
-
-- **Face tracking has a floor at about 7 in (17–18 cm), the same for everyone.** Every tester's closest tracked distance is 6.7–7.1 in (17.1–18.1 cm), even though their top positions differ by 4.5 in (11 cm). Half of all losses start under 8 in (20.3 cm). A floor that is fixed in distance rather than relative to each person's top looks like a sensing limit, not how people move. Whether it is ARKit's range, the face partly leaving the camera's view, or the head tilting is unverified.
-- **Once lost, the face is only found again much farther away.** The median reacquire is around 18 in (46 cm), and almost never under 10 in (25 cm). Losing the face takes a moment at the bottom; finding it again waits until the face is most of the way back up. That is the skip on the way up in every tester's chart.
-- **The scale reaches below anything the phone measures.** With today's floor setting of 0.08 m (3.1 in), the deepest depth ratio tracked in any of the 47 sets is 0.81, and Full needs 0.70. Depending on a tester's top, the Full line sits at about 7.6–8.9 in (19–23 cm) from the anchor, so a rep only grades Full if the face is still tracked within about 0.7–1.9 in (2–5 cm) of the tracking floor. That supports Sunny's sense that Full reps are hard to get because of face loss.
-- **T5 (the #82 reporter) is the outlier.** 63% of T5's losses start at 10 in (25 cm) or farther, against 1–2% for T4 and T6. Those early losses happen well inside the range where the sensor works for everyone else, which is the case raw depth could cover.
-
-Limits of this data:
-
-- Nothing is recorded while the face is lost, so the true bottom of each rep is unknown. "Closest tracked" is the closest the phone saw, not the closest the person got.
-- The trace is 100 ms bucket means. A raw sample can be closer than its bucket's mean, and fast motion smears several centimeters into one bucket.
-- The distances are to the face anchor (behind the face), not to the skin, and they depend on phone placement and body size.
-- Six testers and 47 sets, on unknown device models (the app does not record the model). Some gaps may be the end of a set or movement that is not a push-up.
-
-### Case study: Sunny's 11-rep experiment (production, 2026-11-28)
-
-On 28 November 2026 at 10:00 AM Eastern (America/New_York), Sunny did a production set of 11 reps on app 1.3.1 (set `9bd6797e`) and described it as he did it: reps 1–5 were slow, all the way down, with his nose touching the phone at the bottom; reps 6–11 were fast, and the app counted all 11. This is a read-only look at that production set. Nothing was copied off production.
-
-The set ran from 10:00:55 to 10:01:36 AM Eastern, about 41 seconds, with a calibrated top of 18.5 in (46.9 cm). With the usual 0.08 m (3.1 in) floor, the Full line sits at 7.7 in (19.7 cm), Good at 11.6 in (29.4 cm), and the count line at 13.9 in (35.2 cm). The closest tracked bucket in the whole set is 6.8 in (17.2 cm), the same ~7 in floor as in the 47 staging sets. Face tracking was lost on every rep (`face_lost_at_bottom` is true on all 11). The proximity sensor did not fire on any of them (`proximity_touched` is false), including the five where the nose touched the phone. (The set's `proximity_available` flag is unset, so we cannot prove monitoring was on, but each rep stores a definite false, not a null.)
-
-| Rep | Pace | Last tracked before loss | Gap | Reacquire | Recorded bottom | Quality |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | Slow, 5.1 s | 6.8 in (17.2 cm) | 2.5 s | 8.9 in (22.5 cm) | 6.9 in (17.5 cm) | Full (75%) |
-| 2 | Slow, 4.1 s | 7.1 in (18.1 cm) | 2.0 s | 8.5 in (21.6 cm) | 7.2 in (18.4 cm) | Full (73%) |
-| 3 | Slow, 3.2 s | 7.2 in (18.3 cm) | 1.7 s | 9.7 in (24.7 cm) | 7.4 in (18.7 cm) | Full (73%) |
-| 4 | Slow, 3.1 s | 7.3 in (18.4 cm) | 2.0 s | 10.8 in (27.5 cm) | 7.3 in (18.4 cm) | Full (73%) |
-| 5 | Slow, 2.9 s | 7.5 in (19.1 cm) | 1.7 s | 10.9 in (27.6 cm) | 7.6 in (19.2 cm) | Full (71%) |
-| 6 | Fast, 0.95 s | 7.8 in (19.8 cm) | 0.7 s | 17.4 in (44.2 cm) | 8.3 in (21.1 cm) | Good (66%) |
-| 7 | Fast, 0.70 s | 6.9 in (17.5 cm) | 0.5 s | 17.5 in (44.5 cm) | 8.3 in (21.1 cm) | Good (66%) |
-| 8 | Fast, 0.67 s | 7.3 in (18.5 cm) | 0.5 s | 17.7 in (45.0 cm) | 8.7 in (22.1 cm) | Good (64%) |
-| 9 | Fast, 0.63 s | 9.1 in (23.1 cm) | 0.5 s | 18.1 in (46.0 cm) | 9.1 in (23.1 cm) | Good (61%) |
-| 10 | Fast, 0.67 s | 8.0 in (20.4 cm) | 0.5 s | 18.1 in (46.0 cm) | 8.8 in (22.4 cm) | Good (63%) |
-| 11 | Fast, 0.67 s | 7.6 in (19.3 cm) | 0.5 s | 19.5 in (49.5 cm) | 8.3 in (21.1 cm) | Good (66%) |
-
-What this shows:
-
-- **Even with the nose on the phone, the recorded distance still stops at about 7 in (17–18 cm).** Reps 1–5 are the first traces we can attach to a known true bottom (skin on the lens). The last tracked *anchor* distances, 6.8–7.5 in (17.2–19.1 cm), match the floor in the 47 staging sets. That 7 in figure is not the distance to the skin. The face mesh, which sits on the skin, was still tracking quite close to the phone during calibration, so the mesh can remain visible after the anchor number has gotten small. The last several inches of a full-depth rep may therefore be a lag in the reported anchor, a loss caused by motion or head tilt, or a real sensing limit — the traces alone cannot tell those apart. The spike compares a close, still, centered hold (like calibration) with a close, moving, tilting descent to separate a distance limit from a pose or motion loss.
-- **The proximity sensor did not help, even on a nose touch.** It did not fire on any of the five slow reps. That matches the staging finding (it fired on one counted rep across 47 sets). The earpiece sensor may not be covered when the nose hits the screen, or monitoring may not have been on (`proximity_available` is unset). Either way, we cannot count on it to mark Full or to fill in a lost bottom.
-- **On a slow descent, the face is found again while still low.** Reacquire on reps 1–5 is 8.5–10.9 in (21.6–27.6 cm), not back at the top. The long 1.7–2.5 s gaps are the hold at the bottom, plus the start of a slow ascent. Once the face is back, the rest of the way up is tracked.
-- **On a fast descent, the face is only found again at the top.** Reacquire on reps 6–11 is 17.4–19.5 in (44.2–49.5 cm), at or above the 18.5 in (46.9 cm) top, after a 500–700 ms gap. That is the usual skip on the way up.
-- **The fast reps all counted because the face was lost late, not early.** Last tracked distances, 6.9–9.1 in (17.5–23.1 cm), are well past the 13.9 in (35.2 cm) count line, so the detector already had a deep enough sample. This is the common pattern from the staging sets, not Jesse's early-loss misses (those drop at 10 in / 25 cm or farther, before the count line). Sunny's fast pace here (about 0.63–0.70 s per rep, except the first at 0.95 s) is as fast as, or faster than, Jesse's, and still counted. Pace alone is not the problem; *where* tracking drops is.
-- **Full vs Good lines up with how close tracking got, not with whether the nose touched.** The five slow reps graded Full because their last tracked samples, and their recorded bottoms, sat at or past the 7.7 in (19.7 cm) Full line. The six fast reps graded Good (61–66%) because their recorded bottoms were 8.3–9.1 in (21.1–23.1 cm), just short of Full. Some 10 Hz buckets on the fast reps were actually closer than that (rep 7's last bucket is 6.9 in / 17.5 cm, which would be Full), but the detector's smoothed bottom stayed shallower. Whether those fast reps also went all the way to the phone is unknown; the true bottom is not in the trace. This is the "Full is hard to get" effect: at this top height, a Full grade needs the face to stay tracked to within about 1 in (2–3 cm) of the tracking floor, and a fast ascent can lose the face before that sample is settled. On an anchor-based scale (next section) these same reps would all grade Full.
-
-Limits: one person, one phone, one set; 10 Hz bucket means, with some gap buckets omitted (the usual trace shape); nose-on-phone is Sunny's report, not a measured distance; `proximity_available` is unset.
+- Even with the nose on the phone, the last tracked anchor distance on the slow reps is **6.8–7.5 in (17.2–19.1 cm)**, matching the staging floor. The face was lost on every rep, with 1.7–2.5 s gaps on the slow ones and 0.5–0.7 s on the fast ones.
+- The slow reps found the face again while still low, at 8.5–10.9 in (21.6–27.6 cm). The fast reps only found it at the top, at 17.4–19.5 in (44.2–49.5 cm).
+- The proximity sensor did not fire on any rep, **including the five nose touches**, so it cannot be relied on to mark Full.
+- The fast reps counted because the face was lost late (last tracked 6.9–9.1 in / 17.5–23.1 cm, past the 13.9 in / 35.2 cm count line), not early like Jesse's misses. Pace alone is not the problem; *where* tracking drops is.
+- Slow reps graded Full (71–75%) and fast reps Good (61–66%) because of how close tracking got, not whether the nose touched. On the anchor scale below, all 11 would grade Full.
 
 ## Goals and non-goals
 
@@ -142,6 +92,9 @@ Limits: one person, one phone, one set; 10 Hz bucket means, with some gap bucket
 - Traces record gaps fully and the real sample rate, so we can check fast sets from data instead of guessing.
 - The live chart shows a short gap as part of the rep, not a broken line.
 - A measured plan for TrueDepth depth data, tested on real push-ups before any of it is built.
+- Scoring stated in face-anchor terms: each person's calibrated top down to a shared reachable anchor bottom.
+- Head pose (3D anchor position and tilt) recorded with the trace, private to the person who did the set, so the chin-tuck theory and other loss causes can be tested from data.
+- A Replay component that plays a set back in real time, with play, pause, and scrub, and rep markers and grades taken from the database.
 
 **Non-goals**
 
@@ -150,6 +103,9 @@ Limits: one person, one phone, one set; 10 Hz bucket means, with some gap bucket
 - Re-scoring past sets or frozen challenge results.
 - Recording the device model (a separate privacy and product question).
 - A coaching feature that tells people to slow down.
+- Storing or uploading camera images, video, the face mesh, expressions, or blend shapes. Pose numbers only.
+- Showing someone else's replay or head path (friends, challenge opponents). Own sets only (open question 9).
+- Sharing or exporting a replay as video, and ghost overlays of a best set. Possible later, not here.
 
 ## User experience
 
@@ -160,7 +116,9 @@ The set screen looks the same. The changes are in behavior:
 - **"Can't see your face" caption.** Unchanged. It still follows tracking sample by sample.
 - **After the set.** Summary, set details, and history show these reps like any other. Their quality label comes from the same rule the database uses (open question 1).
 
-No mockup is included. The only visual change is a dashed segment on an existing chart, using the existing chart color from the [style guide](../rebrand/).
+- **Replay.** Set details gets a Replay card with a Play replay button, and a new Replay screen plays the set back. See [Set replay](#set-replay) and the mockup below.
+
+The dashed segment on the live chart uses the existing chart color from the [style guide](../rebrand/). The Replay mockup follows the same guide (Direction A, Monochrome Precision) and is labeled MOCKUP.
 
 ## Proposal
 
@@ -205,21 +163,13 @@ Sunny confirmed that scoring is based on the **face anchor's distance**, the sam
 - **Depth ratio:** (top − anchor distance) ÷ (top − anchor bottom), as today, with the anchor bottom in place of `floor_distance_m`. It is one new `detector_configs` row, so past sets keep their grades. `depth_ratio()` and `rep_metrics` need no logic change.
 - **Stays consistent with TrueDepth.** If phase 3 follows the face region in raw depth, the calibration offset converts those readings back to anchor distance, so the scale means the same thing for either signal and no reading ever has to be "skin" distance.
 
-How it works across testers with different tops (staging, anchor bottom 7.0 in / 17.8 cm, today's thresholds unchanged):
+How it works across testers with different tops (staging, anchor bottom 7.0 in / 17.8 cm, today's thresholds unchanged; the full per-tester table is in [Appendix A](0002-appendix-a-trace-evidence.md#anchor-scale-across-testers)):
 
-| Tester | Sets | Reps | Calibrated top (median; range) | Closest rep bottom | Median top-to-bottom range | Median ratio today → anchor scale | Full today → anchor scale |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| T1 | 9 | 150 | 16.3 in (41.4 cm); 12.4–19.8 in | 6.9 in (17.5 cm) | 9.3 in (23.6 cm) | 0.61 → 0.84 | 15% → 90% |
-| T2 | 3 | 10 | 17.9 in (45.5 cm); 17.5–20.6 in | 7.1 in (18.0 cm) | 10.9 in (27.7 cm) | 0.72 → 0.97 | 70% → 100% |
-| T3 | 10 | 202 | 22.0 in (55.9 cm); 19.7–23.3 in | 6.8 in (17.3 cm) | 15.0 in (38.1 cm) | 0.70 → 0.87 | 48% → 86% |
-| T4 | 6 | 101 | 21.7 in (55.1 cm); 21.4–23.4 in | 6.9 in (17.5 cm) | 14.7 in (37.3 cm) | 0.74 → 0.92 | 86% → 99% |
-| T5 (#82) | 3 | 32 | 22.4 in (56.9 cm); 22.0–22.7 in | 8.4 in (21.3 cm) | 15.4 in (39.1 cm) | 0.55 → 0.69 | 6% → 44% |
-| T6 | 16 | 350 | 19.5 in (49.5 cm); 11.4–20.4 in | 7.0 in (17.8 cm) | 12.5 in (31.8 cm) | 0.70 → 0.91 | 41% → 100% |
-
-- **Different tops, same reachable bottom.** Medians run from a 16.3 in (41.4 cm) top for T1 to 22.4 in (56.9 cm) for T5, and every tester's closest recorded rep bottom is still 6.8–7.1 in (17.3–18.0 cm), except T5's 8.4 in (21.3 cm). Today's grades split by top height: T4 (long top) is Full on 86% of reps, T1 (short top) on 15%. On a per-set top and shared bottom, the short-top testers' reps get a fair share of the 0–1 range instead of being capped by a floor they could never reach.
-- **T5 stays the outlier, which is the tracking problem, not the scale.** Jesse's median recorded bottom is 11.8 in (30.0 cm), because he loses the face early. The scale cannot fix that; phase 1 and TrueDepth are for it.
-- **Short tops are noisier.** A set calibrated at 11.4 in (29.0 cm) has only 4.4 in (11.2 cm) to the bottom, so one inch is 23% of the scale, against about 7% for a 22 in (56 cm) top. Two of the 47 sets have a top under 14 in (35.6 cm), one under 12 in (30.5 cm). The database should decide, with data, whether a set whose top is too close to the bottom is flagged for review.
-- These numbers are an illustration on staging with the thresholds unchanged. Per-tester samples are small (T2 has 10 reps) and the testers are six people on unknown phones.
+- **Different tops, same reachable bottom.** Per-tester median calibrated tops run from 16.3 in (41.4 cm, T1) to 22.4 in (56.9 cm, T5), and every tester's closest recorded rep bottom is 6.8–7.1 in (17.3–18.0 cm), except T5's 8.4 in (21.3 cm).
+- **Today's grades split by top height, not by effort.** Full is 86% of T4's reps (long top) and 15% of T1's (short top), because the 3.1 in floor is never reachable. On the anchor scale T1 is 90%, T2 100%, T3 86%, T4 99%, T5 44%, and T6 100%. Median ratio moves from 0.55–0.74 to 0.69–0.97.
+- **T5 stays the outlier, which is the tracking problem, not the scale.** Jesse's median recorded bottom is 11.8 in (30.0 cm), because he loses the face early.
+- **Short tops are noisier.** A set calibrated at 11.4 in (29.0 cm) has only 4.4 in (11.2 cm) to the bottom, so one inch is 23% of the scale, against about 7% for a 22 in (56 cm) top. Two of 47 sets have a top under 14 in (35.6 cm). The database should decide, with data, whether such sets are flagged for review.
+- Small samples (T2 has 10 reps), six testers, unknown phones: an illustration, not a result.
 
 What it would change on Sunny's set (top 18.5 in / 46.9 cm), with the same thresholds (Full 0.70, Good 0.45, count 0.30, top zone 0.20):
 
@@ -255,13 +205,7 @@ No change to `set_traces`. It already allows `null` elements, and filling every 
 
 ## How to validate phase 1 against fast-set traces
 
-1. **Replay tool.** Add a small script under `tools/` that reads `set_traces` and `reps` from **staging** (read-only, anonymous key plus a signed-in test user, or a read-only role) and replays each trace through the old and new detector. It reports, per set: reps counted then, reps counted now, inferred reps, and dips with a gap and no rep. Replaying 10 Hz bucket means is an approximation of the live 30 Hz stream, so it is a screen, not proof.
-2. **Fixtures.** Check in anonymized copies of a few traces (no user or set ids): Jesse's three sets, plus one clean fast set each from Sunny and Aaron as "must not change" controls. Jest replays them.
-3. **Acceptance on the replay:**
-   - Jesse's three early-loss dips at 13.6 s (`72e6ab3d`), 3.9 s (`6cdd7f95`), and 12.0 s (`667c9bea`) count.
-   - Aaron's and Lizzy's sets count exactly what they counted before. Across all 47 sets, every new rep sits on a dip with a tracking gap.
-   - No new rep where the face was lost at the top or at the end of a set.
-4. **On a phone.** After phase 1 is on a dev build or TestFlight, Jesse (and Sunny) each do a fast set and count it by hand or from a video. Compare that with the app's count and with the stored `face_sample_hz` and inferred-rep count on staging or production (read-only).
+Replay each staging trace through the old and new detector (a read-only script under `tools/`), check in anonymized fixtures (Jesse's three sets plus clean controls), and have Jesse and Sunny each do a fast set counted by hand or video. The steps and acceptance criteria are in [Appendix C](0002-appendix-c-spike-and-validation.md#how-to-validate-phase-1-against-fast-set-traces).
 
 ## Testing (phase 1)
 
@@ -297,27 +241,41 @@ Behavioral tests that pin down the decisions:
 
 The coverage check already requires a real test for `rep_metrics` and `set_metrics`. These assertions extend those tests.
 
+## Testing (pose log and replay)
+
+Behavioral tests, written before the code:
+
+**Database (`supabase/tests`)**
+
+- Uploading a set with `poseTrace` stores one `set_pose_traces` row, with arrays aligned to the set's trace. Omitting it stores none, and the set is valid (older apps).
+- A `poseTrace` with a length that differs from the trace is rejected without losing the set.
+- The owner can read their pose trace. Another user, a friend, and a challenge opponent cannot, though the opponent can still read the distance trace as before.
+- Deleting the set deletes its pose trace. Deleting the account does too.
+- `get_set_replay` returns per-point depth ratios that equal what `rep_metrics` computes for the same distances under the set's config, and per-rep quality equal to `rep_metrics`. Changing the scale in `detector_configs` changes both together.
+- For a set without a pose trace, `get_set_replay` returns the distance path and marks position and tilt unavailable. For someone else's set it returns nothing.
+
+**Phone**
+
+- The pose recorder buckets samples like the distance trace, writes null for untracked buckets, and keeps every array the same length as the trace.
+- Replay clock: playing for 5 s of wall time advances 5 s of set time at 1× and 2.5 s at 0.5×. Pause holds the position. Scrubbing to *t* shows the point at *t*, then continues from there. At the end it stops and offers replay from the start.
+- Interpolation lands on the recorded points at their times, and passes through a gap as a dashed segment without inventing a tracked point.
+- The grade chip, depth, and rep number shown at any time equal the values the RPC returned for that moment, never recomputed.
+- An older set without pose data shows the Side view only, with no tilt readout.
+- Reduce Motion: nothing plays until pressed, and no trail fade.
+
 ## TrueDepth: what it is and what it can do
 
 TrueDepth is the front sensor system that runs Face ID. It projects more than 30,000 infrared dots and reads them with an infrared camera to build a depth map: a distance for every point in view ([Beltrán et al. 2025](https://link.springer.com/article/10.1007/s00170-025-15968-z); [WWDC 2018, session 503](https://nonstrict.eu/wwdcindex/wwdc2018/503/)). ARKit face tracking runs on top of that sensor and fits a face mesh. When ARKit cannot fit a face, the app gets no distance today, even though the sensor may still be measuring.
 
 ### What the research says
 
-| Property | What we found | Source |
-| --- | --- | --- |
-| Depth map size | 640×480 for a 4:3 video format, 640×360 for 16:9. The map covers the whole field of view of the color image. | Apple, [WWDC 2018 session 503](https://nonstrict.eu/wwdcindex/wwdc2018/503/) |
-| Rate, AVFoundation stream | 30 frames per second, registered to the video stream. Depth rate follows the video rate, and may be lower if the system cannot keep up. | WWDC 2018 session 503; [activeDepthDataFormat](https://apple-docs.everest.mt/docs/avfoundation/avcapturedevice/activedepthdataformat/) |
-| Rate, inside ARKit face tracking | Depth arrives as `ARFrame.capturedDepthData` at 15 Hz, while the color image and face tracking run at 60 Hz. Frames without fresh depth have `nil`. The 15 Hz figure is from Apple's 2017 talk; whether newer iPhones differ is **unverified**. | [capturedDepthData](https://developer.apple.com/documentation/arkit/arframe/captureddepthdata); [Face Tracking with ARKit tech talk](https://developer.apple.com/videos/play/tech-talks/601/) |
-| Closest usable distance | No depth values below about 140–150 mm (5.5–5.9 in) on an iPhone X. Usable from 150 mm (5.9 in). Readings were noisier up to about 300 mm (11.8 in). Newer models are **unverified**. | [Breitbarth et al. 2019, SPIE](https://doi.org/10.1117/12.2530544) |
-| Recommended range | 250–500 mm (9.8–19.7 in) for Face ID, attributed to Apple by Beltrán et al. We did not find Apple's own page for this, so treat it as **unverified**. | Beltrán et al. 2025 |
-| Far range | Detects objects up to about 5 m. | WWDC 2018 session 503 |
-| Noise | On flat test targets, the spread of points grew from 0.29 mm at 175 mm to 0.74 mm at 450 mm (6.9 to 17.7 in). Depth error grows with the square of distance. Static lab targets, not a moving face. | Beltrán et al. 2025; WWDC 2018 session 503 |
-| Holes | Pixels with no reading are 0, not a distance. Holes come from dark or shiny materials, hair, and parallax shadows between the projector and the camera. AVFoundation's filtering (on by default) fills holes from the color image and smooths over time. For measurement, Apple suggests raw data and not averaging zeros in. | WWDC 2018 session 503; [isDepthDataFiltered](https://apple-docs.everest.mt/docs/avfoundation/avdepthdata/isdepthdatafiltered/) |
-| Field of view | Same as the front color camera's image. We did not find a published angle. The spike reads it from the depth data's camera calibration. | WWDC 2018 session 503 |
-| Rear depth | `ARFrame.sceneDepth` is the rear LiDAR scanner only, so it does not apply. | [sceneDepth](https://developer.apple.com/documentation/arkit/arframe/scenedepth) |
-| Face mesh | `ARFaceGeometry` is a mesh of 1,220 vertices (a third-party count; Apple's docs do not state it), placed relative to the face anchor. | [ARFaceAnchor](https://developer.apple.com/documentation/arkit/arfaceanchor); [Oxford Echoes](https://www.oxfordechoes.com/ios-arkit-face-tracking-vertices/) |
-| Heat and battery | iOS reports a depth-module temperature factor. As pressure rises, depth quality may degrade, and Apple's advice is to lower the depth frame rate. Depth delivery can also lower the video frame rate to stay sustainable. ARKit face tracking already runs the sensor, so the extra cost would be our own processing, which is **unmeasured**. | [depthModuleTemperature](https://developer.apple.com/documentation/avfoundation/avcapturedevice/systempressurestate-swift.class/factors-swift.struct/depthmoduletemperature); activeDepthDataFormat; [activeDepthDataMinFrameDuration](https://apple-docs.everest.mt/docs/avfoundation/avcapturedevice/activedepthdataminframeduration/) |
-| Devices | The app targets iOS 26, which runs on iPhone 11 and later and on iPhone SE (2nd and 3rd generation). The SE models have Touch ID, not TrueDepth. Since iOS 14, ARKit face tracking also runs on devices without TrueDepth, but depth data comes only from the TrueDepth camera, so on an SE we would get none. | [Apple: iOS 26 compatibility](https://support.apple.com/en-us/123705); [ARFaceTrackingConfiguration](https://developer.apple.com/documentation/arkit/arfacetrackingconfiguration); capturedDepthData |
+The sources and numbers are in [Appendix B: TrueDepth research](0002-appendix-b-truedepth-research.md). The ones that matter here, with anything unconfirmed marked:
+
+- **Depth map:** 640×480 (or 640×360), registered to the video; 30 frames per second through Apple's camera API ([WWDC 2018, session 503](https://nonstrict.eu/wwdcindex/wwdc2018/503/)). **Inside ARKit face tracking, depth arrives at 15 Hz** while the face runs at 60 Hz ([Apple tech talk 601](https://developer.apple.com/videos/play/tech-talks/601/), 2017; newer phones **unverified**).
+- **Closest usable distance:** no depth below about 140–150 mm (5.5–5.9 in) on an iPhone X; noisier up to about 300 mm (11.8 in) ([Breitbarth et al. 2019](https://doi.org/10.1117/12.2530544)). Newer models **unverified**.
+- **Holes:** missing readings are 0, not a distance (dark or shiny surfaces, hair, parallax shadows).
+- **Heat and battery:** iOS reports a depth-module temperature factor; Apple's advice is to lower the depth rate. Our own processing cost is **unmeasured**.
+- **Devices:** iOS 26 runs on iPhone 11 and later and the iPhone SE (2nd and 3rd generation); SE models have no TrueDepth, so they stay on gap bridging.
 
 ### Running depth and face tracking together
 
@@ -385,29 +343,9 @@ Final shapes are settled in an update to this RFC after the spike. All additive:
 
 ### Spike: measure before building (phase 2)
 
-**What:** a throwaway branch (`spike/truedepth-logging`) with one EAS development build. It is never merged and is deleted after the analysis, so it leaves nothing behind. It needs Sunny's OK, because it uses one of the 15 builds a month.
+A throwaway branch (`spike/truedepth-logging`) with one EAS development build, never merged and deleted after the analysis, so it leaves nothing behind. It needs Sunny's OK because it uses one of the 15 builds a month (open question 5). It logs, per ARKit frame, to a CSV on the phone that the tester exports with the share sheet (nothing is uploaded and no images are saved): face tracking, anchor distance and full pose, depth readings in the face region and in a fixed central window, valid-pixel fractions, camera intrinsics, and system pressure, thermal, and battery state. Testers: Sunny, Jesse, and one more on a different iPhone.
 
-**What it logs**, per ARKit frame, to a CSV on the phone that the tester exports with the share sheet (nothing is uploaded, no images saved):
-
-- frame time; face tracked; anchor distance; nearest mesh vertex distance;
-- whether depth arrived, its timestamp, map size, pixel format, `isDepthDataFiltered`, and accuracy;
-- region depth (low percentile and median) and valid-pixel fraction; nearest valid depth in a fixed central window (option B); valid fraction for the whole map;
-- the camera intrinsics once per session (for field of view), and system pressure level and factors, thermal state, and battery level at start and end.
-
-An on-screen debug view draws the projected mesh over the depth map, so the tester can see whether the two line up.
-
-**Protocol** (Sunny, Jesse, and ideally one tester with a different iPhone; models written down in the test notes, not recorded by the app):
-
-1. **Range sweep:** phone flat, lower the face slowly from about 24 in (61 cm) to touching the screen and back, three times. Find where face tracking drops, where the region goes blank, the nearest valid reading, and where each comes back on the way up.
-2. **Close-and-still vs close-and-moving.** This is meant to tell a hard distance limit from a loss caused by motion or head tilt, after Sunny saw the mesh still tracking quite close during calibration.
-   - **Close-and-still:** like calibration — face centered in the frame, hold still, lower slowly to the screen and back. Record how close the mesh stays on the face, how small the anchor distance gets while it is still tracked, and how close the depth region stays valid.
-   - **Close-and-moving:** a descent and ascent with the usual head tilt of a push-up, at a slow pace and at a fast pace.
-   - Compare where each signal drops. If still-and-centered stays tracked much closer than a moving, tilting descent, the ~7 in (17–18 cm) floor in the traces is a motion or pose loss, not a hard range limit. If both drop at the same anchor distance, it is a range limit. Also compare the mesh (skin) and the anchor number on the same frames, so the offset is measured, not assumed.
-3. **Push-ups:** 10 slow, 10 normal, and 20 fast (Jesse's pace), filmed from the side to get the true count and see the bottom.
-4. **Conditions:** phone under the face vs under the chest; glasses; hair down or a cap; a bright window or outdoors (sunlight against infrared is **unverified**); a dark room; hands placed close to the phone.
-5. **Five minutes continuous**, to see whether the depth rate and system pressure hold.
-
-**Analysis** on the box: replay each CSV through A, B, and C and compare with the video counts.
+The protocol, in [Appendix C](0002-appendix-c-spike-and-validation.md): a range sweep; **close-and-still versus close-and-moving**, to tell a distance limit from a motion or head-tilt loss; slow, normal, and fast push-ups filmed from the side; conditions (under the face or the chest, glasses, hair or cap, sunlight, dark room, hands near the phone); and five minutes continuous.
 
 **Go to phase 3 (option C) only if all of these hold:**
 
@@ -422,6 +360,7 @@ An on-screen debug view draws the projected mesh over the depth map, so the test
 - If the depth rate is the only failure, look at D.
 - If depth goes blank as early as face tracking and comes back no sooner, stop the TrueDepth path and keep A.
 - Either way, the measured closest anchor distance, from both the still and moving comparisons, informs the anchor bottom in open question 7.
+- The per-frame pose answers the chin-tuck question (see Head pose log), and shows whether 10 Hz buckets hide the moment of loss.
 
 ### Risks
 
@@ -437,18 +376,116 @@ An on-screen debug view draws the projected mesh over the depth map, so the test
 
 ### How the phases relate
 
-1. **Phase 1, over the air (JavaScript and a migration):** gap bridging, judging depth on raw samples, full gaps in the trace, `face_sample_hz`. It ships whatever the spike finds, and stays the fallback layer afterward.
-2. **Phase 2, the spike (one dev build, throwaway):** measures options B and C on real push-ups. It can run alongside phase 1.
-3. **Phase 3, a native build (after the spike passes and Sunny agrees):** the hybrid depth signal (C), together with the frame-throttle and timestamp fix from proposal section 4, so both ride one build. Version bump, then the data model changes above.
-4. **The scoring scale (proposal section 5, open question 7):** a database config row, timed by Sunny's answer. It does not need a build.
+1. **Phase 1, over the air (JavaScript, a migration, and a config row):** gap bridging and raw-sample depth (proposal sections 1–3), and the **anchor-based scoring scale** (section 5, the core), decided in open question 7. No build. It ships whatever the spike finds, and gap bridging stays the fallback layer afterward.
+2. **Phase 2, the spike (one development build, throwaway):** measures options B and C, runs the close-and-still versus moving comparison, and logs the full pose every frame to test the chin-tuck theory. It can run alongside phase 1.
+3. **Phase 3, one build (Sunny is OK with a build; it starts only when he says so):** carries
+   - the pose log (native stamps frame time and sends x, y, z directly) and its upload;
+   - the Replay screen, with the SceneKit 3D view;
+   - the frame-throttle and timestamp fix (proposal section 4);
+   - the TrueDepth hybrid (option C), only if the spike passes.
+
+   Version bump from the auto-bump in #88, then the data model changes.
+4. **Shortcut, if Sunny wants data sooner (open question 8):** the pose values already reach JavaScript, so recording and uploading them could ship over the air with phase 1, and the Side and Top replay views could follow over the air. The build then adds only the native pieces (3D view, 60 Hz timing, depth).
+
+## Head pose log
+
+Today the trace stores one number per 100 ms: the anchor's distance from the camera. The native module already works out more for every frame, and it already reaches JavaScript with each sample: the offset from the camera axis (`offsetX`, `offsetY`, meters) and the head's `pitch`, `yaw`, and `roll` (degrees, `modules/pushup-sensors/ios/FaceSession.swift`). Nothing records them. Together with the distance, they are the anchor's full 3D position and rotation relative to the phone, which is what both the replay and the chin-tuck test need.
+
+### What is recorded
+
+Per trace bucket (same 100 ms buckets and the same time axis as `set_traces`, so index *i* in each array is the same moment):
+
+| Field | Meaning | Rounding |
+| --- | --- | --- |
+| `x_m` | Anchor offset toward the screen's right edge, from the camera axis | 1 mm |
+| `y_m` | Anchor offset toward the screen's top edge | 1 mm |
+| `z_m` | Anchor distance along the camera axis (how high above the phone) | 1 mm |
+| `pitch_deg`, `yaw_deg`, `roll_deg` | Head rotation relative to looking straight at the camera | 0.1° |
+
+- Untracked buckets are null in every array, exactly like the distance trace. The set's `distance_m` stays the single distance the detector and scoring use; position and rotation add context and are never scored.
+- A bucket is the mean of that bucket's tracked samples, like the distance. A fast tilt during a bucket is smoothed. The spike logs every frame, so we can see whether 10 Hz hides the moment of loss, before deciding to record faster (open question 8).
+- In the phase 3 build the native module stamps each sample with the frame time and sends x, y, z directly instead of leaving JavaScript to derive z. Before that, JavaScript can derive z from distance and the offsets (z² = distance² − x² − y²).
+
+### Storage, size, and retention
+
+- **A new table, `set_pose_traces`** (not extra columns on `set_traces`), with one row per set, `set_id` as the primary key referencing `sets` with `on delete cascade`, and six `real[]` arrays. A check requires equal array lengths, and the upload path requires the same length as the set's trace. Separate table, because its access rule is stricter than the trace's (below).
+- **Size.** About 24 bytes per point before Postgres compresses large arrays (six 4-byte numbers). The staging sets average 202 points, so a typical set is about 4.8 KB, and the 3,001-point cap is about 72 KB. The distance trace is about 8 bytes per point today. Sent as JSON, each number is a few characters, so a typical upload grows by roughly 8 KB. The exact upload size and the request-size limit of the `submit-set` Edge Function are **unverified** and should be checked before building.
+- **Retention.** Same life as the set. Deleting a set (`delete_set`) deletes its pose trace through the cascade, and deleting an account does the same through the profile. Challenge sets cannot be deleted by their owner (existing rule), so their pose traces stay with the set. No separate expiry unless Sunny wants one (open question 8).
+- **Backfill.** None. Old sets have no pose trace, and the replay handles that (below).
+
+### Privacy and access
+
+- **Numbers only.** Position and angles of one point on the head. No camera images, no video, no face mesh vertices, no expressions or blend shapes. This matches the camera permission text ("no images are stored or uploaded"), though that text should add a line about head movement (open question 11).
+- **Own sets only.** Row-level security allows `select` only where the set belongs to the signed-in user. This is stricter than the distance trace, whose read policy lets challenge participants see each other's traces. Anyone else's pose trace is never readable, including opponents', and there is no insert policy: rows are written only inside `submit_set`.
+- **The RFC does not change who can see a set's score or distance trace.**
+
+### Upload
+
+Through the existing set upload, with no new endpoint. `submit_set` (solo, and through the `submit-set` Edge Function for challenge sets) reads an optional `poseTrace` object next to `trace`, and inserts one `set_pose_traces` row when it is present and the right length. Older apps omit it, and sets without it stay valid. `submit_set` has been redefined in several migrations, so the change is made on top of its latest definition.
+
+### Using it: testing the chin-tuck theory
+
+The theory: when someone tucks their chin near the bottom of a rep, the face turns away from the camera, so ARKit loses it, and what looks like a distance limit may partly be a head angle. The traces today have no angle, so it cannot be tested.
+
+With the pose log (and the spike's per-frame version), compare each loss against tracked frames at the same distance:
+
+- pitch, yaw, roll, and offset in the last few tracked samples before each loss, against tracked samples of the same distance and phase (descent, bottom, ascent) that did not lose the face;
+- whether loss distance changes with head angle (does the face drop at 7 in when the head is level but earlier when tucked?);
+- the close-and-still versus close-and-moving comparison already in the spike.
+
+If angle explains the loss, guidance such as "keep your head level" or a different signal might help. If it does not, the 7 in limit is a range limit and the TrueDepth question stands. Either answer is useful. No threshold is assumed here; the analysis reports the difference and Sunny decides what it means.
+
+## Set replay
+
+A new Replay component plays a finished set back so the person sees their own push-up path, at the pace they did it. It reads recorded data and decides nothing.
+
+### The experience, step by step
+
+1. **Set details** gets a **Replay** card after Depth: a small picture of the whole set's head path, one line of text ("Watch this set again at the pace you did it."), and a **Play replay** button.
+2. **Replay screen.** A **Side / Top / 3D** segmented control (native control) switches how the path is drawn. The path card shows the head as a white dot. Behind it, a fading trail shows the last few seconds, and a dot marks the bottom of each rep so far, colored by grade (Full green, Good white, too shallow gray), as on the live chart. The Top, Good, Full, and Limit lines come from the same scale scoring uses.
+3. **It plays in real time.** Pressing play starts a clock at 1×, the recorded pace, shown as **Real time**. Between the 10 Hz points the dot moves in a straight line, so motion looks continuous. A 0.7-second fast rep takes 0.7 seconds to replay. Pause stops the clock. Dragging the scrubber jumps anywhere, and playback continues from there if it was playing. Skip back and forward 5 seconds. A speed menu offers 0.25×, 0.5×, and 1×. The set never autoplays.
+4. **The scrubber shows the set.** A colored tick for each rep's bottom (green, white, gray). Tapping a tick jumps to just before that rep. Times show elapsed and remaining.
+5. **Live readout under the path.** The current rep number and grade chip, and **Distance**, **Depth**, and **Head tilt** for the current moment. All of them are taken from the database's numbers for that moment; the phone does not grade.
+6. **Gaps.** When the face was not seen, the trail is dashed, the dot is a hollow dashed ring, and the card says **Face not seen**. Reps the detector counted through a gap (phase 1) show this honestly: the head passes through the gap, and the grade is the database's.
+7. **At the end** the replay stops on the last frame, and the play button becomes replay-from-start.
+8. **Back** returns to Set details. Nothing is saved or changed by watching.
+
+**Older sets** (no pose trace) still replay in the **Side** view from the distance alone: the head moves up and down, with no lean and no tilt. Top, 3D, and Head tilt are hidden for them.
+
+**Accessibility.** The play button, skip buttons, and speed menu have VoiceOver labels. The scrubber is adjustable, and speaks "0:36 of 0:41, rep 8 of 11, Full." A text summary of the set is on the screen above, so the replay is never the only way to get the information. With Reduce Motion on, the trail does not fade or glow, and nothing animates until the person presses play (the replay is always user-started).
+
+### Mockup
+
+![MOCKUP: Set details with a new Replay card; Replay playing in the Side view; Replay paused in the 3D view](assets/0002-replay-overview.png)
+
+*MOCKUP, following the Rep Royale style guide (Direction A, Monochrome Precision: black background, `#111113` cards, signal green for Full, white for Good, graphite for too shallow, system font standing in as Inter). The data is illustrative, shaped like Sunny's 11-rep set, and is not real results. The grades, depth percentages, and head tilt shown are made up, and the Full / Good lines use the anchor scale from proposal section 5 with thresholds still to be chosen.* Individual frames: [Set details](assets/0002-01-set-details.png), [Replay, Side, playing](assets/0002-02-replay-side.png), [Replay, 3D, paused](assets/0002-03-replay-3d.png).
+
+### Where the logic lives
+
+The device sends signals. The database decides. The front end renders.
+
+- **Phone, during the set:** records and uploads the trace and the pose trace. It does not compute grades for the replay.
+- **Database:** a read-only RPC, `get_set_replay(set_id)` (security invoker, so the pose trace's own-sets-only rule applies), returns everything the screen draws, in columns so it stays small:
+  - the scale: the set's calibrated top, the anchor bottom, and the Good, Full, and count lines, from `detector_configs` and `calibrated_top_m`;
+  - per point: time, x, y, z, pitch, yaw, roll, tracked or not, the rep it belongs to and the phase (descent, bottom, ascent, top), and the depth ratio from the same `depth_ratio()` function scoring uses;
+  - per rep: start, bottom, and end times, quality, depth ratio, whether depth was inferred, and whether the rep was ruled implausible, all from `rep_metrics`.
+- **Front end:** draws the points, interpolates between them for smooth playback, runs the clock, and shows the numbers it was given. It never recomputes a grade or a depth. If scoring changes later, replays of past sets show whatever the database now says for them.
+
+### What draws it
+
+- **Side and Top** are 2D and use `react-native-svg`, which the app already has. No new dependency.
+- **3D** is the one view that adds native code. Recommended: an Apple-native SceneKit view in `modules/pushup-sensors`, next to the existing face mesh view, which already uses SceneKit. Orbit and zoom come built in (`allowsCameraControl`), and the path and phone plate are simple geometry, so it is less code than writing touch handling for a hand-made 3D projection. It needs a new build, which fits the phase 3 build. Fallback if Sunny prefers no native code: a fixed isometric 3D drawn in SVG, as in the mockup, without orbit (open question 10).
+- The playback clock and the interpolation are JavaScript, so the Side and Top views and the Replay card could also ship over the air once the data exists.
 
 ## Rollout and migration
 
 - **Phase 1 is OTA-safe.** The detector, trace, chart, and payload changes are JavaScript only. The native fingerprint does not change, so production (`runtimeVersion` policy `appVersion`) and dev builds can receive it as an update.
 - The migration lands on staging when the work merges to `dev`, and on production when the release merges to `main`. Ship the migration in the same release as, or before, the app update. `submit_set` reads reps by named fields and ignores unknown keys, so an app that sends `depthInferred` before the column exists does not fail; the flag would just be lost.
 - Older app versions keep detector version 2 and send neither field, and their reps score exactly as today.
+- **The anchor scale (phase 1)** is a new `detector_configs` row used by new sets. Old sets keep the row they were scored under, and the app version that sends a detector version picks the row, so nothing is re-graded.
+- **Pose log and replay (phase 3, or phase 1 for the data under the shortcut):** the migration adds the table and extends `submit_set` and adds `get_set_replay`. It must be live before an app sends `poseTrace`, or the field is ignored. Older app versions never send it.
 - **Phase 2 (the TrueDepth spike)** is one development build from a throwaway branch. It is never merged and never reaches TestFlight.
-- **Phase 3 (TrueDepth hybrid plus the sample-rate fix) needs a new build** and a version bump, which the auto-bump from #88 opens. No build starts until Sunny agrees, after the spike results.
+- **Phase 3 (pose log, replay with the 3D view, the sample-rate fix, and the TrueDepth hybrid if the spike passes) needs a new build** and a version bump, which the auto-bump from #88 opens. No build starts until Sunny agrees, after the spike results.
 - Devices without TrueDepth (iPhone SE) and older app versions keep phase 1 behavior.
 
 ## Alternatives
@@ -460,6 +497,10 @@ An on-screen debug view draws the projected mesh over the depth map, so the test
 - **A different tracker (Vision on a raw camera feed).** This is option D above: a rewrite that drops ARKit. Kept only as a fallback if ARKit's depth rate is too slow.
 - **Raw nearest-object depth (option B) on its own.** Simple, but likely to follow hands, arms, or hair. The spike measures it alongside C.
 - **react-native-vision-camera V5 depth output.** It runs its own camera session, so it cannot share ARKit's, and it adds dependencies. Our own module is less code.
+- **Record a video of the set instead of numbers.** It would show the real push-up, but it stores camera images, which the app promises not to, and it is far larger. Rejected.
+- **Put pose columns on `set_traces`.** Simpler, but the trace's read policy lets challenge opponents read it, so the head path would be visible to them. A separate table keeps it private.
+- **Compute the replay on the phone from the stored trace and its own thresholds.** It would drift from the database's grades whenever scoring changes. The RPC keeps one source of truth.
+- **A hand-built 3D projection in JavaScript.** More touch-handling code than SceneKit's built-in orbit, and not Apple-native.
 - **Do nothing.** Fast reps keep getting dropped for some testers, and challenges can be lost on reps they did.
 
 ## Open questions
@@ -476,21 +517,27 @@ An on-screen debug view draws the projected mesh over the depth map, so the test
 4. **If phase 1 data shows a low sample rate, may we do the native sample-rate fix (proposal section 4) with a new build?**
    - Options: yes, if the data shows it; not now
    - Recommended: if phase 3 goes ahead, include it in that build so it costs no extra build. Otherwise decide after phase 1, with the `face_sample_hz` numbers in hand. This RFC does not start a build.
-5. **May we run the TrueDepth spike on one development build?** It is a throwaway branch that logs depth against face distance to a file on the phone, and is never merged. It uses one of the 15 builds this month.
-   - Options: yes, now, alongside phase 1; after phase 1 ships; no
-   - Recommended: yes, now. It does not block phase 1, and it is the only way to know whether depth sees what face tracking misses.
-6. **If the spike passes, which approach should phase 3 build?**
+5. **May we run the TrueDepth spike on one development build, and who runs it?** It is a throwaway branch that logs depth, face distance, and the full head pose every frame to a file on the phone, and is never merged. It uses one of the 15 builds this month.
+   - Options: yes now, alongside phase 1; after phase 1 ships; no. Testers: Sunny and Jesse; or Sunny, Jesse, and one tester with a different iPhone
+   - Recommended: yes, now, with Sunny, Jesse, and one more tester on a different iPhone model (models noted in the test notes, not recorded by the app). It does not block phase 1, and it answers both the depth question and the chin-tuck question.
+6. **If the spike passes, which approach should phase 3 build for the distance signal?**
    - Options: C, hybrid (face mesh calibrates, depth follows the face region); B, nearest object in raw depth; D, AVFoundation depth with a Vision face box (drops ARKit)
    - Recommended: C. It keeps ARKit, the mesh view, and today's units, and it locks onto the face instead of whatever is nearest. D only if the depth rate is the problem.
 7. **Scoring is based on the face anchor distance (confirmed). What anchor bottom and thresholds should the scale use?** Today's scale runs from the top to a 0.08 m (3.1 in) floor the phone never reaches. Moving the bottom to about 7 in (17.8 cm) alone would grade 92% of staging reps Full, so the thresholds need to move with it.
    - Options: re-base now with phase 1, bottom about 7 in (17.8 cm), with thresholds re-chosen from the staging data; wait for the spike, then set bottom and thresholds once for the signal that ships; keep 0.08 m
    - Recommended: wait for the spike, then set the bottom and thresholds together as one new `detector_configs` row so past sets keep their grades. If waiting feels too long, doing it now with phase 1 is safe for the same reason, as long as the thresholds are re-chosen with the bottom.
-8. **Who runs the spike?**
-   - Options: Sunny and Jesse; Sunny, Jesse, and one tester with a different iPhone
-   - Recommended: Sunny, Jesse, and one more tester with a different iPhone model, with the models noted in the test notes, not recorded by the app.
-9. **Does the camera permission text need to change?** It says the app measures how far your face is from the phone, and that no images are stored or uploaded.
-   - Options: keep it; reword it to cover depth in general
-   - Recommended: keep it for option C, which measures the face region and saves no images. Revisit only if we choose B, which may measure the chest.
+8. **When should head pose start being recorded, and how long is it kept?** Position and angles reach JavaScript today and are only thrown away. Recording is a migration plus JavaScript, so it can ship over the air before the build. Stored at 10 Hz (same buckets as the distance trace), about 5 KB for a typical set.
+   - Options: start with phase 1, over the air; start with the phase 3 build; record faster than 10 Hz. Retention: for the life of the set; or expire after a set number of days
+   - Recommended: start with phase 1 so sets recorded from then on already have a replay when the build arrives, and the chin-tuck question gets production data. Keep it for the life of the set, deleted with it. Decide on a faster rate after the spike's per-frame data shows whether 10 Hz hides the moment of loss.
+9. **Who can see a set's head path and replay?** Position and angles are more personal than a distance trace.
+   - Options: only the person who did the set; also friends; also challenge opponents
+   - Recommended: only the person who did the set, enforced by row-level security. Widen later only if wanted.
+10. **How should the Replay draw the 3D view?**
+   - Options: Side and Top in SVG now, plus an Apple-native SceneKit 3D view with orbit in the phase 3 build; Side and Top only; all three in SVG (fixed isometric, no orbit, no native code)
+   - Recommended: Side and Top in SVG, plus the SceneKit 3D view with the build. SceneKit gives orbit and zoom for free, and the app's face mesh already uses it. Side is the default view, because a push-up is mostly up and down.
+11. **Do the camera permission text and the privacy policy need a line about head movement?** The text now says the app measures how far your face is from the phone and that no images are stored or uploaded.
+   - Options: keep the text; add one plain sentence that head position and angle numbers are saved with your set
+   - Recommended: add one plain sentence, since we would now save more than distance, and check the privacy policy and the App Store privacy answers for consistency. Still no images or face shape.
 
 ## Decision log
 
@@ -499,5 +546,6 @@ An on-screen debug view draws the projected mesh over the depth map, so the test
 | 2026-11-28 | Write the RFC from issue #82 (Jesse's report). Status: Draft. | Saturday RFC review |
 | 2026-11-28 | Add tracking-range evidence from staging traces and a TrueDepth plan (options, face-mesh calibration, spike, phases), at Sunny's request. A new build is acceptable for this. | Sunny |
 | 2026-11-28 | Add a production case study of Sunny's 11-rep experiment (slow nose-touch reps, then fast reps). Read-only; nothing copied off production. | Sunny |
+| 2026-11-28 | Expand scope, at Sunny's request: log the anchor's 3D position and rotation with the trace, and add a real-time Replay component (play, pause, scrub) with a MOCKUP. The anchor-based scoring scale stays the core. A build is OK for this. Phases: scoring and gap bridging over the air first, a spike, then one build with the pose log and replay. | Sunny |
 | 2026-11-28 | Scoring is based on the face anchor distance, not skin distance or the 0.08 m floor. Frame the scale from calibrated top to a reachable anchor bottom near ~7 in. Bottom and thresholds still to be chosen (question 7). | Sunny |
 | 2026-11-28 | Note that trace distances are to the face anchor, not the skin, after Sunny saw the mesh track close during calibration. Add a close-and-still vs close-and-moving comparison to the spike. | Sunny |

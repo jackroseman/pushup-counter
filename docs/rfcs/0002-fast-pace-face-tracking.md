@@ -9,11 +9,6 @@ issues: [82]
 owner: "Sunny (Jack Roseman)"
 ---
 
-<!--
-  Do not add a time estimate, schedule, or effort section.
-  Dates are YYYY-MM-DD in America/New_York.
--->
-
 # RFC 0002: Count fast reps when face tracking drops
 
 ## Summary
@@ -133,7 +128,7 @@ All additive, and backwards compatible with installed app versions.
 
 - `reps.depth_inferred boolean not null default false`. The phone counted this rep through a tracking gap without a tracked sample at the count depth. Older apps never send it, so their reps stay `false`.
 - `sets.face_sample_hz real` (nullable; check `between 1 and 120`). Older apps leave it null.
-- The set-recording path (the `submit-set` Edge Function and the RPC it calls) reads `depthInferred` per rep and `faceSampleHz` per set, defaulting to false and null.
+- `submit_set` (called directly for solo set backups, and through the `submit-set` Edge Function for challenge sets) reads `depthInferred` per rep and `faceSampleHz` per set, defaulting to false and null. `validateBattleSet` passes the new fields through unchanged.
 - `rep_metrics`:
   - Treat a `depth_inferred` rep like a proximity touch for the `below_count_threshold` rule: it is not implausible just because its tracked depth is under the count line.
   - New plausibility rule `inferred_without_gap`: an inferred rep is implausible unless its set trace has `null` points between `started_ms` and `completed_ms`. The database checks the phone's claim against the raw trace, the same way `not_in_trace` checks tracked bottoms.
@@ -189,7 +184,7 @@ The coverage check already requires a real test for `rep_metrics` and `set_metri
 ## Rollout and migration
 
 - **Phase 1 is OTA-safe.** The detector, trace, chart, and payload changes are JavaScript only. The native fingerprint does not change, so production (`runtimeVersion` policy `appVersion`) and dev builds can receive it as an update.
-- The migration lands on staging when the work merges to `dev`, and on production when the release merges to `main`. Ship the migration in the same release as, or before, the app update. The set-recording path ignores unknown fields, so an app that sends `depthInferred` before the column exists does not fail; the flag would just be lost.
+- The migration lands on staging when the work merges to `dev`, and on production when the release merges to `main`. Ship the migration in the same release as, or before, the app update. `submit_set` reads reps by named fields and ignores unknown keys, so an app that sends `depthInferred` before the column exists does not fail; the flag would just be lost.
 - Older app versions keep detector version 2 and send neither field, and their reps score exactly as today.
 - **Phase 2 (native sample rate) needs a new build** and a version bump. Do not start one until Sunny agrees, after looking at the phase 1 `face_sample_hz` data.
 

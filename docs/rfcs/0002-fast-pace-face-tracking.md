@@ -199,12 +199,29 @@ This changes the native fingerprint and needs a new build. It is not part of pha
 
 Sunny confirmed that scoring is based on the **face anchor's distance**, the same number the phone and the traces use. It is not skin distance, and it is not the 0.08 m floor, which is a distance the phone never measures.
 
-- **Top:** the person's calibrated top, as an anchor distance (Sunny's production set: 18.5 in / 46.9 cm).
-- **Bottom:** a reachable anchor bottom near the tracking limit. In the 47 staging sets the closest tracked anchor distance is 6.7–7.1 in (17.1–18.1 cm) per tester, and 6.8 in (17.2 cm) in Sunny's nose-touch set. A starting value of about 7 in (about 17.8 cm) would be confirmed from the spike and more data before it is set.
+- **Top: per set, per person.** Each set's own calibrated top, as an anchor distance. It depends on the person, mostly arm length and body size, and where the phone sits. In the 47 staging sets the calibrated tops run from 11.4 to 23.4 in (29.0–59.4 cm), and the median per tester from 16.3 to 22.4 in (41.4–56.9 cm). Sunny's production set is 18.5 in (46.9 cm).
+- **Bottom: one shared value.** A reachable anchor bottom near the tracking limit. It comes from the sensor, not from arm length, so it is about the same for everyone: the closest tracked bucket is 6.7–7.1 in (17.1–18.1 cm) for every tester, and the closest recorded rep bottom is 6.8–7.1 in (17.3–18.0 cm) for five of the six testers, 8.4 in (21.3 cm) for T5. Sunny's nose-touch set reached 6.8 in (17.2 cm). A starting value of about 7 in (about 17.8 cm) would be confirmed from the spike and more data before it is set.
+- **So the scale is each person's own top down to the shared bottom.** Someone with long arms has more inches between top and bottom, and the ratio spreads them over the same 0 to 1 range as someone with a short top.
 - **Depth ratio:** (top − anchor distance) ÷ (top − anchor bottom), as today, with the anchor bottom in place of `floor_distance_m`. It is one new `detector_configs` row, so past sets keep their grades. `depth_ratio()` and `rep_metrics` need no logic change.
 - **Stays consistent with TrueDepth.** If phase 3 follows the face region in raw depth, the calibration offset converts those readings back to anchor distance, so the scale means the same thing for either signal and no reading ever has to be "skin" distance.
 
-What it would change, using the same thresholds (Full 0.70, Good 0.45, count 0.30, top zone 0.20) on Sunny's set (top 18.5 in / 46.9 cm):
+How it works across testers with different tops (staging, anchor bottom 7.0 in / 17.8 cm, today's thresholds unchanged):
+
+| Tester | Sets | Reps | Calibrated top (median; range) | Closest rep bottom | Median top-to-bottom range | Median ratio today → anchor scale | Full today → anchor scale |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| T1 | 9 | 150 | 16.3 in (41.4 cm); 12.4–19.8 in | 6.9 in (17.5 cm) | 9.3 in (23.6 cm) | 0.61 → 0.84 | 15% → 90% |
+| T2 | 3 | 10 | 17.9 in (45.5 cm); 17.5–20.6 in | 7.1 in (18.0 cm) | 10.9 in (27.7 cm) | 0.72 → 0.97 | 70% → 100% |
+| T3 | 10 | 202 | 22.0 in (55.9 cm); 19.7–23.3 in | 6.8 in (17.3 cm) | 15.0 in (38.1 cm) | 0.70 → 0.87 | 48% → 86% |
+| T4 | 6 | 101 | 21.7 in (55.1 cm); 21.4–23.4 in | 6.9 in (17.5 cm) | 14.7 in (37.3 cm) | 0.74 → 0.92 | 86% → 99% |
+| T5 (#82) | 3 | 32 | 22.4 in (56.9 cm); 22.0–22.7 in | 8.4 in (21.3 cm) | 15.4 in (39.1 cm) | 0.55 → 0.69 | 6% → 44% |
+| T6 | 16 | 350 | 19.5 in (49.5 cm); 11.4–20.4 in | 7.0 in (17.8 cm) | 12.5 in (31.8 cm) | 0.70 → 0.91 | 41% → 100% |
+
+- **Different tops, same reachable bottom.** Medians run from a 16.3 in (41.4 cm) top for T1 to 22.4 in (56.9 cm) for T5, and every tester's closest recorded rep bottom is still 6.8–7.1 in (17.3–18.0 cm), except T5's 8.4 in (21.3 cm). Today's grades split by top height: T4 (long top) is Full on 86% of reps, T1 (short top) on 15%. On a per-set top and shared bottom, the short-top testers' reps get a fair share of the 0–1 range instead of being capped by a floor they could never reach.
+- **T5 stays the outlier, which is the tracking problem, not the scale.** Jesse's median recorded bottom is 11.8 in (30.0 cm), because he loses the face early. The scale cannot fix that; phase 1 and TrueDepth are for it.
+- **Short tops are noisier.** A set calibrated at 11.4 in (29.0 cm) has only 4.4 in (11.2 cm) to the bottom, so one inch is 23% of the scale, against about 7% for a 22 in (56 cm) top. Two of the 47 sets have a top under 14 in (35.6 cm), one under 12 in (30.5 cm). The database should decide, with data, whether a set whose top is too close to the bottom is flagged for review.
+- These numbers are an illustration on staging with the thresholds unchanged. Per-tester samples are small (T2 has 10 reps) and the testers are six people on unknown phones.
+
+What it would change on Sunny's set (top 18.5 in / 46.9 cm), with the same thresholds (Full 0.70, Good 0.45, count 0.30, top zone 0.20):
 
 | Line | Today (floor 3.1 in / 8 cm) | Anchor scale (bottom about 7 in / 17.8 cm) |
 | --- | --- | --- |

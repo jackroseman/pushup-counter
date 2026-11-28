@@ -17,7 +17,7 @@ At a fast pace, ARKit sometimes loses the face early in the descent and only fin
 
 The first phase is JavaScript plus a migration, so it can ship over the air.
 
-A closer look at the traces shows that face tracking stops at about 7 in (17–18 cm) for every tester, and only picks the face up again around 18 in (46 cm) on the way up. Because of that floor, a rep can only grade Full if the face is still tracked within about 2 in (5 cm) of where tracking gives out. The RFC therefore also plans how to use the TrueDepth sensor's raw depth map, which measures distance without needing to recognize a face. The recommended approach is a hybrid: the face mesh calibrates which part of the depth map is the user's face, and the app follows that region in raw depth when the mesh drops. Before anything is built, a small spike on one dev build measures it on real push-ups. The real version would need a new build, and would carry the earlier sample-rate fix with it.
+A closer look at the traces shows that face tracking stops at about 7 in (17–18 cm) for every tester, and only picks the face up again around 18 in (46 cm) on the way up. Because of that floor, a rep can only grade Full if the face is still tracked within about 2 in (5 cm) of where tracking gives out. The RFC therefore also plans how to use the TrueDepth sensor's raw depth map, which measures distance without needing to recognize a face. The recommended approach is a hybrid: the face mesh calibrates which part of the depth map is the user's face, and the app follows that region in raw depth when the mesh drops. Before anything is built, a small spike on one dev build measures it on real push-ups. The real version would need a new build, and would carry the earlier sample-rate fix with it. A production experiment the same morning, in which Sunny went slowly until his nose touched the phone and then did six fast reps, matches the 7 in (17–18 cm) floor and shows the proximity sensor did not fire even on a nose touch.
 
 ## Problem and evidence
 
@@ -100,6 +100,37 @@ Limits of this data:
 - The trace is 100 ms bucket means. A raw sample can be closer than its bucket's mean, and fast motion smears several centimeters into one bucket.
 - The distances are to the face anchor (behind the face), not to the skin, and they depend on phone placement and body size.
 - Six testers and 47 sets, on unknown device models (the app does not record the model). Some gaps may be the end of a set or movement that is not a push-up.
+
+### Case study: Sunny's 11-rep experiment (production, 2026-11-28)
+
+On 28 November 2026 at 10:00 AM Eastern (America/New_York), Sunny did a production set of 11 reps on app 1.3.1 (set `9bd6797e`) and described it as he did it: reps 1–5 were slow, all the way down, with his nose touching the phone at the bottom; reps 6–11 were fast, and the app counted all 11. This is a read-only look at that production set. Nothing was copied off production.
+
+The set ran from 10:00:55 to 10:01:36 AM Eastern, about 41 seconds, with a calibrated top of 18.5 in (46.9 cm). With the usual 0.08 m (3.1 in) floor, the Full line sits at 7.7 in (19.7 cm), Good at 11.6 in (29.4 cm), and the count line at 13.9 in (35.2 cm). The closest tracked bucket in the whole set is 6.8 in (17.2 cm), the same ~7 in floor as in the 47 staging sets. Face tracking was lost on every rep (`face_lost_at_bottom` is true on all 11). The proximity sensor did not fire on any of them (`proximity_touched` is false), including the five where the nose touched the phone. (The set's `proximity_available` flag is unset, so we cannot prove monitoring was on, but each rep stores a definite false, not a null.)
+
+| Rep | Pace | Last tracked before loss | Gap | Reacquire | Recorded bottom | Quality |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Slow, 5.1 s | 6.8 in (17.2 cm) | 2.5 s | 8.9 in (22.5 cm) | 6.9 in (17.5 cm) | Full (75%) |
+| 2 | Slow, 4.1 s | 7.1 in (18.1 cm) | 2.0 s | 8.5 in (21.6 cm) | 7.2 in (18.4 cm) | Full (73%) |
+| 3 | Slow, 3.2 s | 7.2 in (18.3 cm) | 1.7 s | 9.7 in (24.7 cm) | 7.4 in (18.7 cm) | Full (73%) |
+| 4 | Slow, 3.1 s | 7.3 in (18.4 cm) | 2.0 s | 10.8 in (27.5 cm) | 7.3 in (18.4 cm) | Full (73%) |
+| 5 | Slow, 2.9 s | 7.5 in (19.1 cm) | 1.7 s | 10.9 in (27.6 cm) | 7.6 in (19.2 cm) | Full (71%) |
+| 6 | Fast, 0.95 s | 7.8 in (19.8 cm) | 0.7 s | 17.4 in (44.2 cm) | 8.3 in (21.1 cm) | Good (66%) |
+| 7 | Fast, 0.70 s | 6.9 in (17.5 cm) | 0.5 s | 17.5 in (44.5 cm) | 8.3 in (21.1 cm) | Good (66%) |
+| 8 | Fast, 0.67 s | 7.3 in (18.5 cm) | 0.5 s | 17.7 in (45.0 cm) | 8.7 in (22.1 cm) | Good (64%) |
+| 9 | Fast, 0.63 s | 9.1 in (23.1 cm) | 0.5 s | 18.1 in (46.0 cm) | 9.1 in (23.1 cm) | Good (61%) |
+| 10 | Fast, 0.67 s | 8.0 in (20.4 cm) | 0.5 s | 18.1 in (46.0 cm) | 8.8 in (22.4 cm) | Good (63%) |
+| 11 | Fast, 0.67 s | 7.6 in (19.3 cm) | 0.5 s | 19.5 in (49.5 cm) | 8.3 in (21.1 cm) | Good (66%) |
+
+What this shows:
+
+- **Even with the nose on the phone, tracking still stops at about 7 in (17–18 cm).** Reps 1–5 are the first traces we can attach to a known true bottom (skin on the lens). The last tracked distances, 6.8–7.5 in (17.2–19.1 cm), match the floor in the 47 staging sets. The phone never saw the last several inches of a full-depth rep.
+- **The proximity sensor did not help, even on a nose touch.** It did not fire on any of the five slow reps. That matches the staging finding (it fired on one counted rep across 47 sets). The earpiece sensor may not be covered when the nose hits the screen, or monitoring may not have been on (`proximity_available` is unset). Either way, we cannot count on it to mark Full or to fill in a lost bottom.
+- **On a slow descent, the face is found again while still low.** Reacquire on reps 1–5 is 8.5–10.9 in (21.6–27.6 cm), not back at the top. The long 1.7–2.5 s gaps are the hold at the bottom, plus the start of a slow ascent. Once the face is back, the rest of the way up is tracked.
+- **On a fast descent, the face is only found again at the top.** Reacquire on reps 6–11 is 17.4–19.5 in (44.2–49.5 cm), at or above the 18.5 in (46.9 cm) top, after a 500–700 ms gap. That is the usual skip on the way up.
+- **The fast reps all counted because the face was lost late, not early.** Last tracked distances, 6.9–9.1 in (17.5–23.1 cm), are well past the 13.9 in (35.2 cm) count line, so the detector already had a deep enough sample. This is the common pattern from the staging sets, not Jesse's early-loss misses (those drop at 10 in / 25 cm or farther, before the count line). Sunny's fast pace here (about 0.63–0.70 s per rep, except the first at 0.95 s) is as fast as, or faster than, Jesse's, and still counted. Pace alone is not the problem; *where* tracking drops is.
+- **Full vs Good lines up with how close tracking got, not with whether the nose touched.** The five slow reps graded Full because their last tracked samples, and their recorded bottoms, sat at or past the 7.7 in (19.7 cm) Full line. The six fast reps graded Good (61–66%) because their recorded bottoms were 8.3–9.1 in (21.1–23.1 cm), just short of Full. Some 10 Hz buckets on the fast reps were actually closer than that (rep 7's last bucket is 6.9 in / 17.5 cm, which would be Full), but the detector's smoothed bottom stayed shallower. Whether those fast reps also went all the way to the phone is unknown; the true bottom is not in the trace. This is the "Full is hard to get" effect: at this top height, a Full grade needs the face to stay tracked to within about 1 in (2–3 cm) of the tracking floor, and a fast ascent can lose the face before that sample is settled.
+
+Limits: one person, one phone, one set; 10 Hz bucket means, with some gap buckets omitted (the usual trace shape); nose-on-phone is Sunny's report, not a measured distance; `proximity_available` is unset.
 
 ## Goals and non-goals
 
@@ -424,3 +455,4 @@ An on-screen debug view draws the projected mesh over the depth map, so the test
 | --- | --- | --- |
 | 2026-11-28 | Write the RFC from issue #82 (Jesse's report). Status: Draft. | Saturday RFC review |
 | 2026-11-28 | Add tracking-range evidence from staging traces and a TrueDepth plan (options, face-mesh calibration, spike, phases), at Sunny's request. A new build is acceptable for this. | Sunny |
+| 2026-11-28 | Add a production case study of Sunny's 11-rep experiment (slow nose-touch reps, then fast reps). Read-only; nothing copied off production. | Sunny |

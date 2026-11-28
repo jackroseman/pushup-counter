@@ -1,6 +1,6 @@
 ---
 rfc: 2
-title: "Count fast reps, score by face-anchor distance, and replay head movement"
+title: "Improve push-up counting reliability"
 status: Draft
 author: "Grok Bot"
 created: 2026-11-28
@@ -9,19 +9,19 @@ issues: [82]
 owner: "Sunny (Jack Roseman)"
 ---
 
-# RFC 0002: Count fast reps, score by face-anchor distance, and replay head movement
+# RFC 0002: Improve push-up counting reliability
 
 ## Summary
 
-Issue #82 started as "fast reps get missed when ARKit loses the face." Looking into it showed a bigger picture, and Sunny asked to fold it all into this one RFC. It now covers five connected things, with the **scoring scale as the core**:
+This RFC is about making push-up counting more reliable. Issue #82 started as "fast reps get missed when ARKit loses the face." Looking into it showed a bigger picture, all in service of counting and scoring those reps correctly:
 
 1. **Count through a short tracking gap** (the original bug). The rep detector only counts a rep if a *tracked* sample reached the count depth, so a fast rep whose face is lost early gets thrown away. The detector would count it when the face was clearly heading down and comes back at the top, and the database records that the depth was inferred.
-2. **Score on the face anchor's distance (the core).** Face tracking stops at about 7 in (17–18 cm) for every tester, but today's scale runs to a 0.08 m (3.1 in) floor the phone never reaches. Sunny confirmed that scoring is based on the face anchor's distance, so the scale would run from each set's calibrated top to a shared reachable anchor bottom near that limit. It is one new `detector_configs` row, with no build.
-3. **Record head movement.** Log the anchor's 3D position and its pitch, yaw, and roll with each trace sample, so we can see how the head moves and test why the face is lost (the chin-tuck theory). Numbers only, no camera images or face mesh.
-4. **Replay a set.** A new Replay component on Set details plays the head path back at the pace it was recorded, with play, pause, and scrub, with rep markers and grades from the database. The mockup is below.
-5. **Use TrueDepth's raw depth** (hybrid with the face mesh) to keep measuring when the face is lost, after a small throwaway spike on one dev build shows it works.
+2. **Score on the face anchor's distance (the core).** Face tracking stops at about 7 in (17–18 cm) for every tester, but today's scale runs to a 0.08 m (3.1 in) floor the phone never reaches. Sunny confirmed that scoring is based on the face anchor's distance, so the scale would run from each set's calibrated top to a shared reachable anchor bottom near that limit. A loss near that limit can count as a bottom. It is one new `detector_configs` row, with no build.
+3. **Show short gaps honestly on the live chart.** Today the line breaks when the face is lost, so a set like Brett's looks like straight down-slopes instead of a wave. A dashed segment would join the last tracked point to the return without pretending the phone saw that part.
+4. **Optional diagnostic: log head pose.** The native module already computes the anchor's 3D position and pitch, yaw, and roll, and throws them away. Recording those numbers with the trace (no camera images, no mesh, no user-facing UI) would let us test why the face is lost, including the chin-tuck theory. Sunny may still drop this.
+5. **Use TrueDepth's raw depth as a fallback** (hybrid with the face mesh) to keep measuring when the face is lost, after a small throwaway spike on one dev build shows it works. A sample-rate fix in the native module would ride in the same later build.
 
-The phases: the scoring scale and gap counting ship over the air first; a spike build measures the open questions; then one build carries the pose logging, the replay, and the rest. See "How the phases relate."
+The phases: the scoring scale, gap counting, and dashed chart ship over the air first; a spike build measures the open questions; then one build carries the sample-rate fix and, if the spike passes, the TrueDepth hybrid. Pose logging, if kept, can start over the air or with that build. See "How the phases relate."
 
 ## Problem and evidence
 
@@ -96,8 +96,7 @@ Two read-only analyses of stored traces, with the full tables in [Appendix A: tr
 - The live chart shows a short gap as part of the rep, not a broken line.
 - A measured plan for TrueDepth depth data, tested on real push-ups before any of it is built.
 - Scoring stated in face-anchor terms: each person's calibrated top down to a shared reachable anchor bottom.
-- Head pose (3D anchor position and tilt) recorded with the trace, private to the person who did the set, so the chin-tuck theory and other loss causes can be tested from data.
-- A Replay component that plays a set back in real time, with play, pause, and scrub, and rep markers and grades taken from the database.
+- Optional, behind-the-scenes head-pose logging (3D anchor position and tilt) with the trace, private to the person who did the set, so the chin-tuck theory and other loss causes can be tested from data. No user-facing UI. Sunny may still drop this.
 
 **Non-goals**
 
@@ -106,9 +105,8 @@ Two read-only analyses of stored traces, with the full tables in [Appendix A: tr
 - Re-scoring past sets or frozen challenge results.
 - Recording the device model (a separate privacy and product question).
 - A coaching feature that tells people to slow down.
-- Storing or uploading camera images, video, the face mesh, expressions, or blend shapes. Pose numbers only.
-- Showing someone else's replay or head path (friends, challenge opponents). Own sets only (open question 9).
-- Sharing or exporting a replay as video, and ghost overlays of a best set. Possible later, not here.
+- Storing or uploading camera images, video, the face mesh, expressions, or blend shapes. Pose numbers only, if pose is logged at all.
+- Any user-facing UI for head pose or a set replay. Sunny cut the replay; it is not core to the app. Pose data, if recorded, is a diagnostic only.
 
 ## User experience
 
@@ -119,9 +117,7 @@ The set screen looks the same. The changes are in behavior:
 - **"Can't see your face" caption.** Unchanged. It still follows tracking sample by sample.
 - **After the set.** Summary, set details, and history show these reps like any other. Their quality label comes from the same rule the database uses (open question 1).
 
-- **Replay.** Set details gets a Replay card with a Play replay button, and a new Replay screen plays the set back. See [Set replay](#set-replay) and the mockup below.
-
-The dashed segment on the live chart uses the existing chart color from the [style guide](../rebrand/). The Replay mockup follows the same guide (Direction A, Monochrome Precision) and is labeled MOCKUP.
+No mockup is included. The only visual change is a dashed segment on the live chart (and on the stored-set chart), using the existing chart color from the [style guide](../rebrand/).
 
 ## Proposal
 
@@ -244,7 +240,7 @@ Behavioral tests that pin down the decisions:
 
 The coverage check already requires a real test for `rep_metrics` and `set_metrics`. These assertions extend those tests.
 
-## Testing (pose log and replay)
+## Testing (pose log, if kept)
 
 Behavioral tests, written before the code:
 
@@ -252,19 +248,12 @@ Behavioral tests, written before the code:
 
 - Uploading a set with `poseTrace` stores one `set_pose_traces` row, with arrays aligned to the set's trace. Omitting it stores none, and the set is valid (older apps).
 - A `poseTrace` with a length that differs from the trace is rejected without losing the set.
-- The owner can read their pose trace. Another user, a friend, and a challenge opponent cannot, though the opponent can still read the distance trace as before.
+- The owner can read their pose trace (for example from a review query). Another user, a friend, and a challenge opponent cannot, though the opponent can still read the distance trace as before.
 - Deleting the set deletes its pose trace. Deleting the account does too.
-- `get_set_replay` returns per-point depth ratios that equal what `rep_metrics` computes for the same distances under the set's config, and per-rep quality equal to `rep_metrics`. Changing the scale in `detector_configs` changes both together.
-- For a set without a pose trace, `get_set_replay` returns the distance path and marks position and tilt unavailable. For someone else's set it returns nothing.
 
 **Phone**
 
-- The pose recorder buckets samples like the distance trace, writes null for untracked buckets, and keeps every array the same length as the trace.
-- Replay clock: playing for 5 s of wall time advances 5 s of set time at 1× and 2.5 s at 0.5×. Pause holds the position. Scrubbing to *t* shows the point at *t*, then continues from there. At the end it stops and offers replay from the start.
-- Interpolation lands on the recorded points at their times, and passes through a gap as a dashed segment without inventing a tracked point.
-- The grade chip, depth, and rep number shown at any time equal the values the RPC returned for that moment, never recomputed.
-- An older set without pose data shows the Side view only, with no tilt readout.
-- Reduce Motion: nothing plays until pressed, and no trail fade.
+- The pose recorder buckets samples like the distance trace, writes null for untracked buckets, and keeps every array the same length as the trace. Nothing on the set screens, history, or settings reads or displays this data.
 
 ## TrueDepth: what it is and what it can do
 
@@ -379,20 +368,20 @@ The protocol, in [Appendix C](0002-appendix-c-spike-and-validation.md): a range 
 
 ### How the phases relate
 
-1. **Phase 1, over the air (JavaScript, a migration, and a config row):** gap bridging and raw-sample depth (proposal sections 1–3), and the **anchor-based scoring scale** (section 5, the core), decided in open question 7. No build. It ships whatever the spike finds, and gap bridging stays the fallback layer afterward.
-2. **Phase 2, the spike (one development build, throwaway):** measures options B and C, runs the close-and-still versus moving comparison, and logs the full pose every frame to test the chin-tuck theory. It can run alongside phase 1.
+1. **Phase 1, over the air (JavaScript, a migration, and a config row):** gap bridging and raw-sample depth (proposal sections 1–3), the dashed live chart, and the **anchor-based scoring scale** (section 5, the core), decided in open question 7. No build. It ships whatever the spike finds, and gap bridging stays the fallback layer afterward. If pose logging is kept and starts here (open question 8), the diagnostic table and `submit_set` field ship in the same migration.
+2. **Phase 2, the spike (one development build, throwaway):** measures options B and C, runs the close-and-still versus moving comparison, and logs the full pose every frame to a file on the phone (not uploaded) to test the chin-tuck theory. It can run alongside phase 1.
 3. **Phase 3, one build (Sunny is OK with a build; it starts only when he says so):** carries
-   - the pose log (native stamps frame time and sends x, y, z directly) and its upload;
-   - the Replay screen, with the SceneKit 3D view;
    - the frame-throttle and timestamp fix (proposal section 4);
-   - the TrueDepth hybrid (option C), only if the spike passes.
+   - the TrueDepth hybrid (option C), only if the spike passes;
+   - native pose stamps (frame time and x, y, z sent directly), only if pose logging is kept and was not already shipping over the air.
 
    Version bump from the auto-bump in #88, then the data model changes.
-4. **Shortcut, if Sunny wants data sooner (open question 8):** the pose values already reach JavaScript, so recording and uploading them could ship over the air with phase 1, and the Side and Top replay views could follow over the air. The build then adds only the native pieces (3D view, 60 Hz timing, depth).
 
-## Head pose log
+## Head pose log (diagnostic only)
 
-Today the trace stores one number per 100 ms: the anchor's distance from the camera. The native module already works out more for every frame, and it already reaches JavaScript with each sample: the offset from the camera axis (`offsetX`, `offsetY`, meters) and the head's `pitch`, `yaw`, and `roll` (degrees, `modules/pushup-sensors/ios/FaceSession.swift`). Nothing records them. Together with the distance, they are the anchor's full 3D position and rotation relative to the phone, which is what both the replay and the chin-tuck test need.
+This is a behind-the-scenes diagnostic for counting reliability, not a product feature. There is no user-facing UI. Sunny may still drop it (open question 8).
+
+Today the trace stores one number per 100 ms: the anchor's distance from the camera. The native module already works out more for every frame, and it already reaches JavaScript with each sample: the offset from the camera axis (`offsetX`, `offsetY`, meters) and the head's `pitch`, `yaw`, and `roll` (degrees, `modules/pushup-sensors/ios/FaceSession.swift`). Nothing records them. Together with the distance, they are the anchor's full 3D position and rotation relative to the phone, which is what a chin-tuck or head-tilt test needs.
 
 ### What is recorded
 
@@ -406,7 +395,7 @@ Per trace bucket (same 100 ms buckets and the same time axis as `set_traces`, so
 | `pitch_deg`, `yaw_deg`, `roll_deg` | Head rotation relative to looking straight at the camera | 0.1° |
 
 - Untracked buckets are null in every array, exactly like the distance trace. The set's `distance_m` stays the single distance the detector and scoring use; position and rotation add context and are never scored.
-- A bucket is the mean of that bucket's tracked samples, like the distance. A fast tilt during a bucket is smoothed. The spike logs every frame, so we can see whether 10 Hz hides the moment of loss, before deciding to record faster (open question 8).
+- A bucket is the mean of that bucket's tracked samples, like the distance. A fast tilt during a bucket is smoothed. The spike logs every frame to a file on the phone, so we can see whether 10 Hz hides the moment of loss, before deciding to record faster (open question 8).
 - In the phase 3 build the native module stamps each sample with the frame time and sends x, y, z directly instead of leaving JavaScript to derive z. Before that, JavaScript can derive z from distance and the offsets (z² = distance² − x² − y²).
 
 ### Storage, size, and retention
@@ -414,12 +403,12 @@ Per trace bucket (same 100 ms buckets and the same time axis as `set_traces`, so
 - **A new table, `set_pose_traces`** (not extra columns on `set_traces`), with one row per set, `set_id` as the primary key referencing `sets` with `on delete cascade`, and six `real[]` arrays. A check requires equal array lengths, and the upload path requires the same length as the set's trace. Separate table, because its access rule is stricter than the trace's (below).
 - **Size.** About 24 bytes per point before Postgres compresses large arrays (six 4-byte numbers). The staging sets average 202 points, so a typical set is about 4.8 KB, and the 3,001-point cap is about 72 KB. The distance trace is about 8 bytes per point today. Sent as JSON, each number is a few characters, so a typical upload grows by roughly 8 KB. The exact upload size and the request-size limit of the `submit-set` Edge Function are **unverified** and should be checked before building.
 - **Retention.** Same life as the set. Deleting a set (`delete_set`) deletes its pose trace through the cascade, and deleting an account does the same through the profile. Challenge sets cannot be deleted by their owner (existing rule), so their pose traces stay with the set. No separate expiry unless Sunny wants one (open question 8).
-- **Backfill.** None. Old sets have no pose trace, and the replay handles that (below).
+- **Backfill.** None. Old sets have no pose trace. Analysis uses only sets that were recorded after logging started.
 
 ### Privacy and access
 
-- **Numbers only.** Position and angles of one point on the head. No camera images, no video, no face mesh vertices, no expressions or blend shapes. This matches the camera permission text ("no images are stored or uploaded"), though that text should add a line about head movement (open question 11).
-- **Own sets only.** Row-level security allows `select` only where the set belongs to the signed-in user. This is stricter than the distance trace, whose read policy lets challenge participants see each other's traces. Anyone else's pose trace is never readable, including opponents', and there is no insert policy: rows are written only inside `submit_set`.
+- **Numbers only.** Position and angles of one point on the head. No camera images, no video, no face mesh vertices, no expressions or blend shapes. This matches the camera permission text ("no images are stored or uploaded"), though that text should add a line about diagnostic head-movement numbers if we keep this log (open question 9).
+- **Own sets only, and no app UI reads it.** Row-level security allows `select` only where the set belongs to the signed-in user, so a review query can load it. This is stricter than the distance trace, whose read policy lets challenge participants see each other's traces. Anyone else's pose trace is never readable, including opponents', and there is no insert policy: rows are written only inside `submit_set`. The set screens, history, and settings never display it.
 - **The RFC does not change who can see a set's score or distance trace.**
 
 ### Upload
@@ -438,57 +427,15 @@ With the pose log (and the spike's per-frame version), compare each loss against
 
 If angle explains the loss, guidance such as "keep your head level" or a different signal might help. If it does not, the 7 in limit is a range limit and the TrueDepth question stands. Either answer is useful. No threshold is assumed here; the analysis reports the difference and Sunny decides what it means.
 
-## Set replay
-
-A new Replay component plays a finished set back so the person sees their own push-up path, at the pace they did it. It reads recorded data and decides nothing.
-
-### The experience, step by step
-
-1. **Set details** gets a **Replay** card after Depth: a small picture of the whole set's head path, one line of text ("Watch this set again at the pace you did it."), and a **Play replay** button.
-2. **Replay screen.** A **Side / Top / 3D** segmented control (native control) switches how the path is drawn. The path card shows the head as a white dot. Behind it, a fading trail shows the last few seconds, and a dot marks the bottom of each rep so far, colored by grade (Full green, Good white, too shallow gray), as on the live chart. The Top, Good, Full, and Limit lines come from the same scale scoring uses.
-3. **It plays in real time.** Pressing play starts a clock at 1×, the recorded pace, shown as **Real time**. Between the 10 Hz points the dot moves in a straight line, so motion looks continuous. A 0.7-second fast rep takes 0.7 seconds to replay. Pause stops the clock. Dragging the scrubber jumps anywhere, and playback continues from there if it was playing. Skip back and forward 5 seconds. A speed menu offers 0.25×, 0.5×, and 1×. The set never autoplays.
-4. **The scrubber shows the set.** A colored tick for each rep's bottom (green, white, gray). Tapping a tick jumps to just before that rep. Times show elapsed and remaining.
-5. **Live readout under the path.** The current rep number and grade chip, and **Distance**, **Depth**, and **Head tilt** for the current moment. All of them are taken from the database's numbers for that moment; the phone does not grade.
-6. **Gaps.** When the face was not seen, the trail is dashed, the dot is a hollow dashed ring, and the card says **Face not seen**. Reps the detector counted through a gap (phase 1) show this honestly: the head passes through the gap, and the grade is the database's.
-7. **At the end** the replay stops on the last frame, and the play button becomes replay-from-start.
-8. **Back** returns to Set details. Nothing is saved or changed by watching.
-
-**Older sets** (no pose trace) still replay in the **Side** view from the distance alone: the head moves up and down, with no lean and no tilt. Top, 3D, and Head tilt are hidden for them.
-
-**Accessibility.** The play button, skip buttons, and speed menu have VoiceOver labels. The scrubber is adjustable, and speaks "0:36 of 0:41, rep 8 of 11, Full." A text summary of the set is on the screen above, so the replay is never the only way to get the information. With Reduce Motion on, the trail does not fade or glow, and nothing animates until the person presses play (the replay is always user-started).
-
-### Mockup
-
-![MOCKUP: Set details with a new Replay card; Replay playing in the Side view; Replay paused in the 3D view](assets/0002-replay-overview.png)
-
-*MOCKUP, following the Rep Royale style guide (Direction A, Monochrome Precision: black background, `#111113` cards, signal green for Full, white for Good, graphite for too shallow, system font standing in as Inter). The data is illustrative, shaped like Sunny's 11-rep set, and is not real results. The grades, depth percentages, and head tilt shown are made up, and the Full / Good lines use the anchor scale from proposal section 5 with thresholds still to be chosen.* Individual frames: [Set details](assets/0002-01-set-details.png), [Replay, Side, playing](assets/0002-02-replay-side.png), [Replay, 3D, paused](assets/0002-03-replay-3d.png).
-
-### Where the logic lives
-
-The device sends signals. The database decides. The front end renders.
-
-- **Phone, during the set:** records and uploads the trace and the pose trace. It does not compute grades for the replay.
-- **Database:** a read-only RPC, `get_set_replay(set_id)` (security invoker, so the pose trace's own-sets-only rule applies), returns everything the screen draws, in columns so it stays small:
-  - the scale: the set's calibrated top, the anchor bottom, and the Good, Full, and count lines, from `detector_configs` and `calibrated_top_m`;
-  - per point: time, x, y, z, pitch, yaw, roll, tracked or not, the rep it belongs to and the phase (descent, bottom, ascent, top), and the depth ratio from the same `depth_ratio()` function scoring uses;
-  - per rep: start, bottom, and end times, quality, depth ratio, whether depth was inferred, and whether the rep was ruled implausible, all from `rep_metrics`.
-- **Front end:** draws the points, interpolates between them for smooth playback, runs the clock, and shows the numbers it was given. It never recomputes a grade or a depth. If scoring changes later, replays of past sets show whatever the database now says for them.
-
-### What draws it
-
-- **Side and Top** are 2D and use `react-native-svg`, which the app already has. No new dependency.
-- **3D** is the one view that adds native code. Recommended: an Apple-native SceneKit view in `modules/pushup-sensors`, next to the existing face mesh view, which already uses SceneKit. Orbit and zoom come built in (`allowsCameraControl`), and the path and phone plate are simple geometry, so it is less code than writing touch handling for a hand-made 3D projection. It needs a new build, which fits the phase 3 build. Fallback if Sunny prefers no native code: a fixed isometric 3D drawn in SVG, as in the mockup, without orbit (open question 10).
-- The playback clock and the interpolation are JavaScript, so the Side and Top views and the Replay card could also ship over the air once the data exists.
-
 ## Rollout and migration
 
 - **Phase 1 is OTA-safe.** The detector, trace, chart, and payload changes are JavaScript only. The native fingerprint does not change, so production (`runtimeVersion` policy `appVersion`) and dev builds can receive it as an update.
 - The migration lands on staging when the work merges to `dev`, and on production when the release merges to `main`. Ship the migration in the same release as, or before, the app update. `submit_set` reads reps by named fields and ignores unknown keys, so an app that sends `depthInferred` before the column exists does not fail; the flag would just be lost.
 - Older app versions keep detector version 2 and send neither field, and their reps score exactly as today.
 - **The anchor scale (phase 1)** is a new `detector_configs` row used by new sets. Old sets keep the row they were scored under, and the app version that sends a detector version picks the row, so nothing is re-graded.
-- **Pose log and replay (phase 3, or phase 1 for the data under the shortcut):** the migration adds the table and extends `submit_set` and adds `get_set_replay`. It must be live before an app sends `poseTrace`, or the field is ignored. Older app versions never send it.
+- **Pose log, if kept (phase 1 over the air, or with the phase 3 build):** the migration adds `set_pose_traces` and extends `submit_set` with an optional `poseTrace` field. It must be live before an app sends `poseTrace`, or the field is ignored. Older app versions never send it. No replay RPC and no app UI.
 - **Phase 2 (the TrueDepth spike)** is one development build from a throwaway branch. It is never merged and never reaches TestFlight.
-- **Phase 3 (pose log, replay with the 3D view, the sample-rate fix, and the TrueDepth hybrid if the spike passes) needs a new build** and a version bump, which the auto-bump from #88 opens. No build starts until Sunny agrees, after the spike results.
+- **Phase 3 (the sample-rate fix, and the TrueDepth hybrid if the spike passes) needs a new build** and a version bump, which the auto-bump from #88 opens. No build starts until Sunny agrees, after the spike results.
 - Devices without TrueDepth (iPhone SE) and older app versions keep phase 1 behavior.
 
 ## Alternatives
@@ -500,10 +447,8 @@ The device sends signals. The database decides. The front end renders.
 - **A different tracker (Vision on a raw camera feed).** This is option D above: a rewrite that drops ARKit. Kept only as a fallback if ARKit's depth rate is too slow.
 - **Raw nearest-object depth (option B) on its own.** Simple, but likely to follow hands, arms, or hair. The spike measures it alongside C.
 - **react-native-vision-camera V5 depth output.** It runs its own camera session, so it cannot share ARKit's, and it adds dependencies. Our own module is less code.
-- **Record a video of the set instead of numbers.** It would show the real push-up, but it stores camera images, which the app promises not to, and it is far larger. Rejected.
-- **Put pose columns on `set_traces`.** Simpler, but the trace's read policy lets challenge opponents read it, so the head path would be visible to them. A separate table keeps it private.
-- **Compute the replay on the phone from the stored trace and its own thresholds.** It would drift from the database's grades whenever scoring changes. The RPC keeps one source of truth.
-- **A hand-built 3D projection in JavaScript.** More touch-handling code than SceneKit's built-in orbit, and not Apple-native.
+- **Put pose columns on `set_traces`.** Simpler, but the trace's read policy lets challenge opponents read it. A separate table keeps the diagnostic private.
+- **A set replay screen.** Considered and cut: it is not core to the app. Counting reliability does not need it.
 - **Do nothing.** Fast reps keep getting dropped for some testers, and challenges can be lost on reps they did.
 
 ## Open questions
@@ -529,18 +474,12 @@ The device sends signals. The database decides. The front end renders.
 7. **Scoring is based on the face anchor distance (confirmed). What anchor bottom and thresholds should the scale use?** Today's scale runs from the top to a 0.08 m (3.1 in) floor the phone never reaches. Moving the bottom to about 7 in (17.8 cm) alone would grade 92% of staging reps Full, so the thresholds need to move with it.
    - Options: re-base now with phase 1, bottom about 7 in (17.8 cm), with thresholds re-chosen from the staging data; wait for the spike, then set bottom and thresholds once for the signal that ships; keep 0.08 m
    - Recommended: wait for the spike, then set the bottom and thresholds together as one new `detector_configs` row so past sets keep their grades. If waiting feels too long, doing it now with phase 1 is safe for the same reason, as long as the thresholds are re-chosen with the bottom.
-8. **When should head pose start being recorded, and how long is it kept?** Position and angles reach JavaScript today and are only thrown away. Recording is a migration plus JavaScript, so it can ship over the air before the build. Stored at 10 Hz (same buckets as the distance trace), about 5 KB for a typical set.
-   - Options: start with phase 1, over the air; start with the phase 3 build; record faster than 10 Hz. Retention: for the life of the set; or expire after a set number of days
-   - Recommended: start with phase 1 so sets recorded from then on already have a replay when the build arrives, and the chin-tuck question gets production data. Keep it for the life of the set, deleted with it. Decide on a faster rate after the spike's per-frame data shows whether 10 Hz hides the moment of loss.
-9. **Who can see a set's head path and replay?** Position and angles are more personal than a distance trace.
-   - Options: only the person who did the set; also friends; also challenge opponents
-   - Recommended: only the person who did the set, enforced by row-level security. Widen later only if wanted.
-10. **How should the Replay draw the 3D view?**
-   - Options: Side and Top in SVG now, plus an Apple-native SceneKit 3D view with orbit in the phase 3 build; Side and Top only; all three in SVG (fixed isometric, no orbit, no native code)
-   - Recommended: Side and Top in SVG, plus the SceneKit 3D view with the build. SceneKit gives orbit and zoom for free, and the app's face mesh already uses it. Side is the default view, because a push-up is mostly up and down.
-11. **Do the camera permission text and the privacy policy need a line about head movement?** The text now says the app measures how far your face is from the phone and that no images are stored or uploaded.
-   - Options: keep the text; add one plain sentence that head position and angle numbers are saved with your set
-   - Recommended: add one plain sentence, since we would now save more than distance, and check the privacy policy and the App Store privacy answers for consistency. Still no images or face shape.
+8. **Should we log head pose as a diagnostic, and if so when, and how long is it kept?** Position and angles already reach JavaScript and are thrown away. Recording them is a migration plus JavaScript, with no user-facing UI. Stored at 10 Hz (same buckets as the distance trace), about 5 KB for a typical set. Sunny may still drop this.
+   - Options: do not record it; start with phase 1, over the air; start with the phase 3 build. If recorded: keep it for the life of the set, or expire after a set number of days
+   - Recommended: start with phase 1 so the chin-tuck question gets production data, and keep it for the life of the set, deleted with it. Decide on a faster rate after the spike's per-frame data shows whether 10 Hz hides the moment of loss. Easy to drop later if it is not useful.
+9. **If we keep the pose log, do the camera permission text and the privacy policy need a line about it?** The text now says the app measures how far your face is from the phone and that no images are stored or uploaded.
+   - Options: keep the text; add one plain sentence that head position and angle numbers may be saved with a set as a diagnostic, not shown in the app
+   - Recommended: add one plain sentence, since we would now save more than distance, and check the privacy policy and the App Store privacy answers for consistency. Still no images or face shape, and still no in-app display.
 
 ## Decision log
 
@@ -553,3 +492,4 @@ The device sends signals. The database decides. The front end renders.
 | 2026-11-28 | Scoring is based on the face anchor distance, not skin distance or the 0.08 m floor. Frame the scale from calibrated top to a reachable anchor bottom near ~7 in. Bottom and thresholds still to be chosen (question 7). | Sunny |
 | 2026-11-28 | Note that trace distances are to the face anchor, not the skin, after Sunny saw the mesh track close during calibration. Add a close-and-still vs close-and-moving comparison to the spike. | Sunny |
 | 2026-11-28 | Add a production case study of Brett's 25-rep set (live chart looked like straight down-slopes). Read-only; the photo was not opened here. | Sunny |
+| 2026-11-28 | Cut the set replay (not core). Focus the RFC on counting reliability. Keep head-pose logging only as an optional behind-the-scenes diagnostic; Sunny may still drop it. | Sunny |

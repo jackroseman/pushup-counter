@@ -60,7 +60,7 @@ Caveats: the trace is 10 Hz bucket means, not the raw samples, and "dip with no 
 
 ### Where face tracking holds and drops
 
-A second read-only pass over the same 47 staging sets measured the face distance at the edges of every tracking gap. "Distance" is what ARKit reports today: from the camera to the face anchor, whose origin Apple places "centered behind the face" ([ARFaceAnchor](https://developer.apple.com/documentation/arkit/arfaceanchor)). The nose and forehead are closer to the lens than these numbers. A loss is a gap of more than 150 ms between tracked trace buckets. That gives 808 losses (the earlier count of 811 used a slightly different gap rule). Testers are masked as T1–T6. T5 is the reporter of #82.
+A second read-only pass over the same 47 staging sets measured the face distance at the edges of every tracking gap. Every distance in these traces, and in the case study below, is what ARKit reports today: from the camera to the face anchor, whose origin Apple places "centered behind the face" ([ARFaceAnchor](https://developer.apple.com/documentation/arkit/arfaceanchor)). The skin — the nose, forehead, and the face mesh drawn on the screen — is closer to the lens than these numbers. During calibration, Sunny could see the mesh still tracking quite close to the phone, which matches that: the mesh sits on the skin, while the stored distances are to a point behind the face. A loss is a gap of more than 150 ms between tracked trace buckets. That gives 808 losses (the earlier count of 811 used a slightly different gap rule). Testers are masked as T1–T6. T5 is the reporter of #82.
 
 | Tester | Sets | Top (median) | Closest tracked | Last tracked before a loss (median) | First distance on reacquire (median) | Median gap | Losses that start at 10 in or farther |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -123,7 +123,7 @@ The set ran from 10:00:55 to 10:01:36 AM Eastern, about 41 seconds, with a calib
 
 What this shows:
 
-- **Even with the nose on the phone, tracking still stops at about 7 in (17–18 cm).** Reps 1–5 are the first traces we can attach to a known true bottom (skin on the lens). The last tracked distances, 6.8–7.5 in (17.2–19.1 cm), match the floor in the 47 staging sets. The phone never saw the last several inches of a full-depth rep.
+- **Even with the nose on the phone, the recorded distance still stops at about 7 in (17–18 cm).** Reps 1–5 are the first traces we can attach to a known true bottom (skin on the lens). The last tracked *anchor* distances, 6.8–7.5 in (17.2–19.1 cm), match the floor in the 47 staging sets. That 7 in figure is not the distance to the skin. The face mesh, which sits on the skin, was still tracking quite close to the phone during calibration, so the mesh can remain visible after the anchor number has gotten small. The last several inches of a full-depth rep may therefore be a lag in the reported anchor, a loss caused by motion or head tilt, or a real sensing limit — the traces alone cannot tell those apart. The spike compares a close, still, centered hold (like calibration) with a close, moving, tilting descent to separate a distance limit from a pose or motion loss.
 - **The proximity sensor did not help, even on a nose touch.** It did not fire on any of the five slow reps. That matches the staging finding (it fired on one counted rep across 47 sets). The earpiece sensor may not be covered when the nose hits the screen, or monitoring may not have been on (`proximity_available` is unset). Either way, we cannot count on it to mark Full or to fill in a lost bottom.
 - **On a slow descent, the face is found again while still low.** Reacquire on reps 1–5 is 8.5–10.9 in (21.6–27.6 cm), not back at the top. The long 1.7–2.5 s gaps are the hold at the bottom, plus the start of a slow ascent. Once the face is back, the rest of the way up is tracked.
 - **On a fast descent, the face is only found again at the top.** Reacquire on reps 6–11 is 17.4–19.5 in (44.2–49.5 cm), at or above the 18.5 in (46.9 cm) top, after a 500–700 ms gap. That is the usual skip on the way up.
@@ -360,9 +360,13 @@ An on-screen debug view draws the projected mesh over the depth map, so the test
 **Protocol** (Sunny, Jesse, and ideally one tester with a different iPhone; models written down in the test notes, not recorded by the app):
 
 1. **Range sweep:** phone flat, lower the face slowly from about 24 in (61 cm) to touching the screen and back, three times. Find where face tracking drops, where the region goes blank, the nearest valid reading, and where each comes back on the way up.
-2. **Push-ups:** 10 slow, 10 normal, and 20 fast (Jesse's pace), filmed from the side to get the true count and see the bottom.
-3. **Conditions:** phone under the face vs under the chest; glasses; hair down or a cap; a bright window or outdoors (sunlight against infrared is **unverified**); a dark room; hands placed close to the phone.
-4. **Five minutes continuous**, to see whether the depth rate and system pressure hold.
+2. **Close-and-still vs close-and-moving.** This is meant to tell a hard distance limit from a loss caused by motion or head tilt, after Sunny saw the mesh still tracking quite close during calibration.
+   - **Close-and-still:** like calibration — face centered in the frame, hold still, lower slowly to the screen and back. Record how close the mesh stays on the face, how small the anchor distance gets while it is still tracked, and how close the depth region stays valid.
+   - **Close-and-moving:** a descent and ascent with the usual head tilt of a push-up, at a slow pace and at a fast pace.
+   - Compare where each signal drops. If still-and-centered stays tracked much closer than a moving, tilting descent, the ~7 in (17–18 cm) floor in the traces is a motion or pose loss, not a hard range limit. If both drop at the same anchor distance, it is a range limit. Also compare the mesh (skin) and the anchor number on the same frames, so the offset is measured, not assumed.
+3. **Push-ups:** 10 slow, 10 normal, and 20 fast (Jesse's pace), filmed from the side to get the true count and see the bottom.
+4. **Conditions:** phone under the face vs under the chest; glasses; hair down or a cap; a bright window or outdoors (sunlight against infrared is **unverified**); a dark room; hands placed close to the phone.
+5. **Five minutes continuous**, to see whether the depth rate and system pressure hold.
 
 **Analysis** on the box: replay each CSV through A, B, and C and compare with the video counts.
 
@@ -456,3 +460,4 @@ An on-screen debug view draws the projected mesh over the depth map, so the test
 | 2026-11-28 | Write the RFC from issue #82 (Jesse's report). Status: Draft. | Saturday RFC review |
 | 2026-11-28 | Add tracking-range evidence from staging traces and a TrueDepth plan (options, face-mesh calibration, spike, phases), at Sunny's request. A new build is acceptable for this. | Sunny |
 | 2026-11-28 | Add a production case study of Sunny's 11-rep experiment (slow nose-touch reps, then fast reps). Read-only; nothing copied off production. | Sunny |
+| 2026-11-28 | Note that trace distances are to the face anchor, not the skin, after Sunny saw the mesh track close during calibration. Add a close-and-still vs close-and-moving comparison to the spike. | Sunny |

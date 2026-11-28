@@ -88,3 +88,31 @@ Staging reps with a recorded bottom, anchor bottom 7.0 in (17.8 cm), thresholds 
 | T4 | 6 | 101 | 21.7 in (55.1 cm); 21.4–23.4 in | 6.9 in (17.5 cm) | 14.7 in (37.3 cm) | 0.74 → 0.92 | 86% → 99% |
 | T5 (#82) | 3 | 32 | 22.4 in (56.9 cm); 22.0–22.7 in | 8.4 in (21.3 cm) | 15.4 in (39.1 cm) | 0.55 → 0.69 | 6% → 44% |
 | T6 | 16 | 350 | 19.5 in (49.5 cm); 11.4–20.4 in | 7.0 in (17.8 cm) | 12.5 in (31.8 cm) | 0.70 → 0.91 | 41% → 100% |
+
+## Case study: Brett's 25-rep set (production, 2026-11-28)
+
+Sunny sent a photo of his brother Brett doing push-ups, taken around 10:25–10:30 AM Eastern (America/New_York) on 28 November 2026. The live depth chart in the photo was described as mostly downsloping straight lines instead of a sine wave, and as only seeming to catch the top position, with the count at 11. This is a read-only look at Brett's production sets from that window. Nothing was copied off production. (The photo file itself is private to the owner and was not opened here; the description above is from Sunny.)
+
+Brett (username `brett`) recorded two sets on app **1.3.0**, a few minutes after Sunny's 11-rep experiment. The first, at 10:26:41 AM Eastern (set `862dc49e`), lasted about 9 seconds, counted 5 reps (4 Full, 1 Good), and looks like a short first try. The second, at 10:28:11–10:28:45 AM Eastern (set `e1cbb1aa`), lasted 33.5 seconds and counted **25 reps**, all plausible, with no proximity touches. Rep 11 completed at 15.4 s, which matches a photo taken when the screen showed 11.
+
+Calibrated top: 21.0 in (53.3 cm). With today's 0.08 m (3.1 in) floor, Full sits at 8.5 in (21.6 cm), Good at 13.3 in (33.7 cm), and the count line at 15.6 in (39.7 cm). Closest tracked bucket: 7.0 in (17.8 cm), the same ~7 in floor as everyone else. Grades: 15 Full, 10 Good, 0 Shallow. Face lost at the bottom on 20 of 25 reps (1–19 and 25). The face was unseen for 11.9 s of the 33.5 s set (35% of the time), almost all of that on the way up.
+
+**Reps 1–19 and 25** (the pattern in the photo). Last tracked distance before each loss is 7.0–8.8 in (17.8–22.4 cm), at or near the tracking floor and the Full line — late losses, like Sunny's fast reps, not Jesse's early ones. The gap is typically 600–800 ms (a few are 300 ms). The face almost always comes back at the top: 22.7–24.5 in (57.7–62.2 cm), at or above the 21.0 in (53.3 cm) top. A few returns are mid-ascent (reps 5, 13, 14, 17, and 25 at 10.6–14.8 in / 26.9–37.6 cm). Rep cycle is about 0.8–1.1 s (descents 0.43–0.70 s). Every one of these reps still counted, because the last tracked sample was already past the 15.6 in (39.7 cm) count line.
+
+**Reps 20–24 are different.** In the same set, the last five but one kept the face through the bottom and the way up: no gap, `face_lost_at_bottom` is false, and they graded Full except rep 24 (Good, 65%). So Brett can be tracked through a whole rep. Whatever caused the losses on 1–19 eased for a few reps (head angle, phone placement, or pace — the pose log is meant to tell those apart) and then returned on rep 25.
+
+### Why the live chart looked like straight down-slopes
+
+This is not the chart connecting points across a gap. `linePath` in `src/components/charts.tsx` already **breaks** the line when a sample is `null`. The live buffer stores `null` when the face is not tracked (`useSession.ts`). The native module sends only the first "lost" sample of a gap, then nothing until the face is back, so the next point after the break is the reacquire, usually at the top.
+
+What the 12-second live window therefore shows, during reps 1–19, is only the descent: a line from the top (about 21 in) down to the last tracked point (about 7–9 in), ending in or just above the Full band, then a blank gap, then the next stroke starting at the top again. The ascent is almost never drawn, because it was not seen. A fast descent of 0.5–0.7 s, with a 3-sample median, looks like a fairly straight down-slope rather than a sine wave. The green "head" dot stays on the last tracked point (down in the Full band) until tracking returns, then a new point appears at the top. That is the "skip" Jesse noticed, and it is why a photo taken around rep 11 would show downslopes and tops, not full waves.
+
+A dashed segment across short gaps (open question 2), on the live chart as well as after the set, would join the last tracked point to the return at the top without pretending the phone saw that part, and the line would read as a wave again.
+
+| Reps | Last tracked before loss (range) | Typical gap | Reacquire | Notes |
+| --- | --- | --- | --- | --- |
+| 1–19 | 7.0–8.8 in (17.8–22.4 cm) | 600–800 ms | usually 22.7–24.5 in (57.7–62.2 cm), at the top | Pattern in the photo |
+| 20–24 | — (no loss) | — | — | Face held through the bottom |
+| 25 | 7.7 in (19.6 cm) | 300 ms | 10.6 in (26.9 cm) | Loss returns |
+
+Limits: app 1.3.0, not 1.3.1; one person, one phone, two sets; 10 Hz bucket means; `proximity_available` is unset; the photo was not opened here; phone placement and head angle are not in the stored data.

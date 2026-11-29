@@ -13,11 +13,9 @@ owner: "Sunny (Jack Roseman)"
 
 ## Summary
 
-Make every screen in Rep Royale hold up when someone uses a large iOS text size, including the largest accessibility size. This is the design for [#98](https://github.com/jackroseman/pushup-counter/issues/98), logged from Sunny's mom: she uses very large text and says the app looks terrible.
+Support the seven standard iOS text sizes (xSmall through xxxLarge) in Rep Royale, and cap font scaling so accessibility sizes (AX1–AX5) render at the chosen standard-size cap instead of breaking the layout. This is the design for [#98](https://github.com/jackroseman/pushup-counter/issues/98), logged from Sunny's mom: she uses very large text and says the app looks terrible.
 
-The app already lets iOS scale its type. It never turns scaling off (`allowFontScaling` and `maxFontSizeMultiplier` are unused). What it does not do is let the layout grow and wrap with that type. Fixed-height buttons, 44 pt nav bars, single-line rows, and already-huge hero numbers (the 180 pt live counter, the Today ring, the 3-2-1 countdown) break once the text is large.
-
-This RFC proposes to reflow layouts: labels wrap, rows stack vertically when they no longer fit side by side, and heights are minimums rather than caps. The only places we cap scaling are elements that are already large and cannot reflow, such as the live rep counter, the numbers inside the Today ring and the countdown ring, charts, and avatar initials. We should not cap type app-wide.
+Sunny decided not to support the accessibility sizes as a layout target ("Let's not support it"). The remaining choice is where to set the cap: at the largest size that is already clean everywhere today, or at xxxLarge with a short list of layout fixes. Hero numbers (the live counter, the Today ring number, and the 3-2-1 digit) stay at their designed size either way.
 
 This is an over-the-air app change. It does not need a new native build, and it does not change the database. Production stays untouched until a later release to `main`.
 
@@ -27,184 +25,143 @@ This is an over-the-air app change. It does not need a new native build, and it 
 
 > Create an FR to improve the app experience for users with large font. My mom has very large font and the app looks terrible
 
-We do not have her exact text size, device, or screenshots. "Very large font" on iPhone usually means the Accessibility Larger Text slider, not only the standard Text Size slider, but that is an inference.
+We do not have her exact text size or device screenshots. "Very large font" on iPhone often means the Accessibility Larger Text slider, but that is an inference.
 
 ### How iOS text sizes work, and what the app does today
 
-iOS typography is Dynamic Type. The default size is Large (body text is 17 pt). The standard slider goes up to xxxLarge (body 23 pt, about 1.35×). With Accessibility Larger Text on, it goes up to Accessibility 5, often called AX5 (body 53 pt, about 3.12×).
+iOS typography is Dynamic Type. The default is Large (body text is 17 pt). The standard slider has seven sizes, from xSmall (body 14 pt, about 0.82×) to xxxLarge (body 23 pt, about 1.35×). With Accessibility Larger Text on, it continues through AX1–AX5 (body 28–53 pt, about 1.65× to 3.12×).
 
-On iPhone, UIKit scales each text style with its own curve: body grows a lot, large titles grow less. React Native does not do that. It applies one multiplier, `PixelRatio.getFontScale()`, to every `Text` font size. At AX5 that multiplier is about 3.12, so a 17 pt body becomes about 53 pt (similar to Apple), a 34 pt large title becomes about 106 pt (larger than Apple's large title at that size), and the 180 pt live counter becomes about 560 pt.
+On iPhone, UIKit scales each text style with its own curve. React Native applies one multiplier, `PixelRatio.getFontScale()`, to every `Text` font size. At xxxLarge that multiplier is 23/17 (about 1.35). At AX5 it is about 3.12, so the 180 pt live counter becomes about 560 pt.
 
-The design tokens in `src/ui/tokens.ts` are the default-size values (body 17, large title 34, counter 180, and so on). The shared `Text` component does not cap scaling, and neither do the raw React Native `Text` views in `Button`, `Pill`, and `Avatar`. So on a real iPhone the type already grows. The containers often do not.
+The design tokens in `src/ui/tokens.ts` are the default-size values. The shared `Text` component does not cap scaling, and neither do the raw React Native `Text` views in `Button`, `Pill`, and `Avatar`. So on a real iPhone the type already grows with the system setting. The containers often do not.
 
 ### What this audit is, and what it is not
 
-This is a **code audit of `origin/dev`**, plus **approximate web previews** of the current app at a 3.12× font scale, the same uniform multiplier React Native applies at AX5.
+This is a **code audit of `origin/dev`**, plus **approximate web previews** of the current app at each standard size above the default (xLarge, xxLarge, xxxLarge), at AX1, and at AX5. The pictures use the existing UI preview (`tools/preview/`): the app's own screens, in an iPhone-sized window (402 × 874 pt), with canned data. Font sizes were multiplied by the same uniform ratio React Native uses at that Dynamic Type size. Those preview-only changes were not kept. The pictures are **not iPhone screenshots**. They are labeled APPROXIMATE.
 
-The pictures were made with the existing UI preview (`tools/preview/`): the app's own screens, in an iPhone-sized window (402 × 874 pt), with canned data. For this audit only, font sizes were multiplied by 3.12 at build time, then those preview-only changes were thrown away. They are **not iPhone screenshots**. They are labeled APPROXIMATE. Gaps, which the preview docs already call out:
+Gaps, which the preview docs already call out: Inter instead of SF Pro; no status bar; the JS tab bar instead of the native iOS 26 tab bar (tab labels in these pictures did not grow; on a real iPhone the native tab bar will); native segmented controls and date pickers are not the real iOS controls. React Native's uniform multiplier is also slightly harsher on large titles and hero numbers than UIKit; that is what the iPhone app does today.
 
-- The preview uses Inter, not SF Pro, and has no status bar or home indicator.
-- It uses the JS tab bar, not the native iOS 26 tab bar that ships on the phone. Tab labels in these pictures did not grow; on a real iPhone the native tab bar will.
-- Native segmented controls, date pickers, and Sign in with Apple are not the real iOS controls here.
-- React Native's uniform multiplier is slightly harsher on large titles and hero numbers than UIKit's per-style metrics. That is also what the iPhone app does today, so the over-scaling of the 180 pt counter is real, not a preview artifact.
-
-We did not render the largest standard size (xxxLarge, 1.35×) as pictures. At that size many buttons would still fit their fixed 56 pt height, but tight single-line rows, 44 pt nav titles, pills, and the already-large counter would start to strain. The pictures below are the accessibility extreme, which is the bar this RFC aims at.
-
-### What likely breaks, from the code
-
-These patterns repeat across the app:
-
-| Pattern | Where | What happens at a large size |
-| --- | --- | --- |
-| Fixed `height` (not `minHeight`) on text containers | `Button` (56 / 48 / 34 pt), `Pill` (22–32 pt), "Set a daily goal" chip (30 pt), reminder time pill (32 pt) | The type grows and is clipped or overflows the capsule. |
-| 44 pt nav / sheet / set bars, often with an absolutely positioned title | `Screen`, `SessionScreen` SetBar, `OnboardingBar`, `SheetHeader`, `GoalSheet`, `NewChallengeSheet`, `SetDetailsScreen` | The title collides with the close and action buttons, or is clipped. |
-| `TabHeader` with `numberOfLines={1}` and trailing actions | Today, Compete, You | "Today" and "Compete" truncate ("To…", "Co…") next to the streak chip or the friends / + buttons. "You" still fits. |
-| Single-line horizontal rows (`numberOfLines={1}`) | `ListRow`, Settings, Your turn cards, league podium and rows, challenge standings, friend names | Titles and values truncate to a letter or two, or a side button covers the label. |
-| Already-huge hero numbers, uncapped | Live counter 180 pt, Today ring 84 pt inside a 224 pt ring, countdown ~160 pt inside a 250 pt ring, summary / You stat numbers | The number overflows the ring or the screen and covers the chrome around it. |
-| Fixed, tight graphics that also scale their text | `Avatar` initials, `WeekStrip` 30 pt dots, chart SVG labels (which do not scale) | Initials spill out of the circle; day counts overflow the dots; chart labels stay small while nearby type grows. |
-| Non-scrolling or footer-overlaid layouts | Welcome (no `ScrollView`, `marginTop: 150` on the hero), countdown / summary / How it works with a button over the copy | Primary actions sit on top of text, or drop below the screen. |
-
-`Segmented` already uses the native control, `Switch` and `DateTimePicker` are native, and the iPhone tab bar is the native one (`NATIVE_TABS` in `src/navigation/tabs.ts`). Those are the right building blocks. The damage is in our custom layout around them.
-
-### Approximate previews at the largest accessibility size
-
-Each picture is the current app, at a 3.12× font scale. These are APPROXIMATE web previews, not iPhone screenshots.
-
-**Welcome.** The 40 pt wordmark becomes huge. "Push-ups every day. Your phone counts every rep." wraps, and **Get started** and **I already have an account** are pushed off the bottom of a layout that does not scroll. On a phone, a first-time user may not be able to start.
-
-![APPROXIMATE: Welcome at the largest accessibility text size](assets/0006/approx-ax5-welcome.png)
-
-**Today.** The title truncates to "To…". The 84 pt ring count overflows the 224 pt ring and covers "of 50 today" and "28 to go". The streak chip cannot hold "12". The Start a set button is barely holding its 56 pt height. League and Your turn cards are pushed down, mostly off screen.
-
-![APPROXIMATE: Today at the largest accessibility text size](assets/0006/approx-ax5-today.png)
-
-**Counting.** The 180 pt counter fills the screen and covers the "Set 2 · 0:09" title. **End set** sits on top of the live depth chart. "Live depth" and "Face centered" wrap. The Full pill overflows its capsule.
-
-![APPROXIMATE: Counting at the largest accessibility text size](assets/0006/approx-ax5-counting.png)
-
-**Ready / 3-2-1.** The countdown digit overflows its ring. "Start over" sits on top of "Keep looking down at your phone."
-
-![APPROXIMATE: Ready countdown at the largest accessibility text size](assets/0006/approx-ax5-countdown.png)
-
-**Lay your phone flat** is a useful contrast: the instruction wraps cleanly, the level graphic does not contain type, and the screen still reads. The 44 pt "Get set" bar is tight, but this is close to how a screen should behave.
-
-![APPROXIMATE: Lay your phone flat at the largest accessibility text size](assets/0006/approx-ax5-lay-flat.png)
-
-**Set summary.** The "New best month" pill clips. The big 7 fills the screen. **Done** covers the challenge line and **Set details**.
-
-![APPROXIMATE: Set summary at the largest accessibility text size](assets/0006/approx-ax5-summary.png)
-
-**Set details.** The absolutely centered "Set details" title overflows the 44 pt bar and covers the date. Tile values clip ("3." instead of 38). The depth card's "Average depth" label is crushed next to "100%".
-
-![APPROXIMATE: Set details at the largest accessibility text size](assets/0006/approx-ax5-set-details.png)
-
-**You.** The avatar initial overflows the circle. "@sunny · Since …" truncates. Lifetime reps become "1..". The lower record tiles are cut off.
-
-![APPROXIMATE: You at the largest accessibility text size](assets/0006/approx-ax5-you.png)
-
-**Settings.** "Daily goal" is squeezed to a scrap next to "40 a day". "Count out loud" becomes "Count …". The Notifications row is unreadable, with **Turn on** on top of the title.
-
-![APPROXIMATE: Settings at the largest accessibility text size](assets/0006/approx-ax5-settings.png)
-
-**League.** "Compete" truncates to "Co…". The week line wraps under the "Total" control. Podium names become "Ja…" and "Br…". Rows below the podium are truncated.
-
-![APPROXIMATE: League at the largest accessibility text size](assets/0006/approx-ax5-league.png)
-
-**Challenges.** Invite titles truncate. **Decline** and **Accept** become "De…" and "Ac…". **Play** and **Start a set** cover the challenge names.
-
-![APPROXIMATE: Challenges at the largest accessibility text size](assets/0006/approx-ax5-challenges.png)
-
-**Challenge detail.** The standings still read, but "Kind" and "Length" become "K.." and "Len…".
-
-![APPROXIMATE: Challenge detail at the largest accessibility text size](assets/0006/approx-ax5-challenge-detail.png)
-
-**New challenge.** The sheet title covers Cancel and the "Kind" heading. **Send challenge** overlaps the type tiles. The tiles themselves wrap, which is the right idea.
-
-![APPROXIMATE: New challenge at the largest accessibility text size](assets/0006/approx-ax5-new-challenge.png)
-
-**How it works** and **Pick a daily goal** wrap their titles reasonably, but the bottom buttons cover the last lines and the first goal row.
-
-![APPROXIMATE: How it works at the largest accessibility text size](assets/0006/approx-ax5-how-it-works.png)
-
-![APPROXIMATE: Pick a daily goal at the largest accessibility text size](assets/0006/approx-ax5-pick-goal.png)
-
-The worst screens, from this audit, are **Today** (title plus ring), **Counting** (the live counter), **Settings** and **Challenges** (single-line rows and buttons), **Welcome** (primary actions off screen), and **Set summary / Set details**.
+xSmall, Small, and Medium are smaller than the default and were not recaptured. Nothing in the layout depends on type staying large, so those sizes should stay clean.
 
 ## Goals and non-goals
 
 **Goals**
 
-- Every shipped screen remains usable at the largest standard size and at the largest accessibility size (AX5): you can read the labels, reach the primary actions, and nothing important is clipped or covered.
-- Layouts reflow. Labels wrap. Rows stack vertically when a side-by-side row no longer fits. Heights are minimums, not caps.
-- Caps are used only on elements that are already large and cannot reflow (live counter, ring and countdown digits, chart plot, avatar initials).
-- Prefer Apple-native controls that already follow Dynamic Type, where we already have them (tab bar, switch, date picker, action sheet, segmented control). New custom controls should behave the same way.
-- A check exists so a later layout change that breaks the largest size is caught.
+- The seven standard iOS text sizes, up to the cap we choose, look and work like the same Rep Royale: labels are readable, primary actions are reachable, and nothing important is clipped or covered.
+- Accessibility sizes (AX1–AX5) are capped so they look like that standard-size cap, not like a broken layout.
+- Hero numbers stay at their designed size: the live set counter (180 pt), the number inside the Today ring (84 pt in a 224 pt ring), and the 3-2-1 digit.
+- A check exists so a later layout change that breaks the cap size is caught.
 
 **Non-goals**
 
-- Capping type app-wide, or adding an in-app text-size control. iOS Settings remains the control.
-- Matching UIKit's per-style metrics exactly. We can cap hero numbers and leave body type on React Native's multiplier. A later change could adopt per-style metrics; this RFC does not require it.
+- Reflowing layouts specifically for AX1–AX5. Sunny decided not to support those sizes as a target.
+- An in-app text-size control. iOS Settings remains the control.
+- Matching UIKit's per-style metrics exactly.
 - Redesigning the product, changing copy, or changing how reps are counted.
 - A new native build, new font files, or new native modules.
-- Android, or the invite website, in this pass. The feedback is from an iPhone.
-- Making the web preview a perfect stand-in for an iPhone. Device QA still happens on a phone.
+- Android, or the invite website, in this pass.
 
 ## User experience
 
-There is no new screen and no new setting. The person keeps using iOS Settings → Display & Brightness → Text Size, or Settings → Accessibility → Display & Text Size → Larger Text. The app should just look like the same Rep Royale, at a larger size, in the existing style (monochrome, SF Pro, the current tokens).
+There is no new screen and no new setting. The person keeps using iOS Settings → Display & Brightness → Text Size, or Settings → Accessibility → Display & Text Size → Larger Text.
 
-What they should see, at a large size:
+Up to the cap, the app should look like the same monochrome Rep Royale, just with larger type. Labels wrap where they need to, and a tight row (a title next to a value or a button) stacks rather than truncating. The live counter and the numbers in the Today and countdown rings stay at the size they are today at the default text setting, so they remain easy to see from the floor without filling the phone.
 
-- **Tab titles.** "Today", "Compete", and "You" are fully visible. If the title and the trailing actions (streak, gear, friends, +) cannot sit on one line, the title wraps or the actions move onto the next row. They are never trimmed to "To…" or "Co…".
-- **Today.** The ring stays 224 pt. The number inside it stays at its designed 84 pt, so it remains in the ring. "of 50 today", "28 to go", and **Start a set** sit below, at the user's type size, and wrap if needed. League and Your turn cards wrap; the Play / Start a set / Accept / Decline actions move under the title when they no longer fit beside it. The week strip stays readable, with day letters and counts that are not clipped inside 30 pt dots.
-- **Counting.** The live count stays at its designed 180 pt, so it remains a big number you can see from the floor without filling the phone. The set title, close, and mute stay usable. "reps", the quality pill, and "N to beat" wrap or stack under the number. The live depth chart keeps a fixed plot height; its "Live depth" / "Face centered" header wraps or stacks. **End set** stays below the chart, not on top of it.
-- **Ready, summary, set details, You stats.** Countdown and summary digits that live inside a ring or a tight card stay at their designed size (or shrink only enough to stay inside that shape). Other type on those screens scales and wraps. "New best month" pills grow with their label instead of clipping it. Set details' title is not absolutely centered in a 44 pt bar. Stat tiles may use `adjustsFontSizeToFit` for a long number, but the label ("Lifetime", "Average depth") wraps.
-- **Settings, lists, and challenge rows.** A row is title, then value or switch, and it can grow. At large accessibility sizes the value moves under the title, as iOS Settings does, so "Daily goal" and "40 a day" are both fully visible, and **Turn on** does not cover "Notifications". Challenge cards do the same: the name wraps, and **Play** / **Start a set** / **Accept** / **Decline** sit under it, full words, still easy to tap (at least 44 pt).
-- **League and podiums.** Names wrap or take a second line rather than becoming "Ja…". The "This week · ends in 3d 7h" line and the Total control stack if they collide.
-- **Sheets (New challenge, goals, invites).** Sheet titles wrap or sit on their own row, not on top of Cancel. Primary actions stay pinned to the bottom and do not cover the content; the content scrolls.
-- **Onboarding.** Welcome scrolls if needed, and **Get started** stays on screen or becomes reachable by scrolling. How it works and Pick a daily goal already wrap their titles; the bottom buttons no longer cover the last step or the first goal.
-- **Tab bar, switches, pickers.** The native iOS controls keep doing what the system does at large sizes.
+Above the cap, including the accessibility sizes, type stops growing. The layout is the same as the cap size. Someone who has the accessibility slider all the way up, as mom likely does, gets the cap size instead of the broken AX5 layout.
 
-No MOCKUP frames are attached. The pictures above are the current app (approximate). The changes are reflow, not a new visual design. Implementation should be checked against these same screens at AX5, and against the style guide frames at the default size so the default look does not drift.
+No MOCKUP frames are attached. The pictures below are the current app (approximate) at the sizes we measured.
+
+## What is clean today, screen by screen
+
+"Clean" here means no clipped chrome, no covered buttons, and no labels trimmed to a fragment. A long title that already sits next to a wide button can start to ellipsize before a screen as a whole falls apart.
+
+### Most screens are already clean through xxxLarge
+
+At the largest standard size, Welcome, How it works, Pick a daily goal, Today, Lay your phone flat, Ready / 3-2-1, Counting, Set summary, Set details, You, You > Challenges, League, and Challenge detail all still read. Primary actions stay on screen. The 180 pt counter and the ring numbers are larger than designed, but they still fit their layouts at xxxLarge.
+
+![APPROXIMATE: Today at xxxLarge, the largest standard size](assets/0006/approx-xxxl-today.png)
+
+![APPROXIMATE: Counting at xxxLarge](assets/0006/approx-xxxl-counting.png)
+
+![APPROXIMATE: Welcome at xxxLarge](assets/0006/approx-xxxl-welcome.png)
+
+### The screens that start to slip before or at xxxLarge
+
+**Challenges (Your turn rows).** At the default size (Large), "Most reps this week" and "Jack leads · 4 days left" still fit next to **Start a set**. At xLarge those lines already ellipsize. By xxxLarge, several titles are cut off ("Most reps t…", "611 of 1,000 · 5…").
+
+![APPROXIMATE: Challenges at the default size (Large), titles fully visible](assets/0006/approx-large-challenges.png)
+
+![APPROXIMATE: Challenges at xLarge, long titles start to ellipsize](assets/0006/approx-xlarge-challenges.png)
+
+![APPROXIMATE: Challenges at xxxLarge](assets/0006/approx-xxxl-challenges.png)
+
+**Settings.** Clean at xLarge. At xxLarge, the Notifications subtitle ("Stay on top of challenges and scores without opening the app") starts to ellipsize next to **Turn on**. At xxxLarge, "Daily reminder" becomes "Daily remind…" and "Quiet hours" becomes "Quiet h…".
+
+![APPROXIMATE: Settings at xxxLarge](assets/0006/approx-xxxl-settings.png)
+
+**New challenge.** Clean at xLarge, including "Maya R" and **Cancel**. At xxLarge, "Maya R" becomes "Maya…". At xxxLarge, **Cancel** wraps to two lines ("Cance" / "l") in the 44 pt header and collides with the title.
+
+![APPROXIMATE: New challenge at xxxLarge, Cancel is broken](assets/0006/approx-xxxl-new-challenge.png)
+
+The week strip sits below the fold on Today in these captures, so it was not judged from a picture. From the code, the 30 pt day dots are likely flush at xxxLarge and would overflow at accessibility sizes. All sets was not captured (the preview step that opens it did not land there). From the code, the day-label row uses a fixed 16 pt height, which is about the scaled caption size at xxxLarge, so it may be tight.
+
+### Accessibility sizes, which we are not targeting
+
+At AX1 (the first accessibility size, about 1.65×), Today is already cramped: the ring number crowds "of 50 today". Settings and Challenges truncate badly. New challenge's Cancel is worse. Welcome still happens to fit. At AX5 (about 3.12×), Today, Counting, Settings, Welcome, and Challenges fall apart: titles become "To…", the counter fills the screen, and **Get started** can sit off a non-scrolling Welcome. That is the "looks terrible" report. We will not reflow for those sizes; a cap is what stops them from looking like this.
+
+![APPROXIMATE: Today at AX1, the first accessibility size](assets/0006/approx-ax1-today.png)
+
+![APPROXIMATE: Today at AX5, the largest accessibility size](assets/0006/approx-ax5-today.png)
+
+### Largest clean size today, and after the xxxLarge fixes
+
+| Screen | Largest clean size today | After the xxxLarge fixes below |
+| --- | --- | --- |
+| Welcome | xxxLarge (still fits at AX1; breaks by AX5) | xxxLarge |
+| How it works | xxxLarge | xxxLarge |
+| Pick a daily goal | xxxLarge | xxxLarge |
+| Today | xxxLarge (ring gets cramped at AX1) | xxxLarge |
+| Lay your phone flat | xxxLarge | xxxLarge |
+| Ready / 3-2-1 | xxxLarge | xxxLarge |
+| Counting | xxxLarge (usable but huge at AX1; breaks by AX5) | xxxLarge |
+| Set summary | xxxLarge | xxxLarge |
+| Set details | xxxLarge | xxxLarge |
+| You, and You > Challenges | xxxLarge | xxxLarge |
+| Settings | xLarge (subtitle ellipsizes at xxLarge; row titles at xxxLarge) | xxxLarge |
+| League | xxxLarge | xxxLarge |
+| Challenges (Your turn) | Large (long titles next to **Start a set** ellipsize from xLarge) | xxxLarge |
+| Challenge detail | xxxLarge | xxxLarge |
+| New challenge | xLarge ("Maya R" ellipsizes at xxLarge; **Cancel** breaks at xxxLarge) | xxxLarge |
+
+The only size that is fully clean on every screen today, with no layout changes, is the default (**Large**). Capping there is the same as turning scaling off. The first size that is almost clean everywhere is **xLarge**; the leftover is those long Your-turn titles. **xxxLarge** is already clean on most of the app; three screens need work.
+
+If we cap at xxxLarge and do the fixes below, every standard size through xxxLarge is clean, and AX1–AX5 look like xxxLarge instead of like the AX5 picture.
 
 ## Proposal
 
-If this is accepted, implementation follows the experience above, in this order, without changing product rules.
+The cap itself is the open question at the end. The rest of the proposal is the same either way: apply the cap app-wide, keep hero numbers at their designed size, and if the cap is xxxLarge, do only the layout fixes those three screens need.
 
-### 1. Shared components first
+### 1. Cap font scaling app-wide
 
-Most of the damage is in a handful of primitives used on every screen.
+Set `maxFontSizeMultiplier` to the chosen cap (19/17 ≈ 1.12 for xLarge, or 23/17 ≈ 1.35 for xxxLarge) on the shared `Text` component, and on the raw React Native `Text` and `TextInput` uses that do not go through it (`Button`, `Pill`, and the username / search fields). Accessibility sizes then render like the cap, not like AX5.
 
-- **`Button`.** Use `minHeight` (56 / 48 / 34 pt) plus vertical padding, not a fixed `height`. Allow the title to wrap to two lines. Keep the monochrome capsule look.
-- **`ListRow` / `SectionHeader`.** Let title and subtitle wrap. Grow the row. When the title and the value or a trailing control no longer fit side by side (at large accessibility sizes, or when the text does not fit), stack the value under the title. Keep the switch or button tappable and at least 44 pt.
-- **`TabHeader` and every 44 pt bar** (`Screen` navbar, SetBar, OnboardingBar, sheet headers, Set details). Use `minHeight: 44`, not `height: 44`. Stop absolutely centering titles between icon buttons. The title wraps; actions stay visible.
-- **`Pill` and similar chips** (streak, quality, "Set a daily goal", "New best …"). Use `minHeight` and horizontal/vertical padding so the label is not clipped. Prefer one line, but grow the chip rather than clip.
-- **`Avatar`.** Stop scaling the initial with Dynamic Type (`maxFontSizeMultiplier={1}` or equivalent). The circle is a graphic, not a sentence.
-- **`StatTile`.** Keep `adjustsFontSizeToFit` for the number. Let the label and caption wrap.
-- **`YourTurnList`, `LeaderRow`, `Podium`, `WeekStrip`.** Same stacking / wrapping rule as list rows. Week-strip dots grow with their content, or the count sits under the dot, so "off" and a two-digit count are not clipped.
+### 2. Keep hero numbers at their designed size
 
-### 2. Cap only the fixed hero elements
+`maxFontSizeMultiplier={1}` on the live set counter, the number inside the Today ring, and the 3-2-1 digit. Avatar initials should also stay unscaled; they sit in a fixed circle and are a graphic, not a sentence. Labels around these numbers ("reps", "of 50 today") still follow the cap.
 
-Use `maxFontSizeMultiplier={1}` (stay at the designed size), or a small cap that still fits the shape:
+### 3. If the cap is xxxLarge, fix the three screens that slip
 
-- The live set counter (`type.counter`, 180 pt).
-- The number inside the Today ring (84 pt in a 224 pt ring).
-- The 3-2-1 digit inside the countdown ring.
-- Chart plot height and SVG axis labels, which are part of a graphic. Nearby titles ("Live depth") still scale and wrap.
+These are layout changes, not a visual redesign:
 
-Everything else, including "reps", "of 50 today", nav titles, settings, and buttons, keeps full Dynamic Type.
+- **Your turn rows** (Today and Challenges). When the title and **Play** / **Start a set** no longer fit side by side, put the button under the title and let the title wrap, so "Most reps this week" stays whole.
+- **Settings (and the same `ListRow`).** Let titles wrap, and stack the value or **Turn on** under the title when the row no longer fits, so "Daily reminder" and "Quiet hours" stay whole.
+- **New challenge.** Give the sheet header a `minHeight` of 44 pt, not a fixed height, so **Cancel** does not wrap onto "Kind". Let friend names under the avatars wrap or take two lines ("Maya R").
 
-### 3. Make every screen scroll or pin its footer safely
+Do not spend this pass reflowing Welcome, the set flow, You, or League; they already hold up at xxxLarge. Native tab bar, switches, date pickers, action sheets, and the segmented control stay as they are.
 
-Welcome, set flow, summary, and sheets that can overflow must scroll, or must pin their primary button below scrolling content, so a button never covers copy and never sits off screen. Do not keep a large fixed `marginTop` (Welcome's 150 pt) that fights large type.
+### 4. Stay in the existing typography
 
-### 4. Keep native controls, and watch them
-
-Leave the native tab bar on. Leave native `Switch`, `DateTimePicker`, action sheets, and `Segmented`. If the native segmented control truncates badly at AX5 (the preview cannot show this faithfully), switch that one control at large sizes to a stacked list or a native menu (`MenuPicker`), rather than drawing a custom segment.
-
-### 5. Do this in the existing typography
-
-Keep the tokens in `src/ui/tokens.ts` as the default-size scale. Do not add an in-app font setting. Do not introduce a second type ramp. A small helper to read `fontScale` (or `PixelRatio.getFontScale()`) is enough for "stack this row when the scale is large."
+Keep the tokens in `src/ui/tokens.ts` as the default-size scale. Do not add an in-app font setting or a second type ramp.
 
 ## Data model and RPC/view changes
 
@@ -214,54 +171,38 @@ None. This is layout and typography in the app. Counting, scoring, challenges, a
 
 Follow the testing philosophy in [docs/developer-guide.md](../developer-guide.md#testing-philosophy): test behavior, not plumbing.
 
-- **Preview capture at the largest accessibility size.** Extend `tools/preview` with a font-scale option (for example `--font-scale 3.12`) and a small flow that opens Today, Counting, You, Settings, League, and Challenges. This is the same tool already used for Reduce Motion. The check fails if a scripted step cannot find or tap a primary action (**Start a set**, **End set**, **Get started**, **Done**, **Turn on**, **Play**, **Accept**) or if a required title such as "Today" or "Compete" is missing from the accessibility tree as a full word. That is a behavior check, not a screenshot-diff for its own sake. Keep this under `tools/preview` so it does not change the native fingerprint.
-- **Component tests for the primitives that caused the breakage:** `Button` does not use a fixed `height`; `ListRow` wraps or stacks rather than clipping the title; `TabHeader` does not force `numberOfLines={1}` in a way that drops "Today". Assert the layout rule, not that a function was called.
-- **Manual check on an iPhone**, in Pushup Dev, at xxxLarge and at AX5 (Settings → Accessibility → Display & Text Size → Larger Text, slider all the way up). Confirm Welcome, Today, a full set, summary, set details, You, Settings, League, Challenges, and New challenge. The native tab bar, segmented control, and date picker can only be judged here.
+- Assert the cap itself: the shared `Text` (and Button / Pill / TextInput) use `maxFontSizeMultiplier` equal to the chosen cap, and the hero numbers use `1`.
+- Extend `tools/preview` with a font-scale option and a small flow at the cap size that opens Today, Counting, You, Settings, League, Challenges, and New challenge. The check fails if a scripted step cannot find or tap a primary action, or if a required title such as "Today", "Daily reminder", or "Cancel" is missing from the accessibility tree as a full word. Keep this under `tools/preview` so it does not change the native fingerprint.
+- Manual check on an iPhone, in Pushup Dev: the default size, xxxLarge (or the chosen cap), and one accessibility size to confirm the cap holds.
 - Do not add tests whose only job is to touch a typography helper.
 
 ## Rollout and migration
 
 - No database migration.
 - **OTA-safe.** This is JavaScript layout and typography. It does not add or change native modules, fonts, or the app config, so the native fingerprint should not change. Do not start an EAS build unless something unexpected in implementation would change native code, and only with Sunny's OK.
-- Already-installed 1.3.1 (and later) builds pick this up on the matching update channel. There is no backwards-compatibility issue: older app versions keep their current (broken) large-text layout until they receive the update.
+- Already-installed 1.3.1 (and later) builds pick this up on the matching update channel.
 - Production is unchanged until a later `dev` → `main` release. The completing implementation PR, and the release PR, should say `Closes #98`. This RFC PR must not.
 
 ## Alternatives
 
-- **Cap font scaling app-wide** (`maxFontSizeMultiplier` of about 1.3, or `allowFontScaling={false}`). This is the alternative in #98. It is much less work and would stop the overflow, but people who need larger text, including Sunny's mom, would still be stuck at near-default sizes. That goes against Apple's guidance and does not answer the feedback. Rejected as the main approach; caps stay limited to hero graphics.
-- **Do nothing.** The app stays hard to use at large sizes. Rejected; we have a direct report and a clear audit.
-- **Fix only the worst two or three screens.** Faster, but Settings, Challenges, Welcome, and the set flow would still fail. The shared primitives are the right place to start, and the work is not done until every shipped screen holds up.
-- **Rebuild the UI in SwiftUI** so type follows UIFontMetrics automatically. That would be a native rebuild of the app, not an OTA typography pass, and it is out of scope.
-- **Adopt per-style Dynamic Type metrics** (body grows more than large titles, as UIKit does). Nicer, and it would shrink some of the large-title overflow. It is not required if we cap hero numbers and let titles wrap. It can be a follow-up.
+- **Support AX1–AX5 with a full reflow** (the first draft of this RFC). That would make the app work at mom's likely size without a cap. Sunny decided not to support those sizes as a layout target. Rejected.
+- **Cap at Large (`maxFontSizeMultiplier={1}`).** That is the only size that is fully clean on every screen today, but it turns Dynamic Type off. People on the standard slider, and mom, would see the default size. It would not really answer #98.
+- **Cap at xLarge, with little or no layout work.** Almost every screen is already clean. The leftover is long Your-turn titles next to **Start a set**. This is option A in the open question.
+- **Cap at xxxLarge, and fix the three screens that slip.** Most of the app already looks good at the largest standard size. The leftover work is Your-turn rows, Settings rows, and the New challenge header and friend names, plus the hero cap. Accessibility sizes then look like xxxLarge. This is option B in the open question, and the recommendation.
+- **Do nothing.** The app stays hard to use at accessibility sizes. Rejected; we have a direct report.
+- **Rebuild the UI in SwiftUI** so type follows UIFontMetrics automatically. That would be a native rebuild, not an OTA typography pass, and it is out of scope.
 
 ## Open questions
 
-1. **Is the largest accessibility size (AX5) the bar, including design and the regression check?** We do not know mom's exact setting. "Very large font" often means the Accessibility Larger Text slider.
-   - Options: AX5 is the bar (standard xxxLarge is also checked); only the largest standard size (xxxLarge, 1.35×) is in scope
-   - Recommended: AX5 is the bar. That is the size the pictures use, and it is the one that makes the app look terrible today.
-
-2. **Reflow layouts, with caps only on hero graphics, rather than cap type app-wide?**
-   - Options: reflow, with caps only on the live counter, ring and countdown digits, charts, and avatar initials; cap type app-wide to something like 1.3×
-   - Recommended: reflow, with those limited caps. An app-wide cap is easier and would not help mom.
-
-3. **Should the live counter, the Today ring number, and the 3-2-1 digit stay at their designed sizes?** They are already as large as the default layout allows (180 pt, 84 pt in a 224 pt ring, about 160 pt in a 250 pt ring).
-   - Options: stay at the designed size (`maxFontSizeMultiplier={1}`); allow modest growth until the number still fits its ring or screen; let them scale fully
-   - Recommended: stay at the designed size. Letting them scale fully is what fills the screen in the pictures. Labels around them still scale.
-
-4. **At large accessibility sizes, should list and card rows stack the value or action under the title?**
-   - Options: stack when the side-by-side row no longer fits (like iOS Settings); keep one horizontal row and truncate; keep one horizontal row and shrink the type
-   - Recommended: stack when it no longer fits. Truncating "Daily goal" or covering "Jack invited you" with a button is the failure in the pictures. Shrinking the type fights the user's setting.
-
-5. **Is a `tools/preview --font-scale` flow the right regression check?**
-   - Options: preview flow at AX5 that must still find and tap primary actions; Jest-only layout tests; device-only manual QA, no automated check
-   - Recommended: the preview flow, plus a few primitive tests, plus a manual iPhone pass. The preview is how this audit was done, it already exists, and it will not change the fingerprint.
-
-6. **Do we need screenshots from mom's phone before implementation starts?**
-   - Options: start from this audit and verify on a phone (and with her) during QA; wait for her screenshots first
-   - Recommended: start from this audit. We should still check a real iPhone at AX5 before calling the work done, and a preview build for her is the best confirmation.
+1. **Where should the app-wide font-scale cap sit?**
+   - Options:
+     - **A. xLarge** (about 1.12×). Almost no layout work. Long Your-turn titles already ellipsize at this size; everything else is clean. People who use xxLarge, xxxLarge, or an accessibility size would be held at xLarge.
+     - **B. xxxLarge** (about 1.35×), with the three layout fixes above and hero numbers left at their designed size. Most screens already look good at xxxLarge. Accessibility sizes would look like xxxLarge, not like the AX5 picture.
+   - Recommended: **B, xxxLarge with those fixes.** A cap at Large would mean no larger text at all. A cap at xLarge is safer and cheaper, but it leaves the standard slider's top two sizes unused and only slightly helps someone on an accessibility size. xxxLarge is the top of the standard range, the remaining fixes are localized, and that is the most we can offer mom without targeting AX layouts.
 
 ## Decision log
 
 | Date | Decision | By |
 | --- | --- | --- |
-| 2026-11-29 | RFC opened for review. | Grok Bot |
+| 2026-11-29 | Do not support accessibility text sizes (AX1–AX5) as a layout target. Those sizes will be capped so they render like the chosen standard-size cap, rather than getting their own reflowed layouts. | Sunny |
+| 2026-11-29 | Hero numbers (the live set counter, the Today ring number, and the 3-2-1 digit) stay at their designed size. | Proposed in this RFC; used in both cap options |

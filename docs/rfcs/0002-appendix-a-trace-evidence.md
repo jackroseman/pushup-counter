@@ -119,3 +119,40 @@ This RFC does not change how those gaps are drawn.
 | 25 | 7.7 in (19.6 cm) | 300 ms | 10.6 in (26.9 cm) | Loss returns |
 
 Limits: app 1.3.0, not 1.3.1; one person, one phone, two sets; 10 Hz bucket means; `proximity_available` is unset; the photo was not opened here; phone placement and head angle are not in the stored data.
+
+## Rep speed and where the face is found again
+
+Read-only pass over the same 47 staging sets (845 reps), testing Sunny's observation that slow reps stay tracked on the way up. Summary and implications are in the [main RFC](0002-fast-pace-face-tracking.md#rep-speed-and-where-the-face-is-found-again).
+
+**Method.**
+
+- A rep's window runs from its start to its completion time.
+- A **bottom gap** is the longest run of untracked 100 ms buckets inside that window whose last reading before it is under 12 in (30.5 cm). 729 of 845 reps (86.3%) have one, and this agrees with the app's own `faceLostAtBottom` flag on 821 of 845 reps.
+- **Rep speed** is the peak downward speed over any 200 ms of tracked readings before the closest point. 782 reps have enough tracked readings to measure it.
+- **Found again while still rising** means the first readings after the gap were still moving away from the phone faster than 5 in/s. Of the gap reps, 42% were found again while rising, 31% at the top (within ±5 in/s), and 27% only once the next rep had started down.
+- Spearman correlation is used throughout. "Within each person" ranks each tester's reps separately before pooling.
+
+**Per tester** (reps with a bottom gap and a measurable speed):
+
+| Tester | Reps | Lost the face at the bottom | Median height found again | Speed vs height found again | Slow → fast third, median height found again |
+| --- | --- | --- | --- | --- | --- |
+| T1 | 150 | 86% | 15.0 in (38.1 cm) | ρ = 0.62 (n = 91) | 12.6 → 14.5 → 21.4 in |
+| T2 | 10 | 100% | 9.2 in (23.4 cm) | too few reps | — |
+| T3 | 202 | 65% | 23.5 in (59.7 cm) | ρ = 0.07, no relation (n = 129) | 23.5 → 23.5 → 23.4 in |
+| T4 | 101 | 90% | 21.2 in (53.8 cm) | ρ = 0.34 (n = 91) | 20.1 → 21.3 → 21.2 in |
+| T5 (#82) | 32 | 66% | 24.5 in (62.2 cm) | too few reps (n = 16) | — |
+| T6 | 350 | 99% | 17.2 in (43.7 cm) | ρ = 0.50 (n = 346) | 14.1 → 17.5 → 18.2 in |
+
+Speed thirds here are each tester's own. T3 mostly gets the face back at the top whatever the speed; T2's reps are the slowest in the data and get it back lowest, but there are only 10.
+
+**Gap length by speed third:** median 400, 500, and 500 ms (means 547, 534, and 502 ms; middle half 400–600 ms in each). The gap length doesn't track speed (ρ = 0.01, p = 0.75).
+
+![Gap length by speed third](assets/0002/4_gap_duration_by_speed.png)
+
+**Caveats.**
+
+- The traces are 100 ms bucket means, so heights and gap lengths are rounded to that resolution.
+- Nothing is recorded during a gap. How close the face got, and how fast it moved on the way up, are unknown, and downward speed stands in for upward speed.
+- Six reps were found again above 30 in (76 cm), up to 64 in. These are bad readings; they are kept in the statistics (the correlation is the same without them) and left off the scatter chart.
+- Whether the late recovery comes from motion blur or from a fixed recovery time in ARKit is unverified; the data fits both.
+- Six testers on unknown phones; staging is a copy of production up to 2026-11-27.

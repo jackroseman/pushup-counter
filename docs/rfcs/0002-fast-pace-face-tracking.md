@@ -81,6 +81,34 @@ Two read-only analyses of stored traces, with the full tables in [Appendix A: tr
 
 **Case study: Brett's 25-rep production set (10:28 AM Eastern, same morning, set `e1cbb1aa`, app 1.3.0).** Full tables are in [Appendix A](0002-appendix-a-trace-evidence.md#case-study-bretts-25-rep-set-production-2026-11-28). Sunny sent a photo, taken when the count was 11, in which the live depth chart looked like straight down-slopes instead of a sine wave and seemed only to catch the top. Brett then finished 25 reps in 33.5 s, all counted (15 Full, 10 Good). The face was unseen for 11.9 s (35% of the set). On reps 1–19, the face was lost late, at 7.0–8.8 in (17.8–22.4 cm), and found again at the top, 22.7–24.5 in (57.7–62.2 cm), after 600–800 ms — the same pattern as Sunny's fast reps, not Jesse's early losses. That is what the chart was drawing: only the descent, then a break, then the next stroke starting at the top, because the ascent was not seen. The chart already breaks the line on a gap (`linePath` in `src/components/charts.tsx`); it is not connecting across the missing part. This RFC does not change how those gaps are drawn. In the same set, reps 20–24 kept the face through the bottom, so Brett's losses are not a fixed device limit; head angle or phone placement can change mid-set. Closest tracked point: 7.0 in (17.8 cm). Calibrated top: 21.0 in (53.3 cm). A short 5-rep set two minutes earlier (`862dc49e`) shows the same late-loss pattern.
 
+### Rep speed and where the face is found again
+
+Sunny noticed that slow push-ups stay tracked on the way up and fast ones don't. A read-only pass over the same 845 staging reps tested that. Method, per-tester numbers, and caveats are in [Appendix A](0002-appendix-a-trace-evidence.md#rep-speed-and-where-the-face-is-found-again). Rep speed here is the peak downward speed before the face was lost, because the speed on the way up can't be measured while the face is lost.
+
+| Speed (thirds of reps) | Reps | Lost the face at the bottom | Median height where found again | Found again while still rising |
+| --- | --- | --- | --- | --- |
+| Slow (31 in/s or less) | 261 | 85% | 14.3 in (36.3 cm) | 67% |
+| Medium (31–35 in/s) | 261 | 90% | 17.9 in (45.5 cm) | 41% |
+| Fast (over 35 in/s) | 260 | 87% | 21.3 in (54.1 cm) | 20% |
+
+- **Faster reps get the face back higher up.** Spearman ρ = 0.47 across 683 reps with a bottom gap, and 0.40 within each person, so it is not just a difference between testers. This matches Sunny's 11-rep case study above, where slow reps came back at 8.5–10.9 in and fast ones at the top. On 27% of gap reps the face only comes back once the next rep has started down.
+- **Speed does not change whether the face is lost.** 86% of all reps lose the face at the bottom, at a median of 7.9 in (20.1 cm), in every speed third. Reps that kept the face simply didn't get as close (closest reading 8.8 in / 22.3 cm, median).
+- **The gap lasts about the same time at any speed:** a median of 400–500 ms in each third, with no correlation with speed (ρ = 0.01). Faster reps travel farther in that time, so they come back higher.
+- **Our code adds no delay.** The native module sends the first tracked reading as soon as ARKit reports the face again, and `RepDetector` uses it right away. The recovery time is ARKit's, and there is no ARKit setting to shorten it.
+- **Caveats:** 10 Hz trace buckets; we don't know how close the face got or how fast it moved during the gap; downward speed stands in for upward speed. Whether the cause is motion blur or a fixed recovery time in ARKit is unverified; both fit.
+
+What this means for the plan:
+
+- **The scoring fix is still the fix.** Counting a loss near 7 in after a clean descent as the bottom (proposal section 5) doesn't depend on when the face comes back, so it grades fast reps correctly without a build.
+- **Slowing down is not a remedy.** It doesn't prevent the loss, so the app should not coach it (see non-goals).
+- **The anchor-based top is supported.** When the face comes back during the next rep, that rep's own top reading is unreliable on fast sets. The calibrated top doesn't have that problem.
+- A possible future option, not part of this RFC: a second face detector (Apple's Vision) that runs only while ARKit has lost the face. It is untested.
+
+![Rep speed against the height where the face was found again](assets/0002/1_speed_vs_reacquire.png)
+
+![Gap rate, reacquire height, and share found while rising, by speed third](assets/0002/2_speed_terciles.png)
+
+![Example reps: slower rep tracked through, slower rep found again on the way up, fast rep found again at the top](assets/0002/3_example_traces.png)
 
 ## Goals and non-goals
 
@@ -313,3 +341,4 @@ This RFC is one over-the-air phase. No new native build is planned.
 | 2026-11-28 | Cut TrueDepth entirely (the spike, the hybrid path, Appendix B, and the spike protocol in Appendix C), at Sunny's request: "I don't think we need truedepth anymore." The plan is face tracking only. Propose a 7.0 in (17.8 cm) shared bottom and Full 0.90 / Good 0.70 / count 0.40 / top zone 0.25, grounded in the existing traces, shipping with phase 1. A native sample-rate fix is not a planned build; measure `face_sample_hz` first. | Sunny |
 | 2026-11-28 | Cut head-pose logging entirely (`set_pose_traces`, `poseTrace` on `submit_set`, related RLS, privacy text, and questions 5 and 6), at Sunny's request: "We can skip head position logging then." | Sunny |
 | 2026-11-28 | Cut the dashed-gap live chart change and its question, at Sunny's request: "the dotted line I don't really care about." The chart still breaks on a tracking gap, as today. Remaining questions: gap-rep scoring, Jesse fixtures, and the new scale. | Sunny |
+| 2026-11-28 | Add the rep-speed finding at Sunny's request ("Add the findings to RFC"): faster reps get the face back higher, speed doesn't change whether it's lost, and ARKit's recovery time is about the same at any speed. Charts in `docs/rfcs/assets/0002/`. No plan change; a Vision-based detector is noted only as a possible future option. | Sunny |

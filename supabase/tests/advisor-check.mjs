@@ -6,7 +6,7 @@
  *
  * Usage:
  *   node supabase/tests/advisor-check.mjs
- *     Fetches security, performance, and health advisors for
+ *     Fetches security and performance advisors for
  *     SUPABASE_PROJECT_REF with SUPABASE_ACCESS_TOKEN.
  *   node supabase/tests/advisor-check.mjs --fixture path.json
  *     Compares a saved advisor payload (for tests).
@@ -86,10 +86,13 @@ export function formatUnexpected(findings) {
     .join('\n');
 }
 
+// Management API documents only these two advisor routes. HEALTH is a category on
+// a lint, not an endpoint; GET /v1/projects/{ref}/advisors/health returns 404.
+export const ADVISOR_TYPES = ['security', 'performance'];
+
 async function fetchAdvisors(ref, token) {
-  const types = ['security', 'performance', 'health'];
   const all = [];
-  for (const type of types) {
+  for (const type of ADVISOR_TYPES) {
     const url = `https://api.supabase.com/v1/projects/${ref}/advisors/${type}`;
     const res = await fetch(url, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } });
     if (!res.ok) {

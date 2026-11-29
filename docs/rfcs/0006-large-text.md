@@ -19,7 +19,7 @@ This cap stops the overflow that makes the app look broken at large sizes. It do
 
 Hero and display numbers (the live counter, the Today ring number, the 3-2-1 countdown, and the same kind of figure elsewhere) never scale with Dynamic Type (`allowFontScaling={false}`), so they stay at their designed size. The live counter's layout must not shift when the count goes from 1 to 2 to 3 digits: 9 to 10 should not move the box.
 
-`maxFontSizeMultiplier={1}` only caps growth. xSmall, Small, and Medium still shrink unless we also disable scaling entirely. Layouts stay fine at those sizes (see below). The recommendation is to allow them.
+`maxFontSizeMultiplier={1}` only caps growth. Sunny chose to allow xSmall, Small, and Medium to still shrink. Layouts stay fine at those sizes (see below).
 
 This is an over-the-air app change. It does not need a new native build, and it does not change the database. Production stays untouched until a later release to `main`.
 
@@ -76,7 +76,7 @@ xSmall, Small, and Medium (about 0.82×, 0.88×, and 0.94×) were not recaptured
 
 The visible effect is slightly smaller labels and slightly more padding. Caption text at xSmall is about 10 pt, which is small, but that is the size the person asked for. Hero and display numbers stay at their designed size either way, so the live counter and the Today ring number will look large next to shrunken labels; that is already implied by the hero decision.
 
-**Recommendation:** allow xSmall, Small, and Medium. Use `maxFontSizeMultiplier={1}` only; do not also set `allowFontScaling={false}` app-wide.
+Sunny chose to allow xSmall, Small, and Medium. Use `maxFontSizeMultiplier={1}` only; do not also set `allowFontScaling={false}` app-wide.
 
 ## Why the live counter glitches at 9 → 10
 
@@ -93,7 +93,7 @@ Today's ring and no-goal count use the same `RollingNumber` pattern, so they can
 - Font scaling is capped at Large (`maxFontSizeMultiplier={1}`) app-wide, so type never grows past the designed size.
 - Hero and display numbers never scale with Dynamic Type (`allowFontScaling={false}`): the live set counter (180 pt), the number inside the Today ring (84 pt in a 224 pt ring), the 3-2-1 digit, and the other `hero` / `counter` figures.
 - The live counter's layout does not shift between 1, 2, and 3 digits. Going from 9 to 10 (or 99 to 100) leaves the box where it is.
-- If smaller-than-default sizes are allowed, those layouts stay usable: labels are readable, primary actions are reachable, and nothing important is clipped or covered.
+- At xSmall, Small, and Medium, layouts stay usable: labels are readable, primary actions are reachable, and nothing important is clipped or covered.
 - A check exists so a later change that removes the cap, or reintroduces the 9 → 10 jump, is caught.
 
 **Non-goals**
@@ -111,7 +111,7 @@ There is no new screen and no new setting. The person keeps using iOS Settings �
 
 At Large and above, including the accessibility sizes, the app looks like today's designed (Large) layout. Type does not grow. Someone who has the accessibility slider all the way up, as mom likely does, gets the default design instead of the broken AX5 layout. They do not get larger type.
 
-If we allow sizes below Large, labels shrink a little and the chrome stays the same size. The live counter and the other hero and display numbers stay at the size they are today at the default text setting, so they remain easy to see from the floor. Counting through 9 to 10, or 99 to 100, should not nudge the number or the layout around it.
+Below Large, labels shrink a little and the chrome stays the same size. The live counter and the other hero and display numbers stay at the size they are today at the default text setting, so they remain easy to see from the floor. Counting through 9 to 10, or 99 to 100, should not nudge the number or the layout around it.
 
 No MOCKUP frames are attached. The pictures above are the current app (approximate) at the large sizes we measured, which the cap will no longer show.
 
@@ -125,7 +125,7 @@ Set `maxFontSizeMultiplier={1}` on the shared `Text` component, and on the raw R
 
 ### 2. Hero and display numbers never scale
 
-Set `allowFontScaling={false}` on hero and display numbers so they stay at their designed size at every Dynamic Type setting: the live set counter, the Today ring number, the Today no-goal count, the 3-2-1 digit, the set-summary and set-ended totals, and the other `hero` / `counter` figures. Labels around these numbers ("reps", "of 50 today") follow the app-wide cap (and can still shrink if smaller sizes are allowed).
+Set `allowFontScaling={false}` on hero and display numbers so they stay at their designed size at every Dynamic Type setting: the live set counter, the Today ring number, the Today no-goal count, the 3-2-1 digit, the set-summary and set-ended totals, and the other `hero` / `counter` figures. Labels around these numbers ("reps", "of 50 today") follow the app-wide cap, so they can still shrink at xSmall, Small, and Medium.
 
 The live counter is easy to miss: it uses the shared `Text` with `style={styles.count}` and no `variant="hero"`, so a flag on the hero variant alone would not cover it. Avatar initials should also stay unscaled; they sit in a fixed circle and are a graphic, not a sentence.
 
@@ -133,9 +133,9 @@ The live counter is easy to miss: it uses the shared `Text` with `style={styles.
 
 Give the live counter a fixed-width box sized for three tabular digits, and center the number in it, so 9, 10, and 100 occupy the same layout. Keep tabular numbers so the glyphs themselves do not jiggle inside that box. The same reserved width should be used anywhere else `RollingNumber` can cross from 1 to 2 or 3 digits (the Today ring and the no-goal count). The 3-2-1 digit does not need it.
 
-### 4. Allow smaller-than-default sizes (recommended)
+### 4. Allow smaller-than-default sizes
 
-Leave the floor open: do not set `allowFontScaling={false}` app-wide. People on xSmall, Small, or Medium keep slightly smaller labels. Confirm this in the open question below.
+Leave the floor open: do not set `allowFontScaling={false}` app-wide. People on xSmall, Small, or Medium keep slightly smaller labels.
 
 ### 5. Stay in the existing typography
 
@@ -152,8 +152,8 @@ Follow the testing philosophy in [docs/developer-guide.md](../developer-guide.md
 - Assert the cap itself: the shared `Text` (and Button / Pill / TextInput) use `maxFontSizeMultiplier={1}`.
 - Assert hero and display numbers, including the live counter's `Text`, use `allowFontScaling={false}`.
 - Assert or otherwise check that 1-, 2-, and 3-digit values of the live counter occupy the same width (a fixed, centered box). Today's ring and no-goal count should hold still the same way.
-- Extend `tools/preview` with a font-scale option. At a scale above 1.0, labels should match the default size (the cap). If smaller sizes are allowed, a small flow at xSmall (about 0.82×) should still find and tap primary actions, and required titles should remain in the accessibility tree as full words. Keep this under `tools/preview` so it does not change the native fingerprint.
-- Manual check on an iPhone, in Pushup Dev: the default size, one accessibility size to confirm the cap holds, and — if smaller sizes are allowed — xSmall. Also count through 9 to 10, and 99 to 100 if practical, and confirm the counter does not jump.
+- Extend `tools/preview` with a font-scale option. At a scale above 1.0, labels should match the default size (the cap). A small flow at xSmall (about 0.82×) should still find and tap primary actions, and required titles should remain in the accessibility tree as full words. Keep this under `tools/preview` so it does not change the native fingerprint.
+- Manual check on an iPhone, in Pushup Dev: the default size, xSmall, and one accessibility size to confirm the cap holds. Also count through 9 to 10, and 99 to 100 if practical, and confirm the counter does not jump.
 - Do not add tests whose only job is to touch a typography helper.
 
 ## Rollout and migration
@@ -168,18 +168,10 @@ Follow the testing philosophy in [docs/developer-guide.md](../developer-guide.md
 - **Cap at xxxLarge, and fix the three screens that slip** (Challenges Your-turn rows, Settings rows, and the New challenge header and friend names). This was the accepted option earlier on 2026-11-29. It would have given people on the standard slider, and mom, the largest standard size. Superseded; Sunny changed the cap to Large and dropped those layout fixes.
 - **Cap at xLarge, with little or no layout work.** Almost every screen is already clean at xLarge; the leftover is long Your-turn titles. Not chosen.
 - **Support AX1–AX5 with a full reflow** (the first draft of this RFC). That would make the app work at mom's likely size without a cap. Sunny decided not to support those sizes as a layout target. Rejected.
-- **Disable scaling in both directions (`allowFontScaling={false}` app-wide).** Everyone would see the designed size, including people on xSmall–Medium. Use this only if we decide not to allow smaller sizes.
+- **Disable scaling in both directions (`allowFontScaling={false}` app-wide).** Everyone would see the designed size, including people on xSmall–Medium. Considered as option B; Sunny chose option A instead, so smaller sizes still shrink.
 - **Rely on `fontVariant: ['tabular-nums']` alone to stop the 9 → 10 jump.** The counter token already does this, and the box still changes width when a digit is added. Rejected; the reserved 3-digit width is what keeps the layout still.
 - **Do nothing.** The app stays hard to use at large and accessibility sizes. Rejected; we have a direct report.
 - **Rebuild the UI in SwiftUI** so type follows UIFontMetrics automatically. That would be a native rebuild, not an OTA typography pass, and it is out of scope.
-
-## Open questions
-
-1. **Should sizes smaller than Large (xSmall, Small, Medium) still shrink the type?**
-   - Options:
-     - **A. Yes** (recommended). Keep `maxFontSizeMultiplier={1}` only. Layouts stay fine: chrome uses fixed or minimum heights, hit targets do not shrink, and nothing depends on type staying large. People who turn the slider down get slightly smaller labels. Hero numbers still do not scale.
-     - **B. No.** Also lock type at Large in both directions (`allowFontScaling={false}` app-wide). Everyone sees the designed size, including people who chose a smaller system size.
-   - Recommended: **A.**
 
 ## Decision log
 
@@ -190,3 +182,4 @@ Follow the testing philosophy in [docs/developer-guide.md](../developer-guide.md
 | 2026-11-29 | Cap font scaling at the default size, Large (`maxFontSizeMultiplier={1}`), app-wide. No layout fixes for xLarge or larger. This supersedes the xxxLarge decision. | Sunny |
 | 2026-11-29 | Hero and display numbers (the live set counter, the Today ring number, the 3-2-1 countdown, and the same kind of figure elsewhere) never scale with Dynamic Type (`allowFontScaling={false}`). They stay at their designed size. | Sunny |
 | 2026-11-29 | The live counter's layout must not shift between 1, 2, and 3 digits. Use a fixed-width container or tabular numbers, centered, so 9 to 10 does not move the layout. | Sunny |
+| 2026-11-29 | Allow xSmall, Small, and Medium to still shrink the type. Use `maxFontSizeMultiplier={1}` only; do not also disable scaling in both directions. | Sunny |

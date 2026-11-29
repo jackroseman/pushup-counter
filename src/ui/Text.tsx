@@ -1,7 +1,7 @@
 import React from 'react';
 import { Text as RNText, TextProps as RNTextProps, StyleSheet, TextStyle } from 'react-native';
 
-import { color as palette, hero, heroTrim, type, TypeVariant } from './tokens';
+import { color as palette, hero, heroTrim, type, TypeVariant, MAX_FONT_SIZE_MULTIPLIER } from './tokens';
 
 export type TextTone = 'label' | 'secondary' | 'tertiary' | 'signal' | 'destructive';
 
@@ -38,12 +38,31 @@ export function trimMargins(fontSize: number, style: TextProps['style']): TextSt
   return { marginTop: top - t, marginBottom: bottom - t };
 }
 
-export function Text({ variant = 'body', tone, size, weight, align, tabular, style, ...rest }: TextProps) {
+/** Hero and counter figures stay at their designed size at every Dynamic Type setting. */
+function isDisplayNumber(variant: TypeVariant): boolean {
+  return variant === 'hero' || variant === 'counter';
+}
+
+export function Text({
+  variant = 'body',
+  tone,
+  size,
+  weight,
+  align,
+  tabular,
+  style,
+  allowFontScaling,
+  maxFontSizeMultiplier,
+  ...rest
+}: TextProps) {
   const base = variant === 'hero' ? hero(size ?? 34) : type[variant];
   const c = toneColor(tone ?? DEFAULT_TONE[variant] ?? 'label');
+  const display = isDisplayNumber(variant);
   return (
     <RNText
       {...rest}
+      allowFontScaling={display ? (allowFontScaling ?? false) : allowFontScaling}
+      maxFontSizeMultiplier={maxFontSizeMultiplier ?? MAX_FONT_SIZE_MULTIPLIER}
       style={[
         base,
         { color: c },

@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 
-import { color } from './tokens';
+import { color, MAX_FONT_SIZE_MULTIPLIER } from './tokens';
 
 export function initialOf(name: string): string {
   const trimmed = name.trim().replace(/^@/, '');
@@ -33,7 +33,13 @@ export function Avatar({
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <Text style={[styles.initial, { fontSize: Math.round(size * 0.4), color: me ? color.bg : color.label }]}>{initialOf(name)}</Text>
+      <Text
+        allowFontScaling={false}
+        maxFontSizeMultiplier={MAX_FONT_SIZE_MULTIPLIER}
+        style={[styles.initial, { fontSize: Math.round(size * 0.4), color: me ? color.bg : color.label }]}
+      >
+        {initialOf(name)}
+      </Text>
     </View>
   );
   if (!ringColor) return circle;

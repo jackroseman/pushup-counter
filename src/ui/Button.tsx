@@ -3,7 +3,7 @@ import { ActivityIndicator, Animated, Pressable, StyleProp, StyleSheet, Text, Vi
 
 import { Icon, IconName } from './Icon';
 import { motionSpec, useReduceMotion } from './motion';
-import { color, motion, radius } from './tokens';
+import { color, motion, radius, MAX_FONT_SIZE_MULTIPLIER } from './tokens';
 
 export type ButtonKind = 'primary' | 'gray' | 'tinted' | 'plain' | 'destructive';
 
@@ -85,7 +85,11 @@ export function Button({
         ) : (
           <>
             {icon ? <Icon name={icon} size={small ? 15 : 17} color={k.fg} /> : null}
-            <Text style={[styles.title, small && styles.titleSmall, { color: k.fg }]} numberOfLines={1}>
+            <Text
+              style={[styles.title, small && styles.titleSmall, { color: k.fg }]}
+              numberOfLines={1}
+              maxFontSizeMultiplier={MAX_FONT_SIZE_MULTIPLIER}
+            >
               {title}
             </Text>
           </>

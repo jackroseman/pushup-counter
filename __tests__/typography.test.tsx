@@ -1,0 +1,71 @@
+import React from 'react';
+import { Text as RNText } from 'react-native';
+import { act, create, ReactTestRenderer } from 'react-test-renderer';
+
+import { Avatar } from '../src/ui/Avatar';
+import { Pill } from '../src/ui/Pill';
+import { RollingNumber, sizerValue } from '../src/ui/RollingNumber';
+import { Text } from '../src/ui/Text';
+import { MAX_FONT_SIZE_MULTIPLIER } from '../src/ui/tokens';
+
+function render(node: React.ReactElement): ReactTestRenderer {
+  let renderer!: ReactTestRenderer;
+  act(() => {
+    renderer = create(node);
+  });
+  return renderer;
+}
+
+function rnProps(node: React.ReactElement) {
+  const renderer = render(node);
+  const props = renderer.root.findByType(RNText).props;
+  act(() => {
+    renderer.unmount();
+  });
+  return props;
+}
+
+describe('font scaling cap', () => {
+  it('is Large (1.0): type never grows, but can still shrink', () => {
+    expect(MAX_FONT_SIZE_MULTIPLIER).toBe(1);
+    expect(rnProps(<Text>Hi</Text>).maxFontSizeMultiplier).toBe(1);
+    expect(rnProps(<Text>Hi</Text>).allowFontScaling).not.toBe(false);
+  });
+
+  it('applies the same cap on raw text in Pill and Avatar', () => {
+    expect(rnProps(<Pill label="Full" />).maxFontSizeMultiplier).toBe(1);
+    expect(rnProps(<Avatar name="Maya" />).maxFontSizeMultiplier).toBe(1);
+  });
+});
+
+describe('hero and display numbers', () => {
+  it('do not scale with Dynamic Type', () => {
+    expect(rnProps(<Text variant="hero" size={84}>12</Text>).allowFontScaling).toBe(false);
+    expect(rnProps(<Text variant="counter">9</Text>).allowFontScaling).toBe(false);
+    expect(rnProps(<Avatar name="Maya" />).allowFontScaling).toBe(false);
+  });
+});
+
+describe('RollingNumber reserved width', () => {
+  function labels(value: number, digits?: number) {
+    const renderer = render(
+      <RollingNumber value={value} digits={digits} render={(n) => <RNText>{String(n)}</RNText>} />,
+    );
+    const found = renderer.root.findAllByType(RNText).map((node) => String(node.props.children));
+    act(() => {
+      renderer.unmount();
+    });
+    return found;
+  }
+
+  it('sizes the box with a 3-digit sizer for 1-, 2-, and 3-digit values', () => {
+    expect(sizerValue(3)).toBe(888);
+    expect(labels(9)).toEqual(['888', '9']);
+    expect(labels(10)).toEqual(['888', '10']);
+    expect(labels(100)).toEqual(['888', '100']);
+  });
+
+  it('can reserve a single digit for the 3-2-1 countdown', () => {
+    expect(labels(3, 1)).toEqual(['8', '3']);
+  });
+});

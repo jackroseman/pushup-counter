@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleProp, StyleSheet, Text as RNText, View, ViewStyle } from 'react-native';
 
 import { Text } from './Text';
-import { color } from './tokens';
+import { color, MAX_FONT_SIZE_MULTIPLIER } from './tokens';
 
 export type FormSplit = { full: number; good: number; shallow: number };
 
@@ -31,13 +31,13 @@ export function FormSplitBar({ split, style }: { split: FormSplit; style?: Style
       </View>
       <View style={styles.legend}>
         <Text variant="footnote">
-          <RNText style={[styles.n, { color: color.signal }]}>{split.full}</RNText> full
+          <RNText style={[styles.n, { color: color.signal }]} maxFontSizeMultiplier={MAX_FONT_SIZE_MULTIPLIER}>{split.full}</RNText> full
         </Text>
         <Text variant="footnote">
-          <RNText style={styles.n}>{split.good}</RNText> good
+          <RNText style={styles.n} maxFontSizeMultiplier={MAX_FONT_SIZE_MULTIPLIER}>{split.good}</RNText> good
         </Text>
         <Text variant="footnote">
-          <RNText style={styles.n}>{split.shallow}</RNText> too shallow
+          <RNText style={styles.n} maxFontSizeMultiplier={MAX_FONT_SIZE_MULTIPLIER}>{split.shallow}</RNText> too shallow
         </Text>
       </View>
     </View>

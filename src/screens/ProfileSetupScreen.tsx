@@ -14,7 +14,7 @@ import {
   usernameError,
 } from '../backend/profile';
 import { profileDraftState, type Availability } from '../progress/draft';
-import { Avatar, Button, Card, Icon, IconButton, SectionHeader, Text, color, gutter, radius, space, type } from '../ui';
+import { Avatar, Button, Card, Icon, IconButton, SectionHeader, Text, color, gutter, radius, space, type, MAX_FONT_SIZE_MULTIPLIER } from '../ui';
 
 export type ProfileForm = ReturnType<typeof useProfileForm>;
 
@@ -147,6 +147,7 @@ export function ProfileSetupScreen({
               placeholderTextColor={color.tertiary}
               style={styles.input}
               accessibilityLabel="Username"
+              maxFontSizeMultiplier={MAX_FONT_SIZE_MULTIPLIER}
             />
             {availability === 'free' && !formatError ? <Icon name="check" size={18} color={color.signal} /> : null}
           </View>
@@ -166,6 +167,7 @@ export function ProfileSetupScreen({
               placeholderTextColor={color.tertiary}
               style={styles.input}
               accessibilityLabel="Display name"
+              maxFontSizeMultiplier={MAX_FONT_SIZE_MULTIPLIER}
             />
           </View>
         </Card>

@@ -1,7 +1,7 @@
 ---
 rfc: 3
 title: "Database hardening from Supabase advisor findings"
-status: Draft
+status: Implemented
 author: "Grok Bot"
 created: 2026-11-29
 updated: 2026-11-29
@@ -165,3 +165,4 @@ None.
 | 2026-11-29 | Q4: Add both CI checks: local `test:db` catalog assertions on every PR, and a hosted staging advisor run that fails on new WARNs not on the allowlist. (Sunny: "Yes let’s add those checks.") | Sunny |
 | 2026-11-29 | Q5: Confirm that the Data API exposes only `public`, then revoke leftover `EXECUTE` grants on `private` helpers that invoker functions do not need, including `queue_set_submitted`. (Sunny: "Yes let’s confirm our public vs private API then removing extra access.") | Sunny |
 | 2026-11-29 | Q2: Lock down `ensure_detector_config`: require sign-in, and only accept detector configs that match a published version. Signed-out local counting is unaffected. | Sunny |
+| 2026-11-29 | Implementation opened on `feat/0003-database-hardening`. Auth dashboard settings are not changed in this PR. | Grok Bot |

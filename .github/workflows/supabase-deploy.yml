@@ -68,6 +68,13 @@ jobs:
         if: steps.secrets.outputs.ready == 'true'
         run: supabase db push --remote="$SUPABASE_PROJECT_REF" --yes
 
+      # Fail on a new WARN/ERROR not in supabase/advisor-allowlist.json. Uses the same
+      # access token as db push. Does not change Auth settings; today's leaked-password
+      # warning is allowlisted until those settings are changed on purpose.
+      - name: Advisor allowlist (staging or production)
+        if: steps.secrets.outputs.ready == 'true'
+        run: node supabase/tests/advisor-check.mjs
+
       # Order is safe either way. This job applies the migration first, then the functions.
       # claim_notifications is what the already-deployed notify calls, and it does not
       # select daily_nudge, pass_ping, or weekly_recap, so that gap cannot mark them sent.

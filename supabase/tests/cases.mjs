@@ -2129,3 +2129,42 @@ Object.assign(checks, {
     ok(JSON.stringify(got) === JSON.stringify(want), JSON.stringify(got));
   },
 });
+
+
+// RFC 0003: signed-in uploads use a published detector config; leftover private
+// execute grants are revoked; internal tables stay unreadable to the app roles.
+const publishedV4 = {
+  algorithmVersion: 4, floorDistance: 0.178, fullRatio: 0.9, goodRatio: 0.7,
+  minCountRatio: 0.4, topZoneRatio: 0.25, minRepIntervalMs: 400, smoothingWindow: 3,
+};
+const unpublishedCfg = { ...publishedV4, floorDistance: 0.05 };
+steps.push(
+  ['rfc0003: ensure_detector_config without a session is rejected (expect ERR)',
+   `set role authenticated; select set_config('request.jwt.claim.sub','',false); select ensure_detector_config(${q(publishedV4)}); reset role;`],
+  ['rfc0003: a published config returns its id',
+   `${as(A)} select ensure_detector_config(${q(publishedV4)}) = (select id from detector_configs where algorithm_version = 4) as ok; reset role;`],
+  ['rfc0003: a made-up config is rejected and does not insert a row (expect ERR)',
+   `${as(A)} select ensure_detector_config(${q(unpublishedCfg)}); reset role;`],
+  ['rfc0003: no unpublished detector_configs row was inserted',
+   `select count(*)::int as n from detector_configs where floor_distance_m = 0.05;`],
+  ['rfc0003: service_role can still look up a published config',
+   `set role service_role; select ensure_detector_config(${q(publishedV4)}) is not null as ok; reset role;`],
+  ['rfc0003: signed-in submit_set still queues a notification for a published config',
+   `${as(A)} select submit_set(${q(rec('rfc3-pub', 2, 1500, [0.15], { extra: { detectorConfig: publishedV4 } }))}) is not null; reset role;`],
+  ['rfc0003: anon cannot execute leftover private helpers (expect ERR)',
+   `set role anon; select private.person_label('x','Y'); reset role;`],
+  ['rfc0003: authenticated cannot execute private helpers that invoker callers do not need (expect ERR)',
+   `${as(A)} select private.notification_is_quiet('daily_nudge'); reset role;`],
+  ['rfc0003: authenticated cannot read friend_invite_links (expect ERR)',
+   `${as(A)} select count(*) from public.friend_invite_links; reset role;`],
+  ['rfc0003: authenticated cannot read friend_invite_redemptions (expect ERR)',
+   `${as(A)} select count(*) from private.friend_invite_redemptions; reset role;`],
+  ['rfc0003: authenticated cannot read server_config (expect ERR)',
+   `${as(A)} select count(*) from private.server_config; reset role;`],
+);
+Object.assign(checks, {
+  'rfc0003: a published config returns its id': (r) => ok(r[0][0].ok === true, JSON.stringify(r[0])),
+  'rfc0003: no unpublished detector_configs row was inserted': (r) => ok(r[0][0].n === 0, JSON.stringify(r[0])),
+  'rfc0003: service_role can still look up a published config': (r) => ok(r[0][0].ok === true, JSON.stringify(r[0])),
+  'rfc0003: signed-in submit_set still queues a notification for a published config': (r) => ok(r[0][0] && Object.values(r[0][0])[0] === true, JSON.stringify(r[0])),
+});

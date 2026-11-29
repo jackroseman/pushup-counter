@@ -15,7 +15,7 @@ owner: "Sunny (Jack Roseman)"
 
 Pin `search_path` on the five functions that still leave it unset, add the missing index on `goal_enrollments(program_id)`, enforce Sign in with Apple as the only sign-in method, and add CI checks so new advisor warnings in our schemas cannot land unnoticed. The intentional exceptions (security-definer RPCs, anonymous invite previews, tables with RLS and no policies, and unused indexes) stay, documented in an allowlist. Leftover execute grants on `private` helpers will be revoked after we confirm the Data API exposes only `public`.
 
-This came out of a database health check on Nov 29, 2026, logged as [#102](https://github.com/jackroseman/pushup-counter/issues/102). It does not change how push-ups are counted, and it does not change any screen in the app. One question remains: how tightly to lock down `ensure_detector_config`, the function that records a set's counting settings.
+This came out of a database health check on Nov 29, 2026, logged as [#102](https://github.com/jackroseman/pushup-counter/issues/102). It does not change how push-ups are counted, and it does not change any screen in the app. `ensure_detector_config` will require sign-in and will only accept configs that match a published version. Signed-out local counting is unaffected.
 
 ## Problem and evidence
 
@@ -58,7 +58,7 @@ The findings, re-checked against the live catalogs and the function bodies on No
 - Pin `search_path` on the five functions that still leave it unset, without changing their behavior.
 - Add a covering index for `goal_enrollments(program_id)`.
 - Enforce Sign in with Apple as the only sign-in method, by disabling the email/password provider in Auth on staging and production as part of implementation (not in this RFC PR).
-- Lock down `ensure_detector_config` as decided in question 2.
+- Require a signed-in caller on `ensure_detector_config`, and only accept configs that match a published version. Signed-out local counting is unaffected.
 - Add both a local CI catalog check and a hosted staging advisor check, with a committed allowlist for the intentional exceptions, including unused indexes.
 - Confirm that the Data API exposes only `public`, then revoke leftover `EXECUTE` grants on `private` helpers, including `queue_set_submitted`.
 - Keep business logic in the database. Document, do not quietly remove, the by-design exceptions.
@@ -74,7 +74,7 @@ The findings, re-checked against the live catalogs and the function bodies on No
 
 ## User experience
 
-No screens change. Counts, challenges, friends, and invite pages work the same way.
+No screens change. Counts, challenges, friends, and invite pages work the same way. Signed-out local counting is unaffected: the phone still counts with the published rules it already uses, and this change only applies when a signed-in set is uploaded.
 
 Sign in with Apple stays the way people sign in. After implementation, email/password will be disabled in Auth, so a password sign-in could not be used even if someone called the Auth API directly. That change is not made in this RFC PR.
 
@@ -87,7 +87,7 @@ One later implementation PR, after this RFC is accepted, does the following.
 - Recreate the five functions with `SET search_path` pinned the same way neighboring functions in those files already do (`public` or `''`), leaving their bodies unchanged.
 - `CREATE INDEX` on `public.goal_enrollments (program_id)`.
 - After confirming the Data API does not expose `private`, revoke `EXECUTE` on private helpers from `anon` and `authenticated` where a `SECURITY INVOKER` caller does not need it. `queue_set_submitted` will not stay callable by those roles.
-- The `ensure_detector_config` change from question 2, once that question is answered, goes in the same migration.
+- In the same migration, `ensure_detector_config` requires `auth.uid()` and only accepts a config that matches a published version: it returns the id of that existing `detector_configs` row and does not insert a made-up combination. Signed-out local counting is unaffected, because this function runs only when a signed-in set is uploaded.
 
 ### 2. Sign in with Apple only
 
@@ -118,7 +118,7 @@ The migration:
 - Pins `search_path` on five existing functions. Their arguments, return types, and bodies stay the same.
 - Adds `goal_enrollments(program_id)` as an index. No column changes.
 - Tightens `EXECUTE` grants on private helpers after the Data API exposure is confirmed.
-- Changes `ensure_detector_config` only as decided in question 2.
+- Changes `ensure_detector_config` so a signed-in caller is required and only a published config is accepted; a made-up combination is rejected and no new unpublished row is inserted.
 
 No new tables, views, or RPCs. Business logic stays in the database. Auth provider settings are not a migration.
 
@@ -130,10 +130,10 @@ Follow the testing philosophy in [docs/developer-guide.md](../developer-guide.md
 - A new catalog assertion, run after migrations in `test:db`: every `public` and `private` function has `search_path` set, and every foreign key in those schemas has a covering index. That is the decision the lint is meant to protect.
 - A signed-out or `anon` role cannot `SELECT` from `friend_invite_links` or the three `private` tables (RLS plus revoked grants). If those denials are not already asserted, add them.
 - `authenticated` cannot execute `queue_set_submitted`, and existing public RPCs that depend on private helpers still work.
-- Tests for `ensure_detector_config` follow the answer to question 2: a call without `auth.uid()` fails, and whatever rule is chosen for accepted configs is asserted (a published version is accepted; a made-up config is rejected, or the client can no longer insert rows if the server owns them).
+- `ensure_detector_config` without `auth.uid()` fails; a published config is accepted and returns its id; a made-up combination is rejected and does not insert a row.
 - The hosted advisor check is tested with a fixture allowlist so a warning that is not listed fails, and a listed warning does not.
 
-No new client tests, because no client behavior changes, aside from any `ensure_detector_config` payload rule that question 2 may add, which would be covered by the database tests and existing set-upload cases.
+No new client tests for signed-out counting, which is unchanged. The published-config rule is covered by the database tests and existing signed-in set-upload cases.
 
 ## Rollout and migration
 
@@ -153,9 +153,7 @@ No new client tests, because no client behavior changes, aside from any `ensure_
 
 ## Open questions
 
-2. **How should `ensure_detector_config` be locked down?** This is the counting-settings function. When you finish a set, the phone sends the thresholds it used to judge each push-up (the 7-inch bottom line, and the Full, Good, and count-or-not ratios). The function finds or creates a matching row in `detector_configs` and returns its id, which is stored on the set so later scoring can see which rules were in force. Today any signed-in session can call it, and it will insert a new row for any combination of numbers, not only a published version. Existing rows cannot be edited or deleted through this function.
-   - Options: require sign-in only, and still accept any config values; require sign-in and only accept configs that match a published version; require sign-in and have the server own the config rows (the client no longer inserts; `submit_set` or a migration-owned catalog supplies the id).
-   - Recommended: require sign-in, and only accept configs that match a published version (or have the server own the config rows). That stops a signed-in client from inventing thresholds, while still letting a set record which published rules it used.
+None.
 
 ## Decision log
 
@@ -166,3 +164,4 @@ No new client tests, because no client behavior changes, aside from any `ensure_
 | 2026-11-29 | Q3: Leave unused indexes and allowlist the unused-index lint. (Sunny: "Leave them.") | Sunny |
 | 2026-11-29 | Q4: Add both CI checks: local `test:db` catalog assertions on every PR, and a hosted staging advisor run that fails on new WARNs not on the allowlist. (Sunny: "Yes let’s add those checks.") | Sunny |
 | 2026-11-29 | Q5: Confirm that the Data API exposes only `public`, then revoke leftover `EXECUTE` grants on `private` helpers that invoker functions do not need, including `queue_set_submitted`. (Sunny: "Yes let’s confirm our public vs private API then removing extra access.") | Sunny |
+| 2026-11-29 | Q2: Lock down `ensure_detector_config`: require sign-in, and only accept detector configs that match a published version. Signed-out local counting is unaffected. | Sunny |

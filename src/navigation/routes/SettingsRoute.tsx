@@ -7,7 +7,7 @@ import { SettingsScreen } from '../../screens/SettingsScreen';
 import { DailyReminderScreen, QuietHoursScreen } from '../../screens/DailyReminderScreen';
 import { useBackend } from '../../backend/BackendProvider';
 import { useIdentity } from '../../backend/IdentityProvider';
-import { isAppleSignInAvailable, signInWithApple } from '../../backend/auth';
+import { resetToSignIn } from './OnboardingRoutes';
 import { deviceTimeZone } from '../../backend/profile';
 import { addCalendarDays, localDate } from '../../progress';
 import { backupValue, clockLabel, goalValue, quietHoursLabel, reminderPreview, reminderTarget } from '../../progress/settingsView';
@@ -38,14 +38,10 @@ function useNotificationPermission(navigation: Props<'Settings'>['navigation']):
 /** Was the Account screen (frame 29, E15). */
 export function SettingsRoute({ navigation }: Props<'Settings'>) {
   const { settings, updateSettings, nudges, updateNudges, enrollments } = useAppState();
-  const { configured, session } = useBackend();
+  const { session } = useBackend();
   const { profile, profileError, refreshProfile, sync, push, signOut, deleteAccount } = useIdentity();
   const [permission, rereadPermission] = useNotificationPermission(navigation);
-  const [appleAvailable, setAppleAvailable] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  useEffect(() => {
-    isAppleSignInAvailable().then(setAppleAvailable);
-  }, []);
 
   const today = localDate(useFocusNow(navigation), deviceTimeZone());
 
@@ -75,7 +71,7 @@ export function SettingsRoute({ navigation }: Props<'Settings'>) {
           style: 'destructive',
           onPress: async () => {
             const r = await deleteAccount();
-            if (r.ok) navigation.goBack();
+            if (r.ok) void resetToSignIn(navigation);
             else setMessage(r.message ?? 'Could not delete the account. Try again.');
           },
         },
@@ -92,20 +88,11 @@ export function SettingsRoute({ navigation }: Props<'Settings'>) {
           if (!sync.running) void sync.syncNow();
         },
         onSignOut: () => {
-          void signOut().then(() => navigation.goBack());
+          void signOut().then(() => resetToSignIn(navigation));
         },
         onDelete: confirmDelete,
       }
     : null;
-
-  const signIn =
-    !session && configured && appleAvailable
-      ? async () => {
-          setMessage(null);
-          const r = await signInWithApple();
-          if (!r.ok && !r.cancelled) setMessage(r.message ?? 'Sign-in failed.');
-        }
-      : null;
 
   return (
     <Frame kind="header">
@@ -131,7 +118,6 @@ export function SettingsRoute({ navigation }: Props<'Settings'>) {
             : null
         }
         account={account}
-        signIn={signIn}
         message={message}
         version={Application.nativeApplicationVersion}
       />

@@ -2,7 +2,13 @@ import { bestSetId, groupByDay, rangeChart } from '../src/progress/allSets';
 
 const zone = 'America/New_York';
 const now = Date.parse('2026-11-25T16:30:00-05:00'); // Wednesday
-const set = (id: string, iso: string, reps: number) => ({ id, startedAt: Date.parse(iso), summary: { totalReps: reps } }) as never;
+/** A saved set with `reps` Full reps (and `shallow` Shallow ones, which never count). */
+const set = (id: string, iso: string, reps: number, shallow = 0) => {
+  const startedAt = Date.parse(iso);
+  const rep = (i: number, quality: 'full' | 'shallow') => ({ index: i + 1, timestamp: startedAt + 1500 * (i + 1), quality, bottomDistance: null, topDistance: null, faceLostAtBottom: false });
+  const all = [...Array.from({ length: reps }, (_, i) => rep(i, 'full')), ...Array.from({ length: shallow }, (_, i) => rep(reps + i, 'shallow'))];
+  return { id, startedAt, endedAt: startedAt + 1500 * (all.length + 1), reps: all, calibratedTopDistance: null } as never;
+};
 
 const sets = [
   set('a', '2026-11-25T09:30:00-05:00', 34),
@@ -56,5 +62,16 @@ describe('all sets', () => {
     const y = rangeChart(sets, 'year', now, zone);
     expect(y.bars).toHaveLength(12);
     expect(y.bars[10]).toMatchObject({ value: 169, state: 'current' });
+  });
+
+  it('counts only reps that count, and uses the server number for sets it has', () => {
+    const mixed = [set('m', '2026-11-25T09:30:00-05:00', 10, 4), set('n', '2026-11-25T07:05:00-05:00', 6)];
+    const [today] = groupByDay(mixed, now, zone);
+    expect(today.rows.map((r) => r.reps)).toEqual([10, 6]);
+    expect(today.total).toBe(16);
+    const server = new Map([['m', 8]]);
+    expect(groupByDay(mixed, now, zone, server)[0].total).toBe(14);
+    expect(rangeChart(mixed, 'week', now, zone, server).total).toBe(14);
+    expect(bestSetId(mixed, new Map([['m', 5]]))).toBe('n');
   });
 });

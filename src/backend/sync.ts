@@ -1,4 +1,5 @@
-import { DEFAULT_CONFIG } from '../core/types';
+import { DEFAULT_CONFIG, DETECTOR_ALGORITHM_VERSION } from '../core/types';
+import { traceResolution, uploadReps, uploadTop, uploadTrace } from '../core/counting';
 import { deviceTimeZone } from './profile';
 import type { KeyValueStore, SessionRecord } from '../storage/history';
 
@@ -13,8 +14,6 @@ import type { KeyValueStore, SessionRecord } from '../storage/history';
  * unit-tested; wiring lives in IdentityProvider.
  */
 
-/** Bump when the rep detector's counting logic changes (stored with every uploaded set). */
-export const DETECTOR_ALGORITHM_VERSION = 2;
 export const SYNC_STATE_KEY = 'sync.v1';
 const MAX_SET_MS = 2 * 60 * 60 * 1000;
 
@@ -66,9 +65,6 @@ export function skipReason(r: SessionRecord): string | null {
   return null;
 }
 
-const dist = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v > 0 && v < 2 ? v : null);
-const time = (v: unknown, min: number): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= min ? v : null);
-
 export interface PayloadContext {
   deviceId: string | null;
   appVersion: string | null;
@@ -77,39 +73,13 @@ export interface PayloadContext {
 
 /**
  * SessionRecord -> submit_set() payload. Out-of-range sensor values are dropped (sent as
- * null) instead of failing the whole set on a database check constraint.
+ * null) instead of failing the whole set on a database check constraint. The reps and trace are
+ * the ones judgeSet scores on the phone (core/counting.ts).
  */
 export function toSetPayload(r: SessionRecord, ctx: PayloadContext): Record<string, unknown> {
   const version = r.version ?? 1;
-  const reps = r.reps
-    .filter((rep) => Number.isFinite(rep.timestamp) && rep.timestamp >= r.startedAt)
-    .map((rep) => {
-      let bottom = dist(rep.bottomDistance);
-      const top = dist(rep.topDistance);
-      if (bottom !== null && top !== null && bottom > top) bottom = null;
-      const completed = rep.timestamp;
-      let bottomAt = time(rep.bottomAt, r.startedAt);
-      if (bottomAt !== null && bottomAt > completed) bottomAt = null;
-      let startedAt = time(rep.startedAt, r.startedAt);
-      if (startedAt !== null && startedAt > (bottomAt ?? completed)) startedAt = null;
-      return {
-        index: rep.index,
-        timestamp: completed,
-        startedAt,
-        bottomAt,
-        bottomDistance: bottom,
-        topDistance: top,
-        faceLostAtBottom: rep.faceLostAtBottom === true,
-        proximityTouched: rep.proximityTouched ?? null,
-        source: rep.source,
-        quality: rep.quality,
-      };
-    });
-  const top = r.calibratedTopDistance;
-  const trace = (r.trace ?? [])
-    .filter(([t, d]) => Number.isFinite(t) && t >= 0 && (d === null || Number.isFinite(d)))
-    .slice(0, 3001)
-    .map(([t, d]) => [Math.round(t), d]);
+  const reps = uploadReps(r);
+  const trace = uploadTrace(r.trace);
   const payload: Record<string, unknown> = {
     id: r.id,
     startedAt: r.startedAt,
@@ -117,7 +87,7 @@ export function toSetPayload(r: SessionRecord, ctx: PayloadContext): Record<stri
     timeZone: r.timeZone?.trim() || deviceTimeZone(),
     version,
     depthTracking: r.depthTracking,
-    calibratedTopDistance: typeof top === 'number' && top >= 0.15 && top <= 1.2 ? top : null,
+    calibratedTopDistance: uploadTop(r.calibratedTopDistance),
     reps,
     deviceId: ctx.deviceId,
     appVersion: ctx.appVersion,
@@ -125,6 +95,8 @@ export function toSetPayload(r: SessionRecord, ctx: PayloadContext): Record<stri
   };
   if (typeof r.timerDurationS === 'number') payload.timerDurationS = r.timerDurationS;
   if (r.endReason === 'user' || r.endReason === 'tilt') payload.endReason = r.endReason;
+  const hz = r.faceSampleHz;
+  if (typeof hz === 'number' && hz >= 1 && hz <= 120) payload.faceSampleHz = hz;
   if (version >= 2) {
     payload.detectorConfig = { ...DEFAULT_CONFIG, algorithmVersion: DETECTOR_ALGORITHM_VERSION };
     if (trace.length) {
@@ -133,16 +105,6 @@ export function toSetPayload(r: SessionRecord, ctx: PayloadContext): Record<stri
     }
   }
   return payload;
-}
-
-/** Bucket size of a trace (it doubles when long sets are downsampled). */
-export function traceResolution(trace: readonly (readonly (number | null)[])[]): number {
-  let min = Infinity;
-  for (let i = 1; i < trace.length; i++) {
-    const d = (trace[i][0] ?? 0) - (trace[i - 1][0] ?? 0);
-    if (d > 0 && d < min) min = d;
-  }
-  return Number.isFinite(min) ? Math.min(10000, Math.max(50, Math.round(min))) : 100;
 }
 
 /** Postgres errors that mean "this data will never be accepted", as opposed to network or auth trouble. */

@@ -14,7 +14,7 @@ import {
   usernameError,
 } from '../backend/profile';
 import { profileDraftState, type Availability } from '../progress/draft';
-import { Avatar, Button, Card, Icon, IconButton, SectionHeader, Text, color, gutter, radius, space, type } from '../ui';
+import { Avatar, Button, Card, Icon, SectionHeader, Text, color, gutter, radius, space, type, MAX_FONT_SIZE_MULTIPLIER } from '../ui';
 
 export type ProfileForm = ReturnType<typeof useProfileForm>;
 
@@ -92,16 +92,14 @@ export function usernameStatus(formatError: string | null, availability: Availab
 }
 
 /**
- * Pick a username (frame 17): right after signing in, or from Compete / You / Settings while there
- * is none. Back leaves it for later. Editing later uses the same fields under a native header with Save.
+ * Pick a username (frame 17): required right after signing in. There is no Back on first-time
+ * setup. Editing later uses the same fields under a native header with Save.
  */
 export function ProfileSetupScreen({
   form,
-  onCancel,
   invitedBy,
 }: {
   form: ProfileForm;
-  onCancel: () => void;
   /** Name of the person whose invite link brought them here (invite frame b7). */
   invitedBy?: string | null;
 }) {
@@ -114,9 +112,6 @@ export function ProfileSetupScreen({
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {editing ? null : (
           <>
-            <View style={styles.nav}>
-              <IconButton icon="back" accessibilityLabel="Back" onPress={onCancel} />
-            </View>
             {invitedBy ? (
               <View style={styles.invited}>
                 <Avatar name={invitedBy} size={22} />
@@ -147,6 +142,7 @@ export function ProfileSetupScreen({
               placeholderTextColor={color.tertiary}
               style={styles.input}
               accessibilityLabel="Username"
+              maxFontSizeMultiplier={MAX_FONT_SIZE_MULTIPLIER}
             />
             {availability === 'free' && !formatError ? <Icon name="check" size={18} color={color.signal} /> : null}
           </View>
@@ -166,6 +162,7 @@ export function ProfileSetupScreen({
               placeholderTextColor={color.tertiary}
               style={styles.input}
               accessibilityLabel="Display name"
+              maxFontSizeMultiplier={MAX_FONT_SIZE_MULTIPLIER}
             />
           </View>
         </Card>
@@ -192,7 +189,6 @@ export function ProfileSetupScreen({
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.bg },
   content: { paddingHorizontal: gutter, paddingBottom: space.lg },
-  nav: { height: 44, flexDirection: 'row', alignItems: 'center' },
   title: { marginTop: 20 },
   titleInvited: { marginTop: 16 },
   invited: {

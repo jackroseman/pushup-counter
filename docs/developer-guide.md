@@ -244,7 +244,7 @@ checked through their PR only.
 
 | Job | What it does | Required to merge? |
 | --- | --- | --- |
-| `checks` | `npm ci`, `expo lint` (0 errors, `--max-warnings 16`; the cap only goes down), `jest --ci`, `npm run test:db`, `node --test scripts/tests/eas-ship-cases.mjs`, `tsc --noEmit`, `npm --prefix web run check`, `expo export --platform ios` | **Yes.** Do not rename this job without updating branch protection. |
+| `checks` | `npm ci`, `expo lint` (0 errors, `--max-warnings 16`; the cap only goes down), `jest --ci`, `npm run test:db`, `node --test scripts/tests/eas-ship-cases.mjs`, `node --test supabase/tests/advisor-check.test.mjs`, `tsc --noEmit`, `npm --prefix web run check`, `expo export --platform ios` | **Yes.** Do not rename this job without updating branch protection. |
 | `expo-doctor (advisory)` | `npx expo-doctor` | No |
 | `should-ship` | On a push to `dev` or `main` only: whether the commit changed app code. Ignores markdown, `docs/`, `__tests__/`, `supabase/`, `.github/`, `tools/`, and `web/`. | No |
 | `ship` | Starts `eas-ship.yml` for that exact SHA, only if `checks` passed and `should-ship` said yes | No |
@@ -252,6 +252,10 @@ checked through their PR only.
 A docs-only or tests-only merge, or a merge whose `checks` job failed, does not start
 a ship and does not cancel one that is already running. A started ship skips if its
 commit is no longer the branch tip, so a superseded run cannot publish stale code.
+
+The `checks` job also runs `node --test scripts/tests/eas-ship-cases.mjs` and
+`node --test scripts/tests/release-version-bump-cases.mjs` (ship and release-version
+decisions against a fake `eas`, no network).
 
 ### OTA update vs a native build
 
@@ -264,10 +268,16 @@ same hash EAS builds record):
   launch, download in the background, and apply the update on the next launch.
 * **No build has this fingerprint:** a native change. On `development`, start
   `.eas/workflows/build-dev.yml`. On `production`, the app `version` in `app.json`
-  and `package.json` must have been bumped; otherwise the job fails and publishes
-  nothing. A new version starts `.eas/workflows/build-production.yml` (store build
-  plus upload to TestFlight). The same run then publishes an OTA of this commit for
-  the new runtime, so the new build's Updates tab is never empty.
+  and `package.json` must already have been bumped; otherwise the job fails and
+  publishes nothing. That is a safety net: when you open the `dev` → `main` release
+  PR, `.github/workflows/release-pr-version.yml` fingerprints the head and, if this
+  is a native change under a version that already has a store build, bumps the
+  patch on `dev` automatically (a PR into `dev` that squash-merges once `checks`
+  pass). JS-only heads are left alone, and a version with no store build is not
+  bumped again. You do not bump the version by hand. A new version starts
+  `.eas/workflows/build-production.yml` (store build plus upload to TestFlight).
+  The same run then publishes an OTA of this commit for the new runtime, so the
+  new build's Updates tab is never empty.
 
 Runtime version (`app.config.ts`): the store app uses `appVersion` (`expo.version`).
 The dev client uses `fingerprint`, so a native change on `dev` gets a new Pushup Dev
@@ -297,8 +307,11 @@ The EAS workflows in `.eas/workflows/` have no push trigger. They only run when
 [`.github/workflows/supabase-deploy.yml`](../.github/workflows/supabase-deploy.yml)
 is a separate workflow. It runs only on a **push** to `dev` (staging) or `main`
 (production) when `supabase/migrations/` or `supabase/functions/` changed, never on
-pull requests. It applies pending migrations (`supabase db push`) and then deploys
-every Edge Function (`supabase functions deploy --no-verify-jwt --use-api --yes`).
+pull requests. It applies pending migrations (`supabase db push`), then runs the hosted advisor
+allowlist check (`node supabase/tests/advisor-check.mjs` against
+`supabase/advisor-allowlist.json`; a new WARN or ERROR not on that list fails the
+deploy), and then deploys every Edge Function
+(`supabase functions deploy --no-verify-jwt --use-api --yes`).
 Folders that start with `_` are shared code, not functions. After a deploy it wakes
 `notify` once so the function can register its URL with the database.
 
@@ -322,8 +335,17 @@ turn it off to write. It only runs from `dev` or `main`.
   users and identities.
 * **Never copied:** `push_tokens` (staging must never push to a real phone), the
   notification outbox, `private.server_config` (the staging notify URL), `app_settings`
-  (staging owns its tuning), auth sessions and tokens. The test bot
-  (`supabase/staging/test_bot.sql`) is kept.
+  (staging owns its tuning), auth sessions and tokens. After a sync those emptied
+  tables, and `auth.sessions`, are empty.
+* **Kept on staging:** the test bot (`supabase/staging/test_bot.sql`) stays, so
+  `auth.users`, `profiles`, and `notification_prefs` are one row higher than
+  production when it is present. Staging-only `detector_configs` rows that
+  production does not yet have (for example the RFC 0002 version 4 row) are kept
+  with their original ids, so the id stays stable across syncs. If production
+  already has the same settings, the production row is kept; if it already uses
+  that id for different settings, the staging row is not put back.
+* **Verification:** the workflow checks those rules and fails on any other
+  count difference, a missing test bot, or a missing `@jack`.
 * **Scrubbed:** every user except `@jack` loses email, phone and metadata and gets a made-up
   Apple subject, so only `@jack` can sign in (with Apple, on a dev build). Usernames and
   display names are kept. After a sync you sign in again, because sessions are not copied.
@@ -333,6 +355,8 @@ turn it off to write. It only runs from `dev` or `main`.
   column without a default fails the load and rolls it back, as it would on production's
   real rows. Migrations are not replayed, so a backfill inside a new dev migration does not
   touch copied rows. To rehearse a release, sync first, then apply the pending migrations.
+  Staging-only detector configs are an exception: they are kept through the sync, so a
+  migration that already ran on staging does not have to be replayed just to restore them.
 * **Public repo:** the log shows row counts only. Never add output of row values, SQL or an
   API response body, and never upload the data as an artifact.
 
@@ -368,13 +392,17 @@ database test asserts one of those: who can leave, whether a forfeit sits outsid
 W-T-L, which period a result falls in, who is denied. A test that only calls a
 function so the suite can say it was touched does not count.
 
-`npm run test:db` ends with a coverage check (`supabase/tests/coverage.mjs`). After
-migrations it lists every public function and view and fails if any lacks a
-behavioral test: a `checks[title]` assertion or an `expect ERR` step that names it.
-Triggers, scoring helpers, and views that exist only as sources for an already-tested
-RPC are listed in that file with a reason; they are intentionally not tested
-directly. PGlite does not increment `pg_stat_user_functions`, so the check uses the
-live catalog plus the cases file rather than Postgres call counts.
+`npm run test:db` ends with a coverage check (`supabase/tests/coverage.mjs`) and a
+catalog assertion (`supabase/tests/catalog-assert.mjs`). After migrations it lists
+every public function and view and fails if any lacks a behavioral test: a
+`checks[title]` assertion or an `expect ERR` step that names it. It also fails if
+any public or private function is missing `search_path`, if a foreign key in those
+schemas has no covering index, or if `authenticated`/`anon` EXECUTE grants on
+private functions drift from `supabase/advisor-allowlist.json`. Triggers, scoring
+helpers, and views that exist only as sources for an already-tested RPC are listed
+in coverage.mjs with a reason; they are intentionally not tested directly. PGlite
+does not increment `pg_stat_user_functions`, so the check uses the live catalog plus
+the cases file rather than Postgres call counts.
 
 To look at UI without a phone, see "Rendering screens" below.
 

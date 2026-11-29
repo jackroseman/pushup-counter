@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 const A='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', B='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', C='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const cfg={algorithmVersion:2,floorDistance:0.08,fullRatio:0.7,goodRatio:0.45,minCountRatio:0.3,topZoneRatio:0.2,minRepIntervalMs:400,minNearDurationMs:80,smoothingWindow:3,proximityImpliesFull:true};
 function rec(id, n, period, bottoms, opts={}) {
@@ -1994,4 +1995,176 @@ Object.assign(checks, {
     const x = r.find((row) => row[0] && 'preview' in row[0])[0];
     ok(x.preview === 'ok', 'preview ' + JSON.stringify(x));
   },
+});
+
+// RFC 0002: reps counted through a tracking gap (depth_inferred), the face sample rate, and the
+// detector v3 scale (shared 0.178 m anchor bottom, Full 0.90 / Good 0.70 / count 0.40).
+const cfg3 = { ...cfg, algorithmVersion: 3, floorDistance: 0.178, fullRatio: 0.9, goodRatio: 0.7, minCountRatio: 0.4, topZoneRatio: 0.25 };
+function gapSet(id) {
+  // Top 0.42 m. Rep 1: tracked to 0.19 m (ratio 0.95). Reps 2-4 bottom out at 0.36 m (ratio 0.25,
+  // under the count line): 2 is inferred with a gap in the trace, 3 is inferred with no gap in the
+  // trace, 4 is not inferred.
+  const r = rec(id, 4, 1500, [0.19, 0.36, 0.36, 0.36], { extra: { detectorConfig: cfg3, faceSampleHz: 28.5 } });
+  r.reps[1].depthInferred = true;
+  r.reps[2].depthInferred = true;
+  const from = r.reps[1].startedAt - r.startedAt, to = r.reps[1].timestamp - r.startedAt;
+  r.trace = r.trace.map(([ms, d]) => [ms, ms > from + 200 && ms < to - 200 ? null : d]);
+  return r;
+}
+steps.push(
+  ['rfc0002: v3 set stores inferred reps and sample rate; inferred reps are Good only with a gap in the trace', `${as(A)} select submit_set(${q(gapSet('rfc2-gap'))}) is not null; reset role;
+    select rm.rep_index, rm.quality, rm.implausible_reason, rm.depth_inferred from rep_metrics rm join sets s on s.id = rm.set_id where s.client_set_id = 'rfc2-gap' order by rm.rep_index;
+    select sm.inferred_reps, sm.good_or_better_reps, s.face_sample_hz, c.algorithm_version, c.floor_distance_m::float8 floor_m from set_metrics sm join sets s on s.id = sm.set_id join detector_configs c on c.id = s.detector_config_id where s.client_set_id = 'rfc2-gap';`],
+  ['rfc0002: an older app (v2, no new fields) stores false and null and keeps the v2 grades', `${as(A)} select submit_set(${q(rec('rfc2-old', 2, 1500, [0.19, 0.36]))}) is not null; reset role;
+    select rm.rep_index, rm.quality, rm.implausible_reason, rm.depth_inferred, s.face_sample_hz from rep_metrics rm join sets s on s.id = rm.set_id where s.client_set_id = 'rfc2-old' order by rm.rep_index;`],
+  ['rfc0002: submit_set refuses a face sample rate out of range (expect ERR)', `${as(A)} select submit_set(${q(rec('rfc2-hz', 1, 1500, [0.19], { extra: { detectorConfig: cfg3, faceSampleHz: 500 } }))}); reset role;`],
+);
+Object.assign(checks, {
+  'rfc0002: v3 set stores inferred reps and sample rate; inferred reps are Good only with a gap in the trace': (r) => {
+    const reps = r[1].map((x) => [x.rep_index, x.quality, x.implausible_reason, x.depth_inferred]);
+    ok(JSON.stringify(reps) === JSON.stringify([
+      [1, 'full', null, false],
+      [2, 'good', null, true],
+      [3, 'good', 'inferred_without_gap', true],
+      [4, 'shallow', 'below_count_threshold', false],
+    ]), 'reps ' + JSON.stringify(reps));
+    const s = r[2][0];
+    ok(Number(s.inferred_reps) === 2 && Number(s.good_or_better_reps) === 2, 'set ' + JSON.stringify(s));
+    ok(Math.abs(s.face_sample_hz - 28.5) < 1e-6 && s.algorithm_version === 3 && Math.abs(s.floor_m - 0.178) < 1e-9, 'config ' + JSON.stringify(s));
+  },
+  'rfc0002: an older app (v2, no new fields) stores false and null and keeps the v2 grades': (r) => {
+    const reps = r[1].map((x) => [x.rep_index, x.quality, x.implausible_reason, x.depth_inferred, x.face_sample_hz]);
+    // v2 scale (0.08 m floor, Full 0.70 / Good 0.45 / count 0.30): 0.19 m is Good (0.68), 0.36 m is below the count line.
+    ok(JSON.stringify(reps) === JSON.stringify([
+      [1, 'good', null, false, null],
+      [2, 'shallow', 'below_count_threshold', false, null],
+    ]), 'reps ' + JSON.stringify(reps));
+  },
+});
+
+// RFC 0002 phase 2 (#99): one counted-rep rule. The shared fixtures run here through submit_set and
+// rep_metrics, and in Jest through src/core/counting.ts (__tests__/countingParity.test.ts), against
+// the same expected values. The app's bundled counting settings must equal the newest config row.
+const counting = JSON.parse(fs.readFileSync(new URL('./fixtures/counting.json', import.meta.url), 'utf8'));
+const bundled = JSON.parse(fs.readFileSync(new URL('../../src/core/detectorConfig.json', import.meta.url), 'utf8'));
+const parityStart = Date.now() - 120000;
+function parityPayload(c, i) {
+  const shift = parityStart - c.set.startedAt;
+  const t = (v) => (v == null ? v : v + shift);
+  const p = {
+    ...c.set,
+    id: `parity-${i}`,
+    startedAt: t(c.set.startedAt),
+    endedAt: t(c.set.endedAt),
+    depthTracking: true,
+    timeZone: 'America/New_York',
+    reps: c.set.reps.map((r) => ({ ...r, timestamp: t(r.timestamp), startedAt: t(r.startedAt), bottomAt: t(r.bottomAt) })),
+  };
+  if (c.set.version >= 2) p.detectorConfig = bundled;
+  if (!p.trace.length) delete p.trace;
+  return p;
+}
+counting.cases.forEach((c, i) => {
+  const title = `counting parity: ${c.name}`;
+  const challengeId = `5e7c0000-0000-4000-8000-${String(i).padStart(12, '0')}`;
+  const submit = c.challenge
+    ? `insert into challenges(id,created_by,mode,kind,metric,duration_s,invite_expires_at,ends_at) values ('${challengeId}','${A}','async','best_set','rep_count',${c.durationS ?? 'null'},now()+interval '1 day',now()+interval '1 day');
+       select set_config('request.jwt.claim.sub','',false); set role service_role;
+       select public.submit_set(${q({ ...parityPayload(c, i), challengeId, userId: A })}) is not null; reset role;`
+    : `${as(A)} select submit_set(${q(parityPayload(c, i))}) is not null; reset role;`;
+  steps.push([title, `${submit}
+    select rm.rep_index, rm.quality, rm.implausible_reason, coalesce(rm.quality >= 'good' and rm.implausible_reason is null, false) as counts
+      from rep_metrics rm join sets s on s.id = rm.set_id where s.client_set_id = 'parity-${i}' order by rm.rep_index;
+    select private.counted_reps(s.id) as counted, sm.good_or_better_reps,
+           (select valid_reps from challenge_entries e where e.entry_set_id = s.id) as challenge_reps
+      from sets s join set_metrics sm on sm.set_id = s.id where s.client_set_id = 'parity-${i}';`]);
+  checks[title] = (r) => {
+    const reps = r[r.length - 2].map((x) => ({ index: x.rep_index, quality: x.quality, reason: x.implausible_reason, counts: x.counts }));
+    ok(JSON.stringify(reps) === JSON.stringify(c.expected), `${c.name}: reps ${JSON.stringify(reps)}`);
+    const total = r[r.length - 1][0];
+    const counted = c.expected.filter((v) => v.counts).length;
+    ok(total.counted === counted && Number(total.good_or_better_reps) === counted, `${c.name}: counted ${JSON.stringify(total)}`);
+    if (c.challenge) ok(Number(total.challenge_reps) === c.challengeCounted, `${c.name}: challenge ${JSON.stringify(total)}`);
+  };
+});
+steps.push(
+  ['counting parity: the app bundles the newest detector_configs row', `select algorithm_version, floor_distance_m::float8 as floor, full_ratio::float8 as full, good_ratio::float8 as good, min_count_ratio::float8 as min_count, top_zone_ratio::float8 as top_zone, min_rep_interval_ms, smoothing_window from detector_configs order by algorithm_version desc, id limit 1;`],
+  ['rfc0002 phase 2: a 1.3.x upload with the proximity fields still saves and maps to its own config row', `${as(A)} select submit_set(${q({ ...rec('rfc2-13x', 3, 1500, [0.15]), proximityAvailable: true })}) is not null; reset role;
+    select c.algorithm_version, (select count(*) from detector_configs d where d.algorithm_version = 2) as v2_rows, (select count(*) from reps r where r.set_id = s.id) as reps
+      from sets s join detector_configs c on c.id = s.detector_config_id where s.client_set_id = 'rfc2-13x';`],
+  ['rfc0002 phase 2: the proximity columns and type are gone', `select table_name, column_name from information_schema.columns where table_schema = 'public' and (column_name like '%proximity%' or column_name = 'min_near_duration_ms' or (table_name = 'reps' and column_name = 'source')) order by 1, 2;
+    select count(*) as types from pg_type where typname = 'rep_source';`],
+  ['rfc0002 phase 2: the recreated views keep their grants', `select table_name, grantee, string_agg(privilege_type, ',' order by privilege_type) as privileges from information_schema.role_table_grants
+      where table_schema = 'public' and table_name in ('rep_metrics', 'set_metrics', 'challenge_entries', 'daily_totals', 'weekly_totals', 'monthly_totals')
+        and grantee in ('anon', 'authenticated', 'service_role') group by 1, 2 order by 1, 2;`],
+);
+Object.assign(checks, {
+  'counting parity: the app bundles the newest detector_configs row': (r) => {
+    const row = r[0][0];
+    const want = {
+      algorithm_version: bundled.algorithmVersion, floor: bundled.floorDistance, full: bundled.fullRatio, good: bundled.goodRatio,
+      min_count: bundled.minCountRatio, top_zone: bundled.topZoneRatio, min_rep_interval_ms: bundled.minRepIntervalMs, smoothing_window: bundled.smoothingWindow,
+    };
+    ok(JSON.stringify(row) === JSON.stringify(want), `src/core/detectorConfig.json ${JSON.stringify(want)} differs from the newest detector_configs row ${JSON.stringify(row)}. Change both together.`);
+  },
+  'rfc0002 phase 2: a 1.3.x upload with the proximity fields still saves and maps to its own config row': (r) => {
+    const x = r[1][0];
+    ok(x.algorithm_version === 2 && Number(x.v2_rows) === 1 && Number(x.reps) === 3, JSON.stringify(x));
+  },
+  'rfc0002 phase 2: the proximity columns and type are gone': (r) => {
+    ok(r[0].length === 0, 'columns ' + JSON.stringify(r[0]));
+    ok(Number(r[1][0].types) === 0, 'rep_source still exists');
+  },
+  'rfc0002 phase 2: the recreated views keep their grants': (r) => {
+    const all = 'DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE';
+    const got = Object.fromEntries(r[0].map((x) => [`${x.table_name} ${x.grantee}`, x.privileges]));
+    const want = {
+      'challenge_entries anon': all, 'challenge_entries authenticated': all, 'challenge_entries service_role': all,
+      'daily_totals authenticated': 'SELECT', 'daily_totals service_role': all,
+      'monthly_totals authenticated': 'SELECT', 'monthly_totals service_role': all,
+      'rep_metrics authenticated': all, 'rep_metrics service_role': all,
+      'set_metrics authenticated': all, 'set_metrics service_role': all,
+      'weekly_totals authenticated': 'SELECT', 'weekly_totals service_role': all,
+    };
+    ok(JSON.stringify(got) === JSON.stringify(want), JSON.stringify(got));
+  },
+});
+
+
+// RFC 0003: signed-in uploads use a published detector config; leftover private
+// execute grants are revoked; internal tables stay unreadable to the app roles.
+const publishedV4 = {
+  algorithmVersion: 4, floorDistance: 0.178, fullRatio: 0.9, goodRatio: 0.7,
+  minCountRatio: 0.4, topZoneRatio: 0.25, minRepIntervalMs: 400, smoothingWindow: 3,
+};
+const unpublishedCfg = { ...publishedV4, floorDistance: 0.05 };
+steps.push(
+  ['rfc0003: ensure_detector_config without a session is rejected (expect ERR)',
+   `set role authenticated; select set_config('request.jwt.claim.sub','',false); select ensure_detector_config(${q(publishedV4)}); reset role;`],
+  ['rfc0003: a published config returns its id',
+   `${as(A)} select ensure_detector_config(${q(publishedV4)}) = (select id from detector_configs where algorithm_version = 4) as ok; reset role;`],
+  ['rfc0003: a made-up config is rejected and does not insert a row (expect ERR)',
+   `${as(A)} select ensure_detector_config(${q(unpublishedCfg)}); reset role;`],
+  ['rfc0003: no unpublished detector_configs row was inserted',
+   `select count(*)::int as n from detector_configs where floor_distance_m = 0.05;`],
+  ['rfc0003: service_role can still look up a published config',
+   `set role service_role; select ensure_detector_config(${q(publishedV4)}) is not null as ok; reset role;`],
+  ['rfc0003: signed-in submit_set still queues a notification for a published config',
+   `${as(A)} select submit_set(${q(rec('rfc3-pub', 2, 1500, [0.15], { extra: { detectorConfig: publishedV4 } }))}) is not null; reset role;`],
+  ['rfc0003: anon cannot execute leftover private helpers (expect ERR)',
+   `set role anon; select private.person_label('x','Y'); reset role;`],
+  ['rfc0003: authenticated cannot execute private helpers that invoker callers do not need (expect ERR)',
+   `${as(A)} select private.notification_is_quiet('daily_nudge'); reset role;`],
+  ['rfc0003: authenticated cannot read friend_invite_links (expect ERR)',
+   `${as(A)} select count(*) from public.friend_invite_links; reset role;`],
+  ['rfc0003: authenticated cannot read friend_invite_redemptions (expect ERR)',
+   `${as(A)} select count(*) from private.friend_invite_redemptions; reset role;`],
+  ['rfc0003: authenticated cannot read server_config (expect ERR)',
+   `${as(A)} select count(*) from private.server_config; reset role;`],
+);
+Object.assign(checks, {
+  'rfc0003: a published config returns its id': (r) => ok(r[0][0].ok === true, JSON.stringify(r[0])),
+  'rfc0003: no unpublished detector_configs row was inserted': (r) => ok(r[0][0].n === 0, JSON.stringify(r[0])),
+  'rfc0003: service_role can still look up a published config': (r) => ok(r[0][0].ok === true, JSON.stringify(r[0])),
+  'rfc0003: signed-in submit_set still queues a notification for a published config': (r) => ok(r[0][0] && Object.values(r[0][0])[0] === true, JSON.stringify(r[0])),
 });

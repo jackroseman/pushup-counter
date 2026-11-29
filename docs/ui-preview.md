@@ -19,7 +19,7 @@ Backend calls go to canned data, so nothing ever reaches Supabase.
 **It isn't** an iPhone. Nothing here exercises:
 
 * the TrueDepth camera, ARKit face tracking or the face mesh (the face view is a black field)
-* Core Motion, haptics, the proximity sensor, speech timing, the silent switch, notifications
+* Core Motion, haptics, speech timing, the silent switch, notifications
 * native iOS pieces: the native tab bar, SF Symbols (the web shows the app's SVG fallback icons),
   native sheets and pickers, Sign in with Apple
 * real device performance (60 fps, the JS thread under load) or iOS font rendering (on Linux the

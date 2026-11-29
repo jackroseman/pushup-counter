@@ -9,7 +9,7 @@ import {
   currentTargetLabel,
   goalForDate,
   loadGoal,
-  phoneCountedReps,
+  phoneCount,
   programComplete,
   saveEnrollment,
   saveGoal,
@@ -44,7 +44,6 @@ const rep = (index: number, quality: Rep['quality'], timestamp: number, depth = 
   index,
   timestamp,
   quality,
-  source: 'depth',
   bottomDistance: 0.2,
   topDistance: 0.5,
   rangeOfMotion: 0.3,
@@ -424,7 +423,7 @@ describe('after a set', () => {
 });
 
 describe('counted reps and form score', () => {
-  it('counts Full and Good reps inside a timer and ignores Shallow', async () => {
+  it('counts what the server counts: Full and Good, never Shallow, with no timer cut on the set total', async () => {
     const reps = [rep(1, 'full', 1000), rep(2, 'shallow', 2000), rep(3, 'good', 3000), rep(4, 'full', 70_000)];
     const record = {
       id: 's',
@@ -437,7 +436,7 @@ describe('counted reps and form score', () => {
       timerDurationS: 60,
       timeZone: 'UTC',
     } satisfies SessionRecord;
-    expect(phoneCountedReps(record)).toBe(2);
+    expect(phoneCount(record)).toBe(3);
     await awaitHistory(new MemoryKV(), record);
   });
 

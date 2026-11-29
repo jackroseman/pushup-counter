@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as Speech from 'expo-speech';
 import { repCallout } from './repCallout';
+import { RECORD_VERSION, liveCount } from './liveCount';
+import { phoneCount } from '../progress/counted';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -45,13 +47,16 @@ export type SessionPhase = 'starting' | 'placing' | 'calibrating' | 'locked' | '
 
 export interface SessionState {
   phase: SessionPhase;
+  /** Reps that count so far (judgeSet, the database's rule). */
   count: number;
-  lastRep: Rep | null;
+  /** Reps the detector completed, counted or not (a set with any is saved). */
+  detected: number;
+  /** Grade of the last rep that counted, or Shallow when the last rep was too shallow to count. */
+  lastQuality: RepQuality | null;
   /** Message shown under the counter (countdown, calibration result, warnings). */
   status: string;
   calibratedTop: number | null;
   faceVisible: boolean;
-  proximityAvailable: boolean;
   /** Live calibration guidance (checks, hold progress); null outside calibration. */
   guide: GuideSnapshot | null;
   /** Seconds left before counting starts after calibration locked (phase 'locked'). */
@@ -132,11 +137,11 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions) {
   const [state, setState] = useState<SessionState>({
     phase: 'starting',
     count: 0,
-    lastRep: null,
+    detected: 0,
+    lastQuality: null,
     status: 'Getting ready…',
     calibratedTop: null,
     faceVisible: false,
-    proximityAvailable: true,
     guide: null,
     countdown: null,
     battleClock: '',
@@ -147,17 +152,22 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions) {
   });
   const patch = useCallback((p: Partial<SessionState>) => setState((s) => ({ ...s, ...p })), []);
 
-  const onRep = useCallback(
-    (rep: Rep) => {
-      const s = settingsRef.current;
-      const callout = repCallout(rep, s.countOutLoud);
-      if (callout) say(callout);
-      live.current.reps.push({ t: rep.timestamp, quality: rep.quality, index: rep.index });
-      lastRepAt.current = Date.now();
-      patch({ count: rep.index, lastRep: rep });
-    },
-    [patch]
-  );
+  /** The count only goes up on reps that will count (liveCount mirrors the server's rule). */
+  const onRep = useCallback((rep: Rep) => {
+    const judged = liveCount({
+      startedAt: startedAt.current,
+      reps: detector.current.reps,
+      calibratedTop: calibratedTop.current,
+      trace: trace.current?.snapshot() ?? [],
+      challenge: battleRef.current != null,
+    });
+    const callout = repCallout(judged.latest, judged.count, settingsRef.current.countOutLoud);
+    if (callout) say(callout);
+    live.current.reps.push({ t: rep.timestamp, quality: rep.quality, index: rep.index });
+    lastRepAt.current = Date.now();
+    const detected = detector.current.reps.length;
+    setState((s) => ({ ...s, count: judged.count, detected, lastQuality: judged.shown ?? s.lastQuality }));
+  }, []);
 
   const clearCountdown = () => {
     if (countdownTimer.current) clearInterval(countdownTimer.current);
@@ -225,7 +235,8 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions) {
     patch({
       phase: 'placing',
       count: 0,
-      lastRep: null,
+      detected: 0,
+      lastQuality: null,
       calibratedTop: null,
       countdown: null,
       guide: null,
@@ -243,7 +254,8 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions) {
     patch({
       phase: 'calibrating',
       count: 0,
-      lastRep: null,
+      detected: 0,
+      lastQuality: null,
       calibratedTop: null,
       countdown: null,
       level: null,
@@ -273,10 +285,6 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions) {
     cancelled.current = false;
     voiceOn = true;
     const subs = [
-      PushupSensors.addListener('onProximityChange', (e) => {
-        if (!active.current) return;
-        detector.current.onProximity(e.near, e.timestamp);
-      }),
       PushupSensors.addListener('onFaceDistance', (e) => {
         const d = e.tracked && e.distance > 0 ? e.distance : null;
         if (d !== null) lastTrackedAt.current = e.timestamp;
@@ -321,8 +329,8 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions) {
 
         let rep: Rep | null = null;
         if (active.current) {
-          rep = detector.current.onFaceDistance(d, d !== null, e.timestamp);
           trace.current?.add(d, e.timestamp);
+          rep = detector.current.onFaceDistance(d, d !== null, e.timestamp);
         }
         // Live chart buffer (raw while calibrating, smoothed once the detector runs).
         const shown = d === null ? null : active.current ? detector.current.smoothedDistance ?? d : d;
@@ -389,11 +397,6 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions) {
         });
         return;
       }
-      // Optional helper signal: lets reps where your chest touched the phone count as Full.
-      const proximityOk = await PushupSensors.startProximity().catch(() => false);
-      if (cancelled.current) return;
-      patch({ proximityAvailable: proximityOk });
-
       // Flat-phone check. Builds before 1.2.1 (no Core Motion) and devices without device motion
       // skip it and go straight to calibration, exactly as before.
       const motionOk = await startGravity(GRAVITY_HZ);
@@ -438,7 +441,6 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions) {
       clearCountdown();
       clearInterval(warn);
       subs.forEach((s) => s.remove());
-      PushupSensors.stopProximity().catch(() => {});
       PushupSensors.stopFaceDistance().catch(() => {});
       motionOn.current = false;
       stopGravity();
@@ -458,13 +460,13 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions) {
     active.current = false;
     guide.current = null;
     clearCountdown();
-    await PushupSensors.stopProximity().catch(() => {});
     await PushupSensors.stopFaceDistance().catch(() => {});
     motionOn.current = false;
     await stopGravity();
     phaseRef.current = 'finished';
     const endedAt = Date.now();
     const reps = [...detector.current.reps];
+    const faceSampleHz = trace.current?.sampleHz(endedAt) ?? null;
     const record: SessionRecord = {
       id: `${startedAt.current}`,
       startedAt: startedAt.current,
@@ -473,17 +475,19 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions) {
       summary: summarize(reps, startedAt.current, endedAt),
       calibratedTopDistance: calibratedTop.current,
       depthTracking: true,
-      version: 2,
+      version: RECORD_VERSION,
       trace: trace.current?.finish() ?? [],
       timeZone: deviceTimeZone(),
       endReason: endReason.current,
+      ...(faceSampleHz !== null ? { faceSampleHz } : {}),
       ...(battleRef.current ? { challengeId: battleRef.current.battleId } : {}),
       ...(battleRef.current?.format === 'timed' && battleRef.current.durationS
         ? { timerDurationS: battleRef.current.durationS }
         : {}),
     };
     patch({ phase: 'finished' });
-    say(`Done. ${reps.length} ${reps.length === 1 ? 'pushup' : 'pushups'}`);
+    const counted = phoneCount(record);
+    say(`Done. ${counted} ${counted === 1 ? 'pushup' : 'pushups'}`);
     await historyStore.add(record).catch(() => {});
     notifyHistoryChanged();
     return record;

@@ -7,7 +7,7 @@ const today = (reps: number, target: number | null, streak = 0, rest = false) =>
   presentToday({ reps, target, rest, currentStreak: streak, travelLine: null });
 
 function rep(index: number, t: number, quality: Rep['quality'], depthRatio: number): Rep {
-  return { index, timestamp: t, quality, source: 'depth', bottomDistance: 0.12, topDistance: 0.42, rangeOfMotion: 0.3, depthRatio, faceLostAtBottom: false } as unknown as Rep;
+  return { index, timestamp: t, quality, bottomDistance: 0.12, topDistance: 0.42, rangeOfMotion: 0.3, depthRatio, faceLostAtBottom: false } as unknown as Rep;
 }
 
 describe('summary model', () => {
@@ -55,8 +55,19 @@ describe('summary model', () => {
     const start = Date.parse('2026-11-25T09:30:00-05:00');
     const reps = [rep(1, start + 3000, 'full', 0.9), rep(2, start + 5000, 'good', 0.6), rep(3, start + 7200, 'shallow', 0.3), rep(4, start + 9300, 'full', 0.85)];
     const record = { id: 'x', startedAt: start, endedAt: start + 72_000, reps, summary: {} } as unknown as SessionRecord;
-    const m = setDetails(record, start + 3600_000, 'America/New_York');
-    expect(m).toMatchObject({ date: 'Today, 9:30 AM', reps: 4, time: '1:12', split: { full: 2, good: 1, shallow: 1 } });
-    expect(Object.keys(m).sort()).toEqual(['date', 'depthCaption', 'depthPct', 'paceLine', 'paceSeries', 'pace', 'reps', 'split', 'time'].sort());
+    const m = setDetails(record, null, start + 3600_000, 'America/New_York');
+    expect(m).toMatchObject({ date: 'Today, 9:30 AM', reps: 3, time: '1:12', split: { full: 2, good: 1, shallow: 1 } });
+    expect(m.notCounted).toBe("1 rep didn't count: 1 not deep enough.");
+    expect(m.afterUpload).toBeNull();
+    expect(Object.keys(m).sort()).toEqual(['afterUpload', 'date', 'depthCaption', 'depthPct', 'notCounted', 'paceLine', 'paceSeries', 'pace', 'reps', 'split', 'time'].sort());
+  });
+
+  it('shows the server count once uploaded, and says how many it dropped', () => {
+    const start = Date.parse('2026-11-25T09:30:00-05:00');
+    const reps = [rep(1, start + 3000, 'full', 0.9), rep(2, start + 5000, 'good', 0.6), rep(3, start + 7200, 'full', 0.85)];
+    const record = { id: 'y', startedAt: start, endedAt: start + 20_000, reps, summary: {} } as unknown as SessionRecord;
+    expect(setDetails(record, 2, start, 'America/New_York')).toMatchObject({ reps: 2, notCounted: null, afterUpload: "1 rep didn't count after upload." });
+    expect(setDetails(record, 3, start, 'America/New_York')).toMatchObject({ reps: 3, afterUpload: null });
+    expect(setDetails(record, null, start, 'America/New_York')).toMatchObject({ reps: 3, afterUpload: null });
   });
 });

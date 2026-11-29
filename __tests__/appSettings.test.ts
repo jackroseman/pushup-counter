@@ -39,11 +39,9 @@ describe('app settings', () => {
   it('reads tuned values from the server', () => {
     const s = parseAppSettings([
       { key: 'async_max_participants', value: 12 },
-      { key: 'sign_in_prompt', value: { enabled: false, after_sets: 5, snooze_days: 7 } },
       { key: 'invite_links', value: { scheme: 'pushupcounter', web_base_url: 'https://pushup.example.app/' } },
     ]);
     expect(s.asyncMaxParticipants).toBe(12);
-    expect(s.signInPrompt).toEqual({ enabled: false, afterSets: 5, snoozeDays: 7 });
     expect(s.inviteLinks.webBaseUrl).toBe('https://pushup.example.app');
     const tuned = parseAppSettings([
       { key: 'streak_lengths', value: { options_days: [7, 14], min_days: 3, max_days: 40 } },
@@ -63,6 +61,8 @@ describe('app settings', () => {
       { key: 'friends_visibility', value: 'everything' },
       { key: 'invite_links', value: { scheme: 'Bad Scheme', web_base_url: 'http://insecure' } },
       { key: 'something_new', value: 42 },
+      { key: 'solo_account_mode', value: 'anonymous_optional_sign_in' },
+      { key: 'sign_in_prompt', value: { enabled: false, after_sets: 5, snooze_days: 7 } },
     ]);
     expect(s.asyncMaxParticipants).toBe(8);
     expect(s.liveMaxParticipants).toBe(2);

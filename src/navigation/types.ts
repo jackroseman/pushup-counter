@@ -17,7 +17,7 @@ export type TabParamList = {
 
 export type RootStackParamList = {
   Main: NavigatorScreenParams<TabParamList> | undefined;
-  Welcome: undefined;
+  Welcome: { mode?: 'firstRun' | 'continue' } | undefined;
   GoalPick: undefined;
   HowItWorks: { onboarding?: boolean } | undefined;
   GoalSetup: undefined;
@@ -27,7 +27,7 @@ export type RootStackParamList = {
   Settings: undefined;
   DailyReminder: undefined;
   QuietHours: undefined;
-  ProfileSetup: undefined;
+  ProfileSetup: { returnTo?: { name: 'Invite'; token: string } } | undefined;
   Battle: {
     challengeId: string;
     battle?: Battle;

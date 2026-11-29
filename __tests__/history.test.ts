@@ -20,7 +20,6 @@ const record = (id: string, reps: number): SessionRecord => {
     index: i + 1,
     timestamp: i,
     quality: 'full' as const,
-    source: 'proximity' as const,
     bottomDistance: 0.15,
     topDistance: 0.5,
     rangeOfMotion: 0.35,

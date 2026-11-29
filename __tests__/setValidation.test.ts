@@ -11,7 +11,6 @@ function set(n = 3, extra: Record<string, unknown> = {}) {
     timestamp: start + 2200 + i * 1500,
     bottomDistance: 0.15,
     topDistance: 0.42,
-    source: 'depth',
   }));
   return { id: 'local-1', challengeId: BATTLE, version: 2, startedAt: start, endedAt: start + 3000 + n * 1500, reps, trace: [[0, 0.42], [100, 0.4]], detectorConfig: cfg, ...extra };
 }
@@ -64,9 +63,12 @@ describe('validateBattleSet', () => {
     const u = set(3);
     u.reps[2].timestamp = u.endedAt + 5000;
     expect(validateBattleSet(u)).toMatchObject({ ok: false, error: expect.stringMatching(/outside the set/) });
-    const v = set(3);
-    v.reps[0].source = 'proximity';
-    expect(validateBattleSet(v)).toMatchObject({ ok: false, error: expect.stringMatching(/depth/) });
+  });
+
+  it('accepts a 1.3.x attempt that still sends the proximity fields (the database ignores them)', () => {
+    const old = set(3, { proximityAvailable: true, detectorConfig: { ...cfg, minNearDurationMs: 80, proximityImpliesFull: true } });
+    old.reps = old.reps.map((r) => ({ ...r, source: 'depth', proximityTouched: false }));
+    expect(validateBattleSet(old).ok).toBe(true);
   });
 
   it('rejects too many reps and non-objects', () => {

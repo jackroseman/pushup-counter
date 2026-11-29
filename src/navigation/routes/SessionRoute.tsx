@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { SessionScreen } from '../../screens/SessionScreen';
 import { useIdentity } from '../../backend/IdentityProvider';
 import { deviceTimeZone } from '../../backend/profile';
-import { countedReps } from '../../battles/counting';
+import { challengeCount } from '../../progress/counted';
 import { submitBattleAttempt } from '../../battles/uploader';
 import { historyStore } from '../../session/useSession';
 import { nextSetNumber } from '../../session/sessionView';
@@ -41,7 +41,7 @@ export function SessionRoute({ navigation, route }: Props<'Session'>) {
           challengeId: battle.battleId,
           justPlayed: {
             reps: record.reps.length,
-            counted: countedReps(record.reps, record.startedAt, battle),
+            counted: challengeCount(record, battle.format === 'timed' ? battle.durationS : null),
             ...(record.endReason === 'tilt' ? { phoneMoved: true } : {}),
           },
         });

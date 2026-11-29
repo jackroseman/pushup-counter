@@ -49,7 +49,6 @@ export function validateBattleSet(body: unknown): ValidationResult {
     if (!optNum(rep.startedAt) || !optNum(rep.bottomAt) || !optNum(rep.bottomDistance) || !optNum(rep.topDistance)) return fail('bad rep values');
     if (num(rep.startedAt) && (rep.startedAt < p.startedAt || rep.startedAt > rep.timestamp)) return fail('rep start outside the rep');
     if (num(rep.bottomAt) && (rep.bottomAt < p.startedAt || rep.bottomAt > rep.timestamp)) return fail('rep bottom outside the rep');
-    if (rep.source !== undefined && rep.source !== 'depth') return fail('challenge reps must be counted from depth');
     prevIndex = rep.index;
     prevTime = rep.timestamp;
   }

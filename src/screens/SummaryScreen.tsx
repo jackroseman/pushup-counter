@@ -3,6 +3,7 @@ import { ScrollView, Share, StyleSheet, View } from 'react-native';
 
 import type { TodayCard } from '../progress/summaryModel';
 import { formSplit, setClock, setSeconds, summaryBadge } from '../progress/summaryModel';
+import { phoneCount, repVerdicts } from '../progress/counted';
 import type { Celebration } from '../progress';
 import { SessionRecord } from '../storage/history';
 import { Button, Card, FadeIn, FormSplitBar, IconButton, Pill, ProgressBar, Text, color, gutter, motion } from '../ui';
@@ -55,7 +56,8 @@ export function SummaryScreen({
   /** "Challenge a friend" under Done; omitted for a set with no reps. */
   onChallenge?: () => void;
 }) {
-  const reps = record.reps.length;
+  const reps = phoneCount(record);
+  const verdicts = repVerdicts(record);
   const badge = summaryBadge(celebration);
   const share = () => {
     Share.share({ message: `${reps} push-ups in one set.` }).catch(() => {});
@@ -80,9 +82,9 @@ export function SummaryScreen({
           </Text>
         </View>
         {today ? <TodayProgress card={today} /> : null}
-        {reps > 0 ? (
+        {verdicts.length > 0 ? (
           <Card style={[styles.card, styles.split]}>
-            <FormSplitBar split={formSplit(record.reps)} />
+            <FormSplitBar split={formSplit(verdicts)} />
           </Card>
         ) : null}
       </ScrollView>

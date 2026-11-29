@@ -10,6 +10,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { citext } from '@electric-sql/pglite/contrib/citext';
 import { steps, checks } from './cases.mjs';
 import { assertPublicApiCoverage } from './coverage.mjs';
+import { assertCatalogHardening } from './catalog-assert.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const migrationsDir = path.join(here, '..', 'migrations');
@@ -24,18 +25,29 @@ test('migrations apply', async () => {
   for (const f of migrations) await db.exec(fs.readFileSync(path.join(migrationsDir, f), 'utf8'));
 });
 
+// PGlite cases use SET ROLE the way PostgREST switches roles, but they often
+// skip the JWT role claim. ensure_detector_config is SECURITY DEFINER, so it
+// cannot see current_user as the caller and relies on that claim (or auth.uid()).
+function withJwtRole(sql) {
+  return sql
+    .replaceAll("set role service_role;", "select set_config('request.jwt.claim.role','service_role',false); set role service_role;")
+    .replaceAll("set role authenticated;", "select set_config('request.jwt.claim.role','authenticated',false); set role authenticated;")
+    .replaceAll("set role anon;", "select set_config('request.jwt.claim.role','anon',false); set role anon;")
+    .replaceAll("reset role;", "select set_config('request.jwt.claim.role','',false); reset role;");
+}
+
 for (const [title, sql] of steps) {
   test(title, async () => {
     const expectErr = /expect ERR/.test(title);
     let results;
     try {
-      results = await db.exec(sql);
+      results = await db.exec(withJwtRole(sql));
     } catch (e) {
-      await db.exec('reset role; rollback;').catch(() => {});
+      await db.exec("select set_config('request.jwt.claim.role','',false); reset role; rollback;").catch(() => {});
       if (expectErr) return;
       throw e;
     }
-    await db.exec('reset role;');
+    await db.exec("select set_config('request.jwt.claim.role','',false); reset role;");
     assert.ok(!expectErr, 'expected an error, but the step succeeded');
     const rows = results
       .filter((x) => x.fields.length && !(x.fields.length === 1 && x.fields[0].name === 'set_config'))
@@ -46,4 +58,51 @@ for (const [title, sql] of steps) {
 
 test('public RPCs and views have behavioral coverage', async () => {
   await assertPublicApiCoverage(db, { steps, checks, assert });
+});
+
+test('catalog hardening: search_path, foreign-key indexes, and private execute grants', async () => {
+  await assertCatalogHardening(db, assert);
+});
+
+// RFC 0002 phase 2 re-scores history (decided): a fresh database gets every migration before the
+// proximity removal, a 1.3.0 set with chest-touched reps (the #99 shape), then the rest.
+test('rfc0002 phase 2 migration re-scores reps that counted only through proximity', async () => {
+  const PHASE2 = '20261129180000_rfc0002_remove_proximity.sql';
+  const old = new PGlite({ extensions: { citext } });
+  await old.exec(`alter database postgres set search_path = "$user", public, extensions`);
+  await old.exec(fs.readFileSync(path.join(here, 'stubs.sql'), 'utf8'));
+  const before = migrations.filter((f) => f < PHASE2);
+  for (const f of before) await old.exec(fs.readFileSync(path.join(migrationsDir, f), 'utf8'));
+
+  const user = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  const start = Date.now() - 60000;
+  const cfg = { algorithmVersion: 2, floorDistance: 0.08, fullRatio: 0.7, goodRatio: 0.45, minCountRatio: 0.3, topZoneRatio: 0.2, minRepIntervalMs: 400, minNearDurationMs: 80, smoothingWindow: 3, proximityImpliesFull: true };
+  // Top 0.42 m. 1: touched, tracked only to 0.40 m. 2: touched, no bottom. 3: touched, tracked to
+  // 0.19 m (Good on depth). 4: not touched, tracked to 0.15 m (Full).
+  const reps = [[0.4, true], [null, true], [0.19, true], [0.15, false]].map(([bottom, touched], i) => ({
+    index: i + 1, startedAt: start + 1000 + i * 1500, bottomAt: bottom === null ? null : start + 1600 + i * 1500,
+    timestamp: start + 2200 + i * 1500, bottomDistance: bottom, topDistance: 0.44, faceLostAtBottom: false,
+    proximityTouched: touched, source: 'depth', quality: 'full',
+  }));
+  const set = { id: 'old-99', startedAt: start, endedAt: start + 9000, version: 2, calibratedTopDistance: 0.42, depthTracking: true, detectorConfig: cfg, reps };
+  await old.exec(`insert into auth.users values ('${user}'); insert into public.profiles (id, username) values ('${user}', 'tester');`);
+  const read = async () =>
+    (await old.query(`select rm.quality, rm.implausible_reason as reason, sm.good_or_better_reps::int as counted
+       from rep_metrics rm join set_metrics sm on sm.set_id = rm.set_id order by rm.rep_index`)).rows;
+  await old.exec(`set role authenticated; select set_config('request.jwt.claim.sub','${user}',false); select submit_set('${JSON.stringify(set)}'::jsonb); reset role;`);
+  assert.deepEqual(await read(), [
+    { quality: 'full', reason: null, counted: 4 },
+    { quality: 'full', reason: null, counted: 4 },
+    { quality: 'full', reason: null, counted: 4 },
+    { quality: 'full', reason: null, counted: 4 },
+  ]);
+
+  for (const f of migrations.filter((f) => f >= PHASE2)) await old.exec(fs.readFileSync(path.join(migrationsDir, f), 'utf8'));
+  assert.deepEqual(await read(), [
+    { quality: 'shallow', reason: 'below_count_threshold', counted: 2 },
+    { quality: null, reason: null, counted: 2 },
+    { quality: 'good', reason: null, counted: 2 },
+    { quality: 'full', reason: null, counted: 2 },
+  ]);
+  await old.close();
 });

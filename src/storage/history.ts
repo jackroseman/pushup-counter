@@ -25,6 +25,8 @@ export interface SessionRecord {
   timeZone?: string;
   /** Why the set ended. Missing on sets saved before 1.2.1 (treat as 'user'). */
   endReason?: SessionEndReason;
+  /** Face samples per second received while counting. Missing on older sets. */
+  faceSampleHz?: number;
 }
 
 /** Minimal async key-value interface (AsyncStorage satisfies it) so this is testable. */

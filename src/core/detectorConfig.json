@@ -1,0 +1,12 @@
+{
+  "algorithmVersion": 4,
+  "minRepIntervalMs": 400,
+  "floorDistance": 0.178,
+  "fullRatio": 0.9,
+  "goodRatio": 0.7,
+  "minCountRatio": 0.4,
+  "topZoneRatio": 0.25,
+  "smoothingWindow": 3,
+  "minGapMs": 200,
+  "maxGapMs": 2500
+}

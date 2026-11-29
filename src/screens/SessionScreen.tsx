@@ -43,7 +43,7 @@ export function SessionScreen({
   const { state, finish, live, recalibrate, faceViewShown } = useSession(settings, battle);
   const [voice, setVoice] = useState(true);
   const [elapsedMs, setElapsedMs] = useState(0);
-  const last = state.lastRep;
+  const lastQuality = state.lastQuality;
   const done = useRef(false);
   const end = async () => {
     const record = await finish();
@@ -74,7 +74,7 @@ export function SessionScreen({
 
   /** Closing mid-set throws the set away, so ask once there are reps. */
   const close = () => {
-    if (state.count === 0) return onCancel();
+    if (state.detected === 0) return onCancel();
     Alert.alert('Discard this set?', "These reps won't be saved.", [
       { text: 'Keep going', style: 'cancel' },
       { text: 'Discard', style: 'destructive', onPress: onCancel },
@@ -161,14 +161,18 @@ export function SessionScreen({
           <RollingNumber
             value={state.count}
             distance={Math.round(type.counter.fontSize * 0.13)}
-            render={(n) => <Text style={styles.count}>{n}</Text>}
+            render={(n) => (
+              <Text style={styles.count} allowFontScaling={false}>
+                {n}
+              </Text>
+            )}
           />
         </View>
         <View style={styles.meta}>
           <Text variant="subhead" tone="secondary" weight="500">
             reps
           </Text>
-          {last ? <QualityPill quality={last.quality} /> : null}
+          {lastQuality ? <QualityPill quality={lastQuality} /> : null}
           {toBeat ? <Text variant="footnote">· {toBeat}</Text> : null}
         </View>
         <Card style={styles.chartCard}>
@@ -185,7 +189,7 @@ export function SessionScreen({
           </View>
         </Card>
       </View>
-      {state.phase === 'active' && state.count === 0 ? <Button title="Start over" kind="plain" onPress={recalibrate} /> : null}
+      {state.phase === 'active' && state.detected === 0 ? <Button title="Start over" kind="plain" onPress={recalibrate} /> : null}
       <Button title={battle ? 'Finish attempt' : 'End set'} kind="gray" onPress={end} />
     </View>
   );

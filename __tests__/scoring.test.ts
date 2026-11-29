@@ -10,11 +10,12 @@ describe('scoring', () => {
     expect(depthRatio(0.05, 0.03, 0.08)).toBe(0); // nonsense calibration
   });
 
-  it('maps ratio to quality bands', () => {
+  it('maps ratio to quality bands (Full 0.90, Good 0.70)', () => {
+    expect(qualityForRatio(1, DEFAULT_CONFIG)).toBe('full');
     expect(qualityForRatio(0.9, DEFAULT_CONFIG)).toBe('full');
-    expect(qualityForRatio(0.7, DEFAULT_CONFIG)).toBe('full');
-    expect(qualityForRatio(0.5, DEFAULT_CONFIG)).toBe('good');
-    expect(qualityForRatio(0.2, DEFAULT_CONFIG)).toBe('shallow');
+    expect(qualityForRatio(0.89, DEFAULT_CONFIG)).toBe('good');
+    expect(qualityForRatio(0.7, DEFAULT_CONFIG)).toBe('good');
+    expect(qualityForRatio(0.69, DEFAULT_CONFIG)).toBe('shallow');
     expect(qualityLabel('good')).toBe('Good');
   });
 
@@ -59,7 +60,6 @@ describe('summarize', () => {
     index: 0,
     timestamp: 0,
     quality,
-    source: 'proximity',
     bottomDistance: null,
     topDistance: null,
     rangeOfMotion: rom,

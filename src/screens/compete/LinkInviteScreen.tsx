@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 
+import { signInWithApple } from '../../backend/auth';
 import { supabase } from '../../backend/supabase';
 import { useBackend } from '../../backend/BackendProvider';
 import { useIdentity } from '../../backend/IdentityProvider';
@@ -8,6 +9,7 @@ import { api } from '../../battles/api';
 import { challengeName, kindLabel, lengthLabel } from '../../battles/challengeView';
 import { friendlyError, InvitePreview, personName } from '../../battles/model';
 import { formatCount, formatDeadline } from '../../progress';
+import { AppleSignInButton } from '../../components/AppleSignInButton';
 import { Avatar, Button, EmptyState, ListGroup, ListRow, SectionHeader, Text, color, gutter, space } from '../../ui';
 
 const PROBLEM: Record<string, string> = {
@@ -25,7 +27,6 @@ const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 export function LinkInviteScreen(props: {
   token: string;
   onJoined: (battleId: string, promptNotifications?: boolean) => void;
-  onAccount: () => void;
   onProfile: () => void;
   hasGoal: boolean;
   onNeedGoal: () => void;
@@ -130,7 +131,13 @@ export function LinkInviteScreen(props: {
       </ScrollView>
       <View style={styles.footer}>
         {!session ? (
-          <Button title="Sign in to join" onPress={props.onAccount} />
+          <AppleSignInButton
+            onPress={async () => {
+              setError(null);
+              const r = await signInWithApple();
+              if (!r.ok && !r.cancelled) setError(r.message ?? 'Sign-in failed.');
+            }}
+          />
         ) : profile === undefined ? (
           <ActivityIndicator color={color.secondary} />
         ) : profile === null ? (

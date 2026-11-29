@@ -12,7 +12,7 @@ import {
   timeLeft,
 } from '../src/battles/model';
 import { battleClockText, battleEndReason, BattleRules } from '../src/battles/battleClock';
-import { countedReps } from '../src/battles/counting';
+import { challengeCount } from '../src/progress/counted';
 import {
   BATTLE_QUEUE_KEY,
   enqueueBattleSet,
@@ -120,20 +120,24 @@ describe('counted reps (what the battle will count)', () => {
     index: i,
     timestamp: t,
     quality,
-    source: 'depth',
     bottomDistance: 0.15,
     topDistance: 0.5,
     rangeOfMotion: 0.35,
     depthRatio: 0.8,
     faceLostAtBottom: false,
   });
+  const attempt = (reps: Rep[]) => ({ startedAt: 0, endedAt: 62_000, reps, calibratedTopDistance: null });
   it('counts Full and Good reps but never Shallow ones', () => {
     const reps = [rep(1, 'full', 1000), rep(2, 'good', 2000), rep(3, 'shallow', 3000), rep(4, 'full', 4000)];
-    expect(countedReps(reps, 0, { format: 'max_reps', durationS: null })).toBe(3);
+    expect(challengeCount(attempt(reps), null)).toBe(3);
   });
   it('only counts reps inside a timed battle', () => {
     const reps = [rep(1, 'full', 59_000), rep(2, 'full', 60_000), rep(3, 'full', 61_000)];
-    expect(countedReps(reps, 0, { format: 'timed', durationS: 60 })).toBe(2);
+    expect(challengeCount(attempt(reps), 60)).toBe(2);
+  });
+  it('drops a rep the server would refuse (faster than the detector allows)', () => {
+    const reps = [rep(1, 'full', 1000), rep(2, 'full', 1200), rep(3, 'full', 3000)];
+    expect(challengeCount({ ...attempt(reps), version: 2, calibratedTopDistance: 0.5 }, null)).toBe(2);
   });
 });
 

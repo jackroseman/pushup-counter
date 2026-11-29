@@ -13,7 +13,6 @@ import {
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getInstallationId, INSTALLATION_ID_KEY, newInstallationId } from '../src/backend/installation';
 import {
-  DETECTOR_ALGORITHM_VERSION,
   EMPTY_SYNC_STATE,
   isDeletedSetError,
   isPermanentError,
@@ -27,8 +26,8 @@ import {
   syncStatus,
   SYNC_STATE_KEY,
   toSetPayload,
-  traceResolution,
 } from '../src/backend/sync';
+import { DETECTOR_ALGORITHM_VERSION, traceResolution } from '../src/core';
 import { deleteSet } from '../src/backend/setDelete';
 import { notifyHistoryChanged, onHistoryChanged } from '../src/backend/syncEvents';
 
@@ -53,7 +52,6 @@ const record = (id: string, startedAt: number, reps = 3, extra: Partial<SessionR
     startedAt: startedAt + 1000 * i + 100,
     bottomAt: startedAt + 1000 * i + 500,
     quality: 'full' as const,
-    source: 'depth' as const,
     bottomDistance: 0.15,
     topDistance: 0.5,
     rangeOfMotion: 0.35,
@@ -183,6 +181,18 @@ describe('set payload', () => {
     expect(toSetPayload(record('s1', T0, 2, { endReason: 'tilt' }), ctx).endReason).toBe('tilt');
     expect(toSetPayload(record('s1', T0, 2, { endReason: 'user' }), ctx).endReason).toBe('user');
     expect('endReason' in toSetPayload(record('s1', T0), ctx)).toBe(false);
+  });
+
+  it('sends gap-counted reps and the face sample rate, only when in range', () => {
+    const r = record('s4', T0, 2, { faceSampleHz: 28.4 });
+    r.reps[1] = { ...r.reps[1], depthInferred: true };
+    const p = toSetPayload(r, ctx);
+    expect(p.faceSampleHz).toBe(28.4);
+    const flags = (p.reps as Record<string, unknown>[]).map((x) => x.depthInferred);
+    expect(flags[1]).toBe(true);
+    expect(flags.filter((f) => f === true)).toHaveLength(1);
+    expect('faceSampleHz' in toSetPayload(record('s5', T0, 2, { faceSampleHz: 500 }), ctx)).toBe(false);
+    expect('faceSampleHz' in toSetPayload(record('s6', T0), ctx)).toBe(false);
   });
 
   it('sends legacy v1 records without detector config', () => {

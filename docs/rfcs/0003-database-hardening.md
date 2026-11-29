@@ -13,9 +13,9 @@ owner: "Sunny (Jack Roseman)"
 
 ## Summary
 
-Pin `search_path` on the five functions that still leave it unset, add the missing index on `goal_enrollments(program_id)`, decide what to do about leaked-password protection, and add a CI check so new advisor warnings in our schemas cannot land unnoticed. The intentional exceptions (security-definer RPCs, anonymous invite previews, tables with RLS and no policies) stay, documented in an allowlist.
+Pin `search_path` on the five functions that still leave it unset, add the missing index on `goal_enrollments(program_id)`, enforce Sign in with Apple as the only sign-in method, and add CI checks so new advisor warnings in our schemas cannot land unnoticed. The intentional exceptions (security-definer RPCs, anonymous invite previews, tables with RLS and no policies, and unused indexes) stay, documented in an allowlist. Leftover execute grants on `private` helpers will be revoked after we confirm the Data API exposes only `public`.
 
-This came out of a database health check on Nov 29, 2026, logged as [#102](https://github.com/jackroseman/pushup-counter/issues/102). It does not change how push-ups are counted, and it does not change any screen in the app.
+This came out of a database health check on Nov 29, 2026, logged as [#102](https://github.com/jackroseman/pushup-counter/issues/102). It does not change how push-ups are counted, and it does not change any screen in the app. One question remains: how tightly to lock down `ensure_detector_config`, the function that records a set's counting settings.
 
 ## Problem and evidence
 
@@ -33,7 +33,7 @@ The findings, re-checked against the live catalogs and the function bodies on No
 
 2. **`goal_enrollments_program_id_fkey` has no covering index.** ([linter](https://supabase.com/docs/guides/database/database-linter?lint=0001_unindexed_foreign_keys)). The table already indexes `id` and `user_id`. `program_id` (column 3) is a foreign key to `programs(id)` with no index, so deletes or joins on a program can fall back to a scan.
 
-3. **Leaked-password protection is off** on both Auth projects. ([docs](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection)). The app signs in only with Sign in with Apple (`signInWithIdToken` in `src/backend/auth.ts`). Every production identity (13) uses the `apple` provider. There is no email/password path in the app. The setting still matters if email/password is, or later becomes, enabled in the Auth dashboard. It is a dashboard setting, not a SQL migration.
+3. **Email/password is still available in Auth**, even though the app signs in only with Sign in with Apple (`signInWithIdToken` in `src/backend/auth.ts`). Every production identity (13) uses the `apple` provider. There is no email/password path in the app. Leaked-password protection is also off on both projects. ([docs](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection)). These are dashboard settings, not a SQL migration.
 
 **By design, after reading the bodies and grants**
 
@@ -43,13 +43,13 @@ The findings, re-checked against the live catalogs and the function bodies on No
 
 - **RLS is on with no policies** on `private.friend_invite_redemptions`, `private.notification_outbox`, `private.server_config`, and `public.friend_invite_links`. Table privileges are revoked from `anon` and `authenticated`. The app reaches `friend_invite_links` only through the invite functions. The three `private` tables are not granted to the app roles, so a direct read is denied even before a policy would apply.
 
-- **Unused indexes** are expected at this traffic level. The production and staging lists overlap but are not the same, so they are a poor basis for dropping indexes.
+- **Unused indexes** are expected at this traffic level. The production and staging lists overlap but are not the same, so they are a poor basis for dropping indexes. They will be allowlisted.
 
 **Additional finding from the body review**
 
-- **`ensure_detector_config` does not check `auth.uid()`.** It is `SECURITY DEFINER` and executable by `authenticated`. Any signed-in user can insert a new `detector_configs` row (idempotent upsert; existing rows are not changed). This is not a data leak, but it is the one public security-definer RPC that does not identify the caller. Confirmed on production and on staging after the RFC 0002 migration.
+- **`ensure_detector_config` does not check `auth.uid()`.** This is the counting-settings function: when a set is uploaded, the phone sends the thresholds it used (the 7-inch bottom line, the Full / Good / count ratios, and related timing values). The function finds or creates a matching row in `detector_configs` and returns its id, which is stored on the set. It is `SECURITY DEFINER` and executable by `authenticated`. Any signed-in user can insert a new config row (idempotent upsert; existing rows are not changed). This is not a data leak, but it is the one public security-definer RPC that does not identify the caller, and it will accept any combination of numbers, not only a published version. Confirmed on production and on staging after the RFC 0002 migration.
 
-- **Private-schema execute grants, not confirmed as an API gap.** Several `private` helpers are executable by `authenticated`, and a few also by `anon`, including `private.queue_set_submitted` (security definer; it queues notifications from a set id and does not check the caller). `authenticated` has `USAGE` on schema `private`. The Data API's exposed-schema list could not be read from SQL. If `private` is not exposed (Supabase's default is `public` only), these grants are not reachable over the API. That should be confirmed, and leftover grants revoked where `SECURITY INVOKER` callers do not need them.
+- **Private-schema execute grants, not confirmed as an API gap.** Several `private` helpers are executable by `authenticated`, and a few also by `anon`, including `private.queue_set_submitted` (security definer; it queues notifications from a set id and does not check the caller). `authenticated` has `USAGE` on schema `private`. The Data API's exposed-schema list could not be read from SQL. If `private` is not exposed (Supabase's default is `public` only), these grants are not reachable over the API. Implementation will confirm the exposure, then revoke leftover grants where `SECURITY INVOKER` callers do not need them.
 
 ## Goals and non-goals
 
@@ -57,9 +57,10 @@ The findings, re-checked against the live catalogs and the function bodies on No
 
 - Pin `search_path` on the five functions that still leave it unset, without changing their behavior.
 - Add a covering index for `goal_enrollments(program_id)`.
-- Decide whether to turn on leaked-password protection, and whether email/password should stay disabled in Auth.
-- Decide how to treat `ensure_detector_config` and the private-schema execute grants.
-- Add a CI check that fails on new advisor warnings in our schemas, with a committed allowlist for the intentional exceptions.
+- Enforce Sign in with Apple as the only sign-in method, by disabling the email/password provider in Auth on staging and production as part of implementation (not in this RFC PR).
+- Lock down `ensure_detector_config` as decided in question 2.
+- Add both a local CI catalog check and a hosted staging advisor check, with a committed allowlist for the intentional exceptions, including unused indexes.
+- Confirm that the Data API exposes only `public`, then revoke leftover `EXECUTE` grants on `private` helpers, including `queue_set_submitted`.
 - Keep business logic in the database. Document, do not quietly remove, the by-design exceptions.
 
 **Non-goals**
@@ -68,14 +69,14 @@ The findings, re-checked against the live catalogs and the function bodies on No
 - Changing invite preview payloads, invite token or code formats, or who may call the invite preview functions.
 - Converting security-definer RPCs to `SECURITY INVOKER`.
 - Dropping unused indexes.
-- Applying Auth dashboard changes as part of a SQL migration.
-- A new native build, an OTA, or any change to production or staging in this RFC PR. Implementation comes after the RFC is accepted, in a later PR, and only then do migrations go through the usual `dev` → staging and `main` → production path.
+- Changing Auth dashboard settings in this RFC PR.
+- A new native build, an OTA, or any change to production or staging in this RFC PR. Implementation comes after the RFC is accepted, in a later PR, and only then do migrations go through the usual `dev` → staging and `main` → production path, and only then are Auth settings changed.
 
 ## User experience
 
 No screens change. Counts, challenges, friends, and invite pages work the same way.
 
-The only user-visible effect would come from the Auth decision: if leaked-password protection is turned on and email/password sign-in is ever enabled, someone trying to use a known-leaked password would be blocked. Sign in with Apple, which is what the app uses today, is unchanged.
+Sign in with Apple stays the way people sign in. After implementation, email/password will be disabled in Auth, so a password sign-in could not be used even if someone called the Auth API directly. That change is not made in this RFC PR.
 
 ## Proposal
 
@@ -85,14 +86,12 @@ One later implementation PR, after this RFC is accepted, does the following.
 
 - Recreate the five functions with `SET search_path` pinned the same way neighboring functions in those files already do (`public` or `''`), leaving their bodies unchanged.
 - `CREATE INDEX` on `public.goal_enrollments (program_id)`.
+- After confirming the Data API does not expose `private`, revoke `EXECUTE` on private helpers from `anon` and `authenticated` where a `SECURITY INVOKER` caller does not need it. `queue_set_submitted` will not stay callable by those roles.
+- The `ensure_detector_config` change from question 2, once that question is answered, goes in the same migration.
 
-If question 2 says to require a signed-in caller on `ensure_detector_config`, that check goes in the same migration: raise `not signed in` when `auth.uid()` is null, still allowing the idempotent upsert of a config row. Broader restrictions (known algorithm versions only, or moving the insert so only `submit_set` can do it) are optional follow-ups if chosen here.
+### 2. Sign in with Apple only
 
-If question 5 says to tighten private-schema grants, the same migration revokes `EXECUTE` on private helpers from `anon` and `authenticated` where a `SECURITY INVOKER` caller does not need it, after confirming the Data API does not expose `private`. `queue_set_submitted` should not stay callable by those roles.
-
-### 2. Leaked-password protection
-
-This is a Supabase Auth dashboard setting, not a migration, and it must be set on staging and on production separately. The implementation notes in the repo will say how, and the hosted advisor check will watch it. Do not change either project's Auth settings until this RFC is accepted and the chosen answer is carried out on purpose.
+As part of implementation, not in this RFC PR, disable the email/password provider in Supabase Auth on staging first, then on production, so Sign in with Apple is the only method. This is a dashboard (or Auth API) setting, not a SQL migration, and it must be set on each project separately. Do not change either project's Auth settings until this RFC is accepted and implementation starts. The hosted advisor check will watch that email/password does not get turned back on.
 
 ### 3. CI check and allowlist
 
@@ -101,12 +100,12 @@ Add a committed allowlist, for example `supabase/advisor-allowlist.md` or a smal
 - The 19 authenticated security-definer RPCs: `block_user`, `cancel_challenge`, `delete_my_account`, `enroll_goal`, `ensure_detector_config`, `friend_invite_preview`, `invite_preview`, `my_friend_invite`, `my_league`, `my_recap_ranks`, `redeem_friend_invite`, `redeem_invite`, `register_push_token`, `remove_friend`, `reset_friend_invite`, `respond_friend_request`, `search_users`, `send_friend_request`, `unblock_user`.
 - The two anonymous invite previews: `invite_preview(p_token)`, `friend_invite_preview(p_code)`.
 - The four tables with RLS and no policies: `private.friend_invite_redemptions`, `private.notification_outbox`, `private.server_config`, `public.friend_invite_links`.
-- Unused-index findings, which are informational and traffic-dependent.
+- Unused-index findings, which are informational and traffic-dependent. These stay; they are allowlisted, not dropped.
 
 Two checks, because some advisors only exist on a hosted project:
 
 - **On every PR, in `npm run test:db`.** After migrations apply in PGlite, assert that every function in `public` and `private` has `search_path` set, and that every foreign key in those schemas has a covering index. A new unpinned function or unindexed foreign key fails CI. This needs no hosted secrets and runs in the existing `checks` job.
-- **On staging, after a migration deploy (or on a schedule).** Run the Supabase advisors (or `supabase db lint` against the linked staging project) and fail on a new `WARN` in our schemas, or a new Auth warning, that is not on the allowlist. That is the only way to catch leaked-password protection being off, and to notice a new security-definer grant. Production is not written to; a production advisor read can be added later the same way, as a report, not a deploy step.
+- **On staging, after a migration deploy (or on a schedule).** Run the Supabase advisors (or `supabase db lint` against the linked staging project) and fail on a new `WARN` in our schemas, or a new Auth warning, that is not on the allowlist. That is how we notice a new security-definer grant, or email/password being turned back on. Production is not written to; a production advisor read can be added later the same way, as a report, not a deploy step.
 
 Adding a new intentional exception means updating the allowlist in the same PR and explaining why.
 
@@ -114,13 +113,14 @@ Adding a new intentional exception means updating the allowlist in the same PR a
 
 The scoring views, counting RPCs, and invite preview payloads do not change.
 
-The migration only:
+The migration:
 
 - Pins `search_path` on five existing functions. Their arguments, return types, and bodies stay the same.
 - Adds `goal_enrollments(program_id)` as an index. No column changes.
-- Optionally, if chosen in the questions: a signed-in check on `ensure_detector_config`, and tighter `EXECUTE` grants on private helpers.
+- Tightens `EXECUTE` grants on private helpers after the Data API exposure is confirmed.
+- Changes `ensure_detector_config` only as decided in question 2.
 
-No new tables, views, or RPCs. Business logic stays in the database.
+No new tables, views, or RPCs. Business logic stays in the database. Auth provider settings are not a migration.
 
 ## Testing
 
@@ -129,51 +129,40 @@ Follow the testing philosophy in [docs/developer-guide.md](../developer-guide.md
 - Existing `test:db` cases still pass, including the `tg_sets_fill_time_zone` path on set upload and the invite preview cases already in the suite.
 - A new catalog assertion, run after migrations in `test:db`: every `public` and `private` function has `search_path` set, and every foreign key in those schemas has a covering index. That is the decision the lint is meant to protect.
 - A signed-out or `anon` role cannot `SELECT` from `friend_invite_links` or the three `private` tables (RLS plus revoked grants). If those denials are not already asserted, add them.
-- If `ensure_detector_config` gains a signed-in check: a call without `auth.uid()` fails, and a signed-in call still upserts a config and returns an id.
-- If private grants are tightened: `authenticated` cannot execute `queue_set_submitted`, and existing public RPCs that depend on private helpers still work.
-- The hosted advisor check, when added, is tested with a fixture allowlist so a warning that is not listed fails, and a listed warning does not.
+- `authenticated` cannot execute `queue_set_submitted`, and existing public RPCs that depend on private helpers still work.
+- Tests for `ensure_detector_config` follow the answer to question 2: a call without `auth.uid()` fails, and whatever rule is chosen for accepted configs is asserted (a published version is accepted; a made-up config is rejected, or the client can no longer insert rows if the server owns them).
+- The hosted advisor check is tested with a fixture allowlist so a warning that is not listed fails, and a listed warning does not.
 
-No new client tests, because no client behavior changes.
+No new client tests, because no client behavior changes, aside from any `ensure_detector_config` payload rule that question 2 may add, which would be covered by the database tests and existing set-upload cases.
 
 ## Rollout and migration
 
 - The RFC PR itself is docs only. It does not apply migrations, change Auth, start a build, or merge itself.
 - The later implementation PR goes into `dev`. CI applies its migration to staging. Production gets it when a release merges to `main`.
-- Leaked-password protection, if turned on, is set by hand on staging first, then on production, and only after this RFC is accepted.
-- No EAS or native build. The native fingerprint does not change. The change is backwards compatible with the app already installed.
+- Disabling email/password in Auth is done by hand on staging first, then on production, and only after this RFC is accepted, as part of implementation. This RFC PR does not change those settings.
+- No EAS or native build. The native fingerprint does not change. The change is backwards compatible with the app already installed, which already uses Sign in with Apple only.
 - The catalog lint in `test:db` starts failing on new unpinned functions or unindexed foreign keys as soon as the implementation PR lands. The hosted advisor check starts after it is wired to staging credentials, and uses the allowlist so today's intentional warnings do not fail the first run.
 
 ## Alternatives
 
 - **Do nothing.** The warnings stay. The five unpinned functions and the missing index are small, but they are exactly the leftovers the rest of the schema already fixed, and nothing would catch the next one.
-- **Fix the functions and the index only, with no CI check.** The current list would be clean until the next migration forgot a `search_path` or an index.
+- **Fix the functions and the index only, with no CI check.** The current list would be clean until the next migration forgot a `search_path` or an index. Rejected: both checks will be added.
 - **Convert security-definer RPCs to `SECURITY INVOKER`.** That would fight the project's rule that opinions live in the database. The RPCs should stay, documented on the allowlist, and keep checking the caller.
-- **Drop unused indexes now.** The production and staging lists disagree, and traffic is still low. Leave them until usage is meaningful on both.
+- **Drop unused indexes now.** The production and staging lists disagree, and traffic is still low. Rejected: leave them and allowlist the unused-index lint.
+- **Leave email/password enabled and only turn on leaked-password protection.** Rejected: Sign in with Apple is the only sign-in method, so the email/password provider will be disabled as part of implementation.
 
 ## Open questions
 
-1. **Should leaked-password protection be turned on?** It is off on staging and production today. The app and all 13 production identities use Sign in with Apple only, so this setting does nothing until email/password is used. It is a dashboard change on each project, not a migration.
-   - Options: turn it on for both projects; leave it off and document that email/password is unused; turn it on, and also confirm that the email/password provider is disabled in Auth.
-   - Recommended: turn it on, and confirm that email/password is disabled in Auth if we do not plan to use it. Turning the protection on is harmless for Apple sign-in and is a backstop if a password path is ever enabled.
-
-2. **Should `ensure_detector_config` require a signed-in caller?** Today any authenticated session can insert a new config row. Existing rows cannot be edited or deleted through this function.
-   - Options: leave it as it is; require `auth.uid()` to be present and otherwise leave the upsert alone; stop client inserts and let only `submit_set` (or `service_role`) create configs.
-   - Recommended: require `auth.uid()` in the same migration, and leave the upsert as it is. That closes the one security-definer RPC that does not identify the caller, without changing how set upload stores a config. Tightening further can wait unless we see junk rows.
-
-3. **Should unused indexes be dropped?** Production has 9 unused indexes, staging has 7, and the names are not the same.
-   - Options: leave them and allowlist the unused-index lint; drop indexes unused on both projects.
-   - Recommended: leave them. The lists depend on traffic, and dropping from a linter finding would be premature.
-
-4. **How far should the CI advisor check go?** Some findings (search path, missing indexes) can be asserted in PGlite. Others (leaked-password protection, live security-definer grants) need the hosted project.
-   - Options: local `test:db` catalog assertions only; hosted staging advisors only; both.
-   - Recommended: both. Pull requests get the local check with no extra secrets. Staging, after a migration deploy, fails on a new `WARN` that is not on the allowlist, including Auth settings.
-
-5. **Should private-schema `EXECUTE` grants be tightened?** Several `private` helpers are executable by `authenticated`, and a few by `anon`, including `queue_set_submitted`. This is only an API gap if schema `private` is exposed in the Data API, which could not be confirmed from SQL.
-   - Options: confirm that `private` is not exposed and leave the grants; confirm it is not exposed, and also revoke leftover `EXECUTE` grants that invoker functions do not need, especially on `queue_set_submitted`.
-   - Recommended: confirm the Data API exposes only `public`, then revoke leftover grants in the same migration. `queue_set_submitted` should not be callable by `anon` or `authenticated`.
+2. **How should `ensure_detector_config` be locked down?** This is the counting-settings function. When you finish a set, the phone sends the thresholds it used to judge each push-up (the 7-inch bottom line, and the Full, Good, and count-or-not ratios). The function finds or creates a matching row in `detector_configs` and returns its id, which is stored on the set so later scoring can see which rules were in force. Today any signed-in session can call it, and it will insert a new row for any combination of numbers, not only a published version. Existing rows cannot be edited or deleted through this function.
+   - Options: require sign-in only, and still accept any config values; require sign-in and only accept configs that match a published version; require sign-in and have the server own the config rows (the client no longer inserts; `submit_set` or a migration-owned catalog supplies the id).
+   - Recommended: require sign-in, and only accept configs that match a published version (or have the server own the config rows). That stops a signed-in client from inventing thresholds, while still letting a set record which published rules it used.
 
 ## Decision log
 
 | Date | Decision | By |
 | --- | --- | --- |
-| 2026-11-29 | Draft opened from the Nov 29 advisor run and issue #102. No questions answered yet. | Grok Bot |
+| 2026-11-29 | Draft opened from the Nov 29 advisor run and issue #102. | Grok Bot |
+| 2026-11-29 | Q1: Enforce Sign in with Apple only. Disable the email/password provider in Auth on staging and production as part of implementation. Do not change Auth settings in this RFC PR. (Sunny: "Okay yea let’s enforce Sign in with Apple. It’s the only method for signing in.") | Sunny |
+| 2026-11-29 | Q3: Leave unused indexes and allowlist the unused-index lint. (Sunny: "Leave them.") | Sunny |
+| 2026-11-29 | Q4: Add both CI checks: local `test:db` catalog assertions on every PR, and a hosted staging advisor run that fails on new WARNs not on the allowlist. (Sunny: "Yes let’s add those checks.") | Sunny |
+| 2026-11-29 | Q5: Confirm that the Data API exposes only `public`, then revoke leftover `EXECUTE` grants on `private` helpers that invoker functions do not need, including `queue_set_submitted`. (Sunny: "Yes let’s confirm our public vs private API then removing extra access.") | Sunny |

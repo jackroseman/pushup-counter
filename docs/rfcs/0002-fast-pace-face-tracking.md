@@ -4,8 +4,8 @@ title: "Improve push-up counting reliability"
 status: Draft
 author: "Grok Bot"
 created: 2026-11-28
-updated: 2026-11-28
-issues: [82]
+updated: 2026-11-29
+issues: [82, 99]
 owner: "Sunny (Jack Roseman)"
 ---
 
@@ -17,8 +17,9 @@ This RFC is about making push-up counting more reliable. Issue #82 started as "f
 
 1. **Count through a short tracking gap** (the original bug). The rep detector only counts a rep if a *tracked* sample reached the count depth, so a fast rep whose face is lost early gets thrown away. The detector would count it when the face was clearly heading down and comes back at the top, and the database records that the depth was inferred.
 2. **Score on the face anchor's distance (the core).** Face tracking stops at about 7 in (17–18 cm) for every tester, but today's scale runs to a 0.08 m (3.1 in) floor the phone never reaches. Sunny confirmed that scoring is based on the face anchor's distance, so the scale would run from each set's calibrated top to a shared reachable anchor bottom of 7.0 in (17.8 cm). A loss near that limit can count as a bottom. It is one new `detector_configs` row, with no build.
+3. **Remove the proximity sensor and count reps the same way on every screen and on the server** (phase 2, [#99](https://github.com/jackroseman/pushup-counter/issues/99)). A proximity "near" can count a Full rep with no descent, and the phone and server use four different counting rules. Phase 2 deletes proximity from the app and the database. It gives the phone one function that mirrors the database's counted-rep rule, checked by shared fixtures in CI. It needs a native build for the last step.
 
-This work stays on face tracking. It ships over the air: the scoring scale and gap counting. There is no TrueDepth path, no spike, no head-pose log, and no change to how the live chart draws gaps. A native sample-rate fix is not planned here; phase 1 records `face_sample_hz`, and a later build can fix the throttle if that rate is low, with Sunny's OK. See "Plan."
+Phases 1 and 2 stay on face tracking. Phase 1 ships over the air: the scoring scale and gap counting. There is no TrueDepth path, no spike, no head-pose log, and no change to how the live chart draws gaps. A native sample-rate fix is not planned here; phase 1 records `face_sample_hz`, and a later build can fix the throttle if that rate is low, with Sunny's OK. See "Plan."
 
 ## Problem and evidence
 
@@ -119,12 +120,14 @@ What this means for the plan:
 - The database knows which reps were counted through a gap and decides how they score in challenges. The phone does not decide scoring.
 - Traces record gaps fully and the real sample rate, so we can check fast sets from data instead of guessing.
 - Scoring stated in face-anchor terms: each person's calibrated top down to a shared reachable anchor bottom.
+- One counted-rep rule. The live count, set summary, Recent, All Sets, Lifetime, and Today show the same number for a set, and it matches the server (phase 2).
+- No proximity sensor code, config, or columns left in the app or the database (phase 2).
 
 **Non-goals**
 
 - Replacing ARKit face tracking. This plan stays on the face-anchor signal the app already uses.
 - Changing the minimum rep interval. In these traces the tops between reps always come back into the top zone, and the 400 ms debounce never blocks a real rep at these paces. The scoring scale (proposal section 5) does change the depth thresholds, as one new `detector_configs` row (open question 3).
-- Re-scoring past sets or frozen challenge results.
+- Re-scoring past sets or frozen challenge results in phase 1. Phase 2 re-scores the 26 proximity-touched production reps only if Sunny agrees (open question 5). No challenge result uses them.
 - Recording the device model (a separate privacy and product question).
 - A coaching feature that tells people to slow down.
 - Storing or uploading camera images, video, the face mesh, expressions, or blend shapes.
@@ -138,6 +141,9 @@ The set screen looks the same. The changes are in behavior:
 - **Live chart.** Unchanged. The line still breaks when the face is lost.
 - **"Can't see your face" caption.** Unchanged. It still follows tracking sample by sample.
 - **After the set.** Summary, set details, and history show these reps like any other. Their quality label comes from the same rule the database uses (open question 1).
+- **Phase 2: one number everywhere.** The live count, the set summary, Recent, All Sets, Lifetime, and Today show the same count for a set. If Sunny agrees (open question 6), a Shallow rep or a rep the server would reject no longer adds to the live count. It still gets its cue.
+- **Phase 2: the screen stays on.** The app no longer turns on the proximity sensor, so the screen no longer goes dark when your chest covers the top of the phone.
+- **Phase 2: reps dropped after upload.** If open question 7 is a yes, set details say how many reps didn't count after upload, for example "2 reps didn't count after upload."
 
 No mockup is included. There is no visual change to the set screen.
 
@@ -287,12 +293,102 @@ Behavioral tests that pin down the decisions:
 
 The coverage check already requires a real test for `rep_metrics` and `set_metrics`. These assertions extend those tests.
 
+## Phase 2: Remove the proximity sensor and count reps the same way everywhere (#99)
+
+[Issue #99](https://github.com/jackroseman/pushup-counter/issues/99): a tester's lifetime total said 22, but the phone had shown 35 for the same three sets. Sunny's request: "Get rid of proximity sensor module, ensure the front end counts pushups in the same way the server does and also any database migrations that need to happen to ensure we don't have technical debt."
+
+Implementing PRs use `Closes #99`.
+
+### What happened (measured)
+
+The numbers below come from the code on `main` and on #97's branch (`feat/0002-scoring-fix`), and from read-only queries on staging and production (29 Nov 2026).
+
+- **A proximity "near" can count a rep with no descent.** In `RepDetector.onProximity`, a near of 80 ms or more while the detector is at the top switches it to the down phase and sets `bottomReached = true`. The next tracked face sample in the top zone then completes a rep. With `proximityImpliesFull` (on in `DEFAULT_CONFIG` on `main`, and still on in #97's version 3 config row), that rep is graded Full whatever the face did. The existing test "proximity alone never counts a rep" passes only because no face sample follows the near; it does not cover this path.
+- **The tester's two sets.** Both sets were on app 1.3.0, at 8:04 AM and 9:06 AM ET on 29 Nov 2026. All 24 reps had `proximity_touched`, and all were graded Full. None reached the count depth on tracked face distance. 13 had a bottom at or above the calibrated top, which the server flags as `bottom_above_top`. 6 were tracked but stayed under the count line, and 5 had no stored bottom. 22 of the 24 had an ascent of 0 ms. The other 11 count on the server only because of the proximity rules in `rep_metrics`, which make a touched rep Full and exempt it from `below_count_threshold`.
+- **Four different counts on the phone and server.**
+
+  | Where | Code | Rule | The tester's three sets |
+  | --- | --- | --- | --- |
+  | Lifetime and Today (You tab, Today) | server `set_metrics.good_or_better_reps`, via `daily_totals` and the progress RPC | Good or Full, and no `implausible_reason` | 22 |
+  | Recent rows (You tab) | `phoneCountedReps` / `countedRepList` in `src/progress/workouts.ts` | not Shallow, and within the timer | 12, 12, 11 (35) |
+  | All Sets day total | `summary.totalReps` in `src/progress/allSets.ts` | every saved rep | 36 |
+  | Live count and set summary | `rep.index` in `useSession`, `record.reps.length` in `SummaryScreen` | every rep the detector completed, Shallow too | 36 |
+
+  A second copy of the phone rule lives in `src/battles/counting.ts` (`countedReps`) for the "you scored N" message.
+- **Proximity in production data.** 26 of 2,101 reps (in 4 of 123 sets, from 3 users) have `proximity_touched`, all graded Full. 24 are the #99 sets. The other 2 reached the count depth on face distance (one Full, one Good). No challenge set has a touched rep. Staging has 1 touched rep (of 845), which reached Full depth.
+- **Other columns that do nothing.** `sets.proximity_available` is null on every set (123 of 123 in production, 47 of 47 on staging). The app never sends `proximityAvailable`, even though `useSession` tracks it locally. `reps.source` is `'depth'` on every rep (2,101 in production, 845 on staging). The only `detector_configs` row in production is id 1, with `proximity_implies_full` true.
+
+### Why removing proximity is safe now (measured, with one inference)
+
+Phase 1 (#97) counts a rep whose face is lost after a clean descent from the tracked depth, and counts a short gap through a descent as a Good rep. Both work without proximity. In production, the only touched reps that had real depth (2 of 26) counted on depth alone. The 24 that needed proximity were the #99 reps, which never got close on the face reading.
+
+Inferred, not verified: whatever triggered the sensor during those two sets was not a chest touch at the bottom of a push-up.
+
+### Proposal
+
+**1. Remove proximity from the app.**
+
+- Native: remove `startProximity`, `stopProximity`, `onProximityChange`, and the proximity observer from `modules/pushup-sensors/ios/PushupSensorsModule.swift`. Remove the same from the Android module (`PushupSensorsModule.kt`; Android is not shipped). Update the podspec summary and description.
+- Module TypeScript: remove `ProximityEvent`, `onProximityChange`, and `startProximity` / `stopProximity` from `PushupSensors.types.ts`, `PushupSensorsModule.ts`, `PushupSensorsModule.web.ts`, and `src/sensors.ts`.
+- `useSession`: remove the `onProximityChange` listener, the start and stop calls, and `proximityAvailable`.
+- `RepDetector`: remove `onProximity`, `near` / `isNear`, `touchedThisCycle`, `touchSpan`, and the wait for "near" to clear. Remove proximity from `faceLostAtBottom` and from quality.
+- Types and config: remove `Rep.proximityTouched`, `RepSource` and `Rep.source`, and `DetectorConfig.minNearDurationMs` / `proximityImpliesFull`. Bump `DETECTOR_ALGORITHM_VERSION` to 4, because the counting rule changes.
+- Payloads: remove `proximityTouched` and `source` from `toSetPayload` (`src/backend/sync.ts`). Remove the `source` check from `supabase/functions/_shared/setValidation.ts`.
+- Docs: remove the proximity sections from `README.md`. That includes the note that iOS blanks the screen when your chest covers the sensor; that stops happening once the app no longer turns proximity monitoring on.
+
+**2. One rule for a counted rep, shared by the phone and the server.**
+
+- **The rule (database).** A rep counts when its quality is Good or Full and it has no `implausible_reason`. Both come from `rep_metrics` with the set's `detector_configs` row. After this phase, every reason except `excluded_by_review` uses only the set's own data: rep times, distances, calibrated top, set end, and trace. `excluded_by_review` needs a review after upload.
+- **The phone mirror.** Add one pure function in `src/core` that takes a set (reps, calibrated top, start and end, trace, timer) and the config. It returns each rep's quality, its implausible reason, and whether it counts, following `rep_metrics` rule for rule. It uses the stored inputs, not the quality the phone saved at the time, so older local sets show what the server shows. It replaces `phoneCountedReps`, `countedRepList`, and `battles/counting.ts`.
+- **Where the phone gets the parameters (open question 8).** Recommended: the app keeps its bundled config, and CI checks that it equals the newest `detector_configs` row the migrations create. The phone needs the rule offline, during a set. An alternative is an RPC that returns the active row, cached on the phone.
+- **Every screen uses the counted number.** The live count, the set summary, Recent, All Sets, Lifetime, and Today all show the same number for the same set. For sets the server has, Lifetime and Today keep using the server numbers. For sets it doesn't have yet, they use the mirror. The All Sets total and best set stop summing `summary.totalReps`.
+  - The live count goes up only on a rep that will count (open question 6). A Shallow rep still gets its cue, but the number doesn't change.
+- **Reps dropped after upload (open question 7).** If the server's count for a set is lower than the phone's, for example because of `excluded_by_review` or a rule change, the phone shows the server number. Set details could say so in plain words, for example "2 reps didn't count after upload."
+
+**3. Database migration.**
+
+- `rep_metrics`: remove the proximity rules. A rep's quality comes from its tracked depth, or is Good when `depth_inferred`, or comes from `legacy_quality` for old imports. `below_count_threshold` no longer exempts touched reps. Drop the `proximity_touched` output column. That means dropping and recreating `rep_metrics` and the views that depend on it (`set_metrics`, `challenge_entries`, `daily_totals` and the views built on it) in the same migration, with their grants and `security_invoker` unchanged.
+- Drop `reps.proximity_touched`, `reps.source`, and the `public.rep_source` enum. No row uses `'proximity'`, so dropping the type is simpler than removing one value from it. Drop `sets.proximity_available`, which was never written.
+- `detector_configs`: drop `proximity_implies_full` and `min_near_duration_ms`, and rebuild the unique key without them. Existing rows stay distinct by `algorithm_version`. Add the version 4 row, with the version 3 values minus the proximity fields.
+  - `ensure_detector_config` ignores the dropped keys, so older apps that still send them map to their own row.
+- `submit_set` and the `submit-set` Edge Function ignore `proximityTouched`, `proximityAvailable`, and `source`. Installed 1.3.x apps keep uploading without errors.
+- **Historical reps (open question 5).** `rep_metrics` is computed when it is queried, so removing the proximity rules re-scores past reps automatically. In production that changes 13 of the 26 touched reps:
+  - the 11 #99 reps that counted only because of proximity stop counting, so that tester's two sets go from 11 counted to 0, and their lifetime from 22 to 11;
+  - the other 2 stay counted, but one drops from Full to Good.
+
+  No challenge result changes, because no challenge set has a touched rep.
+
+  Keeping the old grades instead would mean copying the old quality into a column, such as `legacy_quality`, before dropping `proximity_touched`. That keeps a second scoring path alive, which is the debt this phase removes.
+
+### Sequencing (open question 4)
+
+Removing the native code changes the native fingerprint. That needs a new production build and a version bump, which the auto-bump from #88 handles.
+
+- **Option A, recommended: two steps.**
+  1. An OTA update removes every JavaScript use of proximity, along with the migration and the version 4 config. That fixes #99 for 1.3.x users as soon as they update.
+  2. The native removal rides the next build Sunny approves. Until then the native methods are unused but still in the binary.
+- **Option B: one build** with everything. There is no unused native code in between, but #99 waits for the build and costs one build.
+
+### Tests (phase 2)
+
+- **Parity fixtures (the main guard).** One set of checked-in JSON fixtures: rep inputs, the set context, the trace, and the expected quality, implausible reason, and counted flag for each rep. Jest runs them through the phone function, and `supabase/tests` runs them through `submit_set` and `rep_metrics` / `private.counted_reps`. Both must match the expected values, so the phone and the database can't drift apart. Cases:
+  - an anonymized rep shaped like the #99 reps (no descent, bottom at or above the top);
+  - one rep for each implausible reason the phone can compute (`faster_than_detector_allows`, `rep_too_short`, `after_set_end`, `bottom_above_top`, `below_count_threshold`, `inferred_without_gap`, and `not_in_trace` on a challenge set);
+  - a Shallow rep;
+  - a gap rep from phase 1;
+  - a timed set with a rep after the timer.
+- **Detector.** A trace with no descent never counts a rep. Losing the face at the top, then finding it at the top, counts nothing. The phase 1 gap and clean-descent tests still pass without proximity. The proximity tests are deleted.
+- **Screens agree.** One fixture day is built into the live count, set summary, Recent, All Sets, Lifetime, and Today models, and all show the same number.
+- **Database.** A 1.3.x-shaped payload (with `proximityTouched`, `proximityAvailable`, `source`, and a config with the proximity keys) still uploads and maps to its old config row. The dropped columns are gone, the version 4 row exists, and a touched historical rep now scores on depth.
+- **On a phone.** One set on a dev build with the chest touching the phone: the count matches a hand count, and the screen does not blank.
+
 ## Plan
 
-This RFC is one over-the-air phase. No new native build is planned.
+Phase 1 is over the air. Phase 2 is over the air first, with the native removal in a later build (open question 4).
 
 1. **Over the air (JavaScript, a migration, and a config row):** gap bridging and raw-sample depth (proposal sections 1–3), and the **anchor-based scoring scale** (section 5, the core), with the 7.0 in bottom and the thresholds in open question 3, as one new `detector_configs` row.
-2. **A native sample-rate fix is not part of this RFC.** Proposal section 4 explains when it would still make sense later: only if `face_sample_hz` is well below 30 Hz and fast sets still miss reps, and only with Sunny's OK.
+2. **Phase 2 (#99):** remove proximity and unify counting. The JavaScript, the migration, and the version 4 config can go over the air. Removing the native code needs a build and a version bump, with Sunny's OK (open question 4).
+3. **A native sample-rate fix is not part of this RFC.** Proposal section 4 explains when it would still make sense later: only if `face_sample_hz` is well below 30 Hz and fast sets still miss reps, and only with Sunny's OK.
 
 ## Rollout and migration
 
@@ -300,12 +396,14 @@ This RFC is one over-the-air phase. No new native build is planned.
 - The migration lands on staging when the work merges to `dev`, and on production when the release merges to `main`. Ship the migration in the same release as, or before, the app update. `submit_set` reads reps by named fields and ignores unknown keys, so an app that sends `depthInferred` before the column exists does not fail; the flag would just be lost.
 - Older app versions keep detector version 2 and send neither field, and their reps score exactly as today.
 - **The anchor scale (phase 1)** is a new `detector_configs` row used by new sets. Old sets keep the row they were scored under, and the app version that sends a detector version picks the row, so nothing is re-graded.
-- **No new native build is planned in this RFC.** A sample-rate fix would need a build and a version bump (the auto-bump from #88) if `face_sample_hz` later shows it is needed, and only with Sunny's OK.
+- **Phase 2's migration** drops columns and recreates views. It must ship with or after the app update that stops reading them. It keeps accepting the proximity keys that installed 1.3.x apps send, and ignores them. Until a user updates, their 1.3.x app can still count a proximity-only rep on the phone that the server will not count.
+- **Phase 2's native removal** is the only build in this RFC. A sample-rate fix would need a build and a version bump (the auto-bump from #88) if `face_sample_hz` later shows it is needed, and only with Sunny's OK.
 
 ## Alternatives
 
 - **Lower `minCountRatio`.** It would count Jesse's reps, but also every real shallow rep for everyone, and it runs into the 20% top zone. Rejected.
 - **Predict through the gap (Kalman or extrapolation) and count when the prediction crosses the line.** More complex, and a 500 ms prediction during a direction change is guesswork. The gap rule above uses only what we saw before and after.
+- **Keep proximity, but only after a tracked descent** (for #99). It would stop reps with no descent, but it keeps a sensor that, in production, added nothing to the reps with real depth (2 of 26), plus its config, columns, and test paths. Sunny asked to remove it.
 - **Lean on the proximity sensor.** It fired on one rep across these sets, and it turns the screen off while near.
 - **Native sample-rate fix first.** It may help, but it needs a build, and nothing yet shows the rate is the cause. Measure first (phase 1). It is not a planned build in this RFC.
 - **TrueDepth raw depth, as a hybrid with the face mesh, plus a throwaway spike to measure it.** Researched earlier in this RFC. Sunny cut it: "I don't think we need truedepth anymore." The plan is face tracking only.
@@ -325,6 +423,24 @@ This RFC is one over-the-air phase. No new native build is planned.
 3. **Adopt a 7.0 in (17.8 cm) shared anchor bottom and these thresholds, shipping with phase 1 as one new `detector_configs` row?** Scoring is based on the face anchor distance (confirmed). Proposed: Full 0.90, Good 0.70, count 0.40, top zone 0.25. On the 845 staging reps that mix is 406 Full / 375 Good / 64 Shallow (48 / 44 / 8%), against 360 / 453 / 32 (43 / 54 / 4%) today. Sunny's 11-rep set stays 5 Full / 6 Good. Brett's 25-rep set stays 15 Full / 10 Good. Today's thresholds on this bottom would have made 92% Full, which is why the lines were raised. Details are in proposal section 5.
    - Options: yes, ship these with phase 1; use these thresholds but a different bottom; keep the 0.08 m (3.1 in) floor
    - Recommended: yes. One new `detector_configs` row so past sets keep their grades.
+4. **Phase 2 sequencing: OTA first, or one build?** Removing the native proximity code changes the native fingerprint, so it needs a production build and a version bump.
+   - Options: A) an OTA update removes every JavaScript use of proximity, with the migration, now, and the native code goes in the next approved build; B) everything in one build
+   - Recommended: A. It fixes #99 for 1.3.x users without waiting for a build. The unused native methods stay only until the next build.
+5. **Re-score the 26 proximity-touched production reps, or keep their old grades?** Re-scoring happens automatically once `rep_metrics` drops the proximity rules. It changes 13 reps:
+   - the 11 #99 reps that counted only because of proximity stop counting, so that tester's lifetime goes from 22 to 11;
+   - one rep drops from Full to Good;
+   - no challenge result changes.
+   - Options: re-score (one rule for all reps); keep old grades by copying them into a stored column first
+   - Recommended: re-score. Those 11 reps never got close on the face reading, and keeping them needs a second scoring path.
+6. **Should the live count go up only on reps that will count?** Today it counts every completed rep, including Shallow, but totals leave Shallow out.
+   - Options: count only reps that will count, with Shallow still getting its cue; keep counting every rep and show the counted number after the set
+   - Recommended: count only reps that will count, so the number you see during the set is the number you get.
+7. **Tell the user when the server counted fewer reps than the phone?** After phase 2 this should only happen after a review exclusion or a rule change.
+   - Options: yes, one plain line in set details, for example "2 reps didn't count after upload"; no, just show the server number
+   - Recommended: yes, in set details only.
+8. **Where does the phone get the counting parameters?**
+   - Options: bundled in the app, with CI checking they equal the newest `detector_configs` row; fetched from the server through an RPC and cached, with the bundled values as a fallback
+   - Recommended: bundled, with the CI check. The rule has to work offline during a set, and a config change already ships as an app update plus a new row.
 
 ## Decision log
 
@@ -342,3 +458,4 @@ This RFC is one over-the-air phase. No new native build is planned.
 | 2026-11-28 | Cut head-pose logging entirely (`set_pose_traces`, `poseTrace` on `submit_set`, related RLS, privacy text, and questions 5 and 6), at Sunny's request: "We can skip head position logging then." | Sunny |
 | 2026-11-28 | Cut the dashed-gap live chart change and its question, at Sunny's request: "the dotted line I don't really care about." The chart still breaks on a tracking gap, as today. Remaining questions: gap-rep scoring, Jesse fixtures, and the new scale. | Sunny |
 | 2026-11-28 | Add the rep-speed finding at Sunny's request ("Add the findings to RFC"): faster reps get the face back higher, speed doesn't change whether it's lost, and ARKit's recovery time is about the same at any speed. Charts in `docs/rfcs/assets/0002/`. No plan change; a Vision-based detector is noted only as a possible future option. | Sunny |
+| 2026-11-29 | Add phase 2 for #99 at Sunny's request: "Get rid of proximity sensor module, ensure the front end counts pushups in the same way the server does and also any database migrations that need to happen to ensure we don't have technical debt." Remove proximity from the app, native module, and database. One counted-rep rule mirrored on the phone, checked by shared fixtures. Questions 4–8 added. | Sunny |

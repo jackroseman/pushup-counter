@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { unexpectedFindings, flattenLints } from './advisor-check.mjs';
+import { unexpectedFindings, flattenLints, ADVISOR_TYPES } from './advisor-check.mjs';
 import { loadAllowlist } from './catalog-assert.mjs';
 
 const allowlist = loadAllowlist();
@@ -105,3 +105,9 @@ test('flattenLints accepts a flat Management API list', () => {
   assert.equal(flat[0].entity, 'Auth');
   assert.deepEqual(unexpectedFindings({ lints: flat }, allowlist), []);
 });
+
+test('hosted check calls only the Management API advisor endpoints that exist', () => {
+  assert.deepEqual(ADVISOR_TYPES, ['security', 'performance']);
+  assert.ok(!ADVISOR_TYPES.includes('health'), 'there is no /v1/projects/{ref}/advisors/health route');
+});
+

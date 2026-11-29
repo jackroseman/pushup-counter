@@ -332,8 +332,17 @@ turn it off to write. It only runs from `dev` or `main`.
   users and identities.
 * **Never copied:** `push_tokens` (staging must never push to a real phone), the
   notification outbox, `private.server_config` (the staging notify URL), `app_settings`
-  (staging owns its tuning), auth sessions and tokens. The test bot
-  (`supabase/staging/test_bot.sql`) is kept.
+  (staging owns its tuning), auth sessions and tokens. After a sync those emptied
+  tables, and `auth.sessions`, are empty.
+* **Kept on staging:** the test bot (`supabase/staging/test_bot.sql`) stays, so
+  `auth.users`, `profiles`, and `notification_prefs` are one row higher than
+  production when it is present. Staging-only `detector_configs` rows that
+  production does not yet have (for example the RFC 0002 version 4 row) are kept
+  with their original ids, so the id stays stable across syncs. If production
+  already has the same settings, the production row is kept; if it already uses
+  that id for different settings, the staging row is not put back.
+* **Verification:** the workflow checks those rules and fails on any other
+  count difference, a missing test bot, or a missing `@jack`.
 * **Scrubbed:** every user except `@jack` loses email, phone and metadata and gets a made-up
   Apple subject, so only `@jack` can sign in (with Apple, on a dev build). Usernames and
   display names are kept. After a sync you sign in again, because sessions are not copied.
@@ -343,6 +352,8 @@ turn it off to write. It only runs from `dev` or `main`.
   column without a default fails the load and rolls it back, as it would on production's
   real rows. Migrations are not replayed, so a backfill inside a new dev migration does not
   touch copied rows. To rehearse a release, sync first, then apply the pending migrations.
+  Staging-only detector configs are an exception: they are kept through the sync, so a
+  migration that already ran on staging does not have to be replayed just to restore them.
 * **Public repo:** the log shows row counts only. Never add output of row values, SQL or an
   API response body, and never upload the data as an artifact.
 

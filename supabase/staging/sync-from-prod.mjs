@@ -10,7 +10,8 @@
 //   2. In ONE transaction on staging: empties the same tables, deletes every staging auth
 //      user except the test bot, inserts the copied rows with triggers off
 //      (session_replication_role = replica, so no notifications fire and no guard blocks
-//      the load), scrubs the copied users, and resets the identity sequences.
+//      the load), keeps staging-only detector_configs at their original ids, scrubs the
+//      copied users, and resets the identity sequences.
 //
 // Migration safe: the columns to insert come from staging's own catalog and are limited to
 // the keys present in the production rows. A column that only staging has takes its
@@ -20,7 +21,13 @@
 //
 // What is NOT copied: push_tokens (staging must never push to a real phone), the
 // notification outbox, private.server_config (the staging notify URL), app_settings
-// (staging owns its tuning), auth sessions and tokens.
+// (staging owns its tuning), auth sessions and tokens. After a load those emptied
+// tables, and auth.sessions, must be empty.
+//
+// The test bot (supabase/staging/test_bot.sql) is kept, so auth.users, profiles and
+// notification_prefs are one row higher than production when it is present. Staging-only
+// detector_configs (for example a version that production has not received yet) are kept
+// with the same id, as long as production did not already use that id or those settings.
 //
 // Scrubbing: every copied user except KEEP_USERNAME loses email, phone and metadata, and
 // gets a made-up Apple subject, so nobody but that one person can sign in. Usernames and
@@ -32,6 +39,9 @@ const API = 'https://api.supabase.com/v1/projects';
 const BOT_ID = '00000000-0000-4000-8000-00000000b07a'; // supabase/staging/test_bot.sql
 const KEEP_USERNAME = 'jack';
 const REF_PATTERN = /^[a-z]{20}$/;
+
+// Tables that include the kept test bot, so a successful load is source count + 1.
+export const BOT_COUNT_KEYS = ['users', 'profiles', 'notification_prefs'];
 
 // key: name in the exported JSON. table: where it goes. Order does not matter for the
 // load (foreign keys are not checked with triggers off); it is the order counts print in.
@@ -93,6 +103,39 @@ export function buildReadSql() {
   return `select jsonb_build_object(${parts.join(', ')}) as d`;
 }
 
+function sourceDetectorConfigIds(data) {
+  return (data?.detector_configs ?? [])
+    .map((row) => Number(row?.id))
+    .filter((id) => Number.isInteger(id) && id >= 0);
+}
+
+export function expectedTargetCount(key, sourceCount, { botPresent = false, keptDetectorConfigs = 0 } = {}) {
+  if (key === 'detector_configs') return sourceCount + keptDetectorConfigs;
+  if (BOT_COUNT_KEYS.includes(key) && botPresent) return sourceCount + 1;
+  return sourceCount;
+}
+
+export function assertLoadResult(got, data) {
+  if (got.keep_user_present !== 'true') throw new Error(`@${KEEP_USERNAME} is missing in the target.`);
+  if (got.bot_present !== 'true') throw new Error('The staging test bot is missing.');
+  if (Number(got.push_tokens) !== 0 || Number(got.outbox) !== 0 || Number(got.sessions) !== 0) {
+    throw new Error('push_tokens, the outbox, or sessions are not empty.');
+  }
+  const keptDetectorConfigs = Number(got.kept_detector_configs);
+  const sourceConfigs = data.detector_configs?.length ?? 0;
+  if (Number(got.copied_detector_configs) !== sourceConfigs) {
+    throw new Error('Row counts differ for: public.detector_configs');
+  }
+  const mismatched = TABLES.filter(({ key }) => {
+    const expected = expectedTargetCount(key, data[key].length, {
+      botPresent: true,
+      keptDetectorConfigs,
+    });
+    return Number(got[key]) !== expected;
+  }).map(({ table }) => table);
+  if (mismatched.length) throw new Error(`Row counts differ for: ${mismatched.join(', ')}`);
+}
+
 export function buildLoadSql(data) {
   const json = JSON.stringify(data);
   if (json.includes('$sync$')) throw new Error('The data contains the SQL quote tag.');
@@ -107,11 +150,14 @@ export function buildLoadSql(data) {
 create temp table _src on commit drop as select $sync$${json}$sync$::jsonb as d;
 create temp table _bot_profile on commit drop as select * from public.profiles where id = '${BOT_ID}';
 create temp table _bot_prefs on commit drop as select * from public.notification_prefs where user_id = '${BOT_ID}';
+create temp table _staging_configs on commit drop as select * from public.detector_configs;
 set local session_replication_role = replica;
 truncate ${emptied.join(', ')};
 -- Deleting users with triggers on lets the auth tables cascade (identities, sessions, tokens).
 set local session_replication_role = origin;
 delete from auth.users where id <> '${BOT_ID}';
+delete from auth.sessions;
+delete from auth.refresh_tokens;
 set local session_replication_role = replica;
 insert into public.profiles select * from _bot_profile;
 insert into public.notification_prefs select * from _bot_prefs;
@@ -131,6 +177,30 @@ begin
       r.t, cols, cols, r.t, r.k);
   end loop;
 end $do$;
+-- Keep staging-only detector_configs at their original ids when production does not
+-- already have the same settings or that id. The unique-key columns come from staging's
+-- catalog, so this stays valid if the key changes in a later migration.
+do $keep_configs$
+declare pred text;
+begin
+  if exists (select 1 from _staging_configs) then
+    select string_agg(format('d.%1$I is not distinct from s.%1$I', a.attname), ' and ' order by u.n)
+      into pred
+    from pg_constraint c
+    join unnest(c.conkey) with ordinality as u(attnum, n) on true
+    join pg_attribute a on a.attrelid = c.conrelid and a.attnum = u.attnum
+    where c.conrelid = 'public.detector_configs'::regclass and c.contype = 'u';
+    if pred is null then
+      raise exception 'detector_configs has no unique constraint';
+    end if;
+    execute format(
+      'insert into public.detector_configs overriding system value
+       select s.* from _staging_configs s
+        where not exists (select 1 from public.detector_configs d where d.id = s.id)
+          and not exists (select 1 from public.detector_configs d where %s)',
+      pred);
+  end if;
+end $keep_configs$;
 update auth.users
    set email = null, phone = null, raw_user_meta_data = '{}'::jsonb, encrypted_password = null
  where id <> ${keep} and id <> '${BOT_ID}';
@@ -142,7 +212,11 @@ ${sequences}
 commit;`;
 }
 
-export function buildVerifySql() {
+export function buildVerifySql(data = {}) {
+  const ids = sourceDetectorConfigIds(data);
+  const idArray = `array[${ids.join(',')}]::bigint[]`;
+  const copiedPred = ids.length ? `id = any(${idArray})` : 'false';
+  const keptPred = ids.length ? `not (id = any(${idArray}))` : 'true';
   const counts = TABLES.map(
     ({ key, table }) => `select '${key}' as k, count(*)::text as v from ${table}`,
   ).join('\nunion all ');
@@ -150,8 +224,14 @@ export function buildVerifySql() {
 union all select 'keep_user_present', exists(select 1 from public.profiles p join auth.users u on u.id = p.id
   join auth.identities i on i.user_id = u.id and i.provider = 'apple' and i.provider_id not like 'staging-%'
   where p.username = '${KEEP_USERNAME}')::text
+union all select 'bot_present', exists(select 1 from auth.users u
+  join public.profiles p on p.id = u.id and p.username = 'pushup_bot'
+  where u.id = '${BOT_ID}')::text
 union all select 'push_tokens', count(*)::text from public.push_tokens
-union all select 'outbox', count(*)::text from private.notification_outbox`;
+union all select 'outbox', count(*)::text from private.notification_outbox
+union all select 'sessions', count(*)::text from auth.sessions
+union all select 'copied_detector_configs', (select count(*)::text from public.detector_configs where ${copiedPred})
+union all select 'kept_detector_configs', (select count(*)::text from public.detector_configs where ${keptPred})`;
 }
 
 async function call(token, method, path, body) {
@@ -193,17 +273,15 @@ async function main() {
 
   await call(token, 'POST', `/${targetRef}/database/query`, { query: buildLoadSql(data) });
   const verify = await call(token, 'POST', `/${targetRef}/database/query`, {
-    query: buildVerifySql(),
+    query: buildVerifySql(data),
   });
   const got = Object.fromEntries(verify.map(({ k, v }) => [k, v]));
-  const mismatched = TABLES.filter(({ key }) => Number(got[key]) !== data[key].length).map(
-    ({ table }) => table,
-  );
   console.log(`Target after the load:\n  ${TABLES.map(({ key, table }) => `${table}: ${got[key]}`).join('\n  ')}`);
-  console.log(`push_tokens: ${got.push_tokens}, outbox: ${got.outbox}`);
-  if (got.keep_user_present !== 'true') throw new Error(`@${KEEP_USERNAME} is missing in the target.`);
-  if (mismatched.length) throw new Error(`Row counts differ for: ${mismatched.join(', ')}`);
-  console.log('Done. Every table matches the source.');
+  console.log(
+    `push_tokens: ${got.push_tokens}, outbox: ${got.outbox}, sessions: ${got.sessions}, kept_detector_configs: ${got.kept_detector_configs}`,
+  );
+  assertLoadResult(got, data);
+  console.log('Done. Target matches the source, with the test bot and staging-only detector_configs kept.');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -37,7 +37,7 @@ import type { TabProps } from '../types';
 
 export function TodayRoute({ navigation }: TabProps<'Today'>) {
   const { enrollments, remote, refreshRemote } = useAppState();
-  const gateReady = useOnboardingGate(navigation);
+  const gateReady = useOnboardingGate();
   const { session } = useBackend();
   const { profile } = useIdentity();
   const userId = session?.user.id ?? null;
@@ -151,7 +151,7 @@ export function TodayRoute({ navigation }: TabProps<'Today'>) {
         onLeague={() => navigation.navigate('Compete', { segment: 'league' })}
         onChallenge={(challengeId) => navigation.navigate('Battle', { challengeId, battle: battles?.find((b) => b.id === challengeId) })}
         onNewChallenge={() => navigation.navigate('NewBattle')}
-        onInvite={() => (session ? navigation.navigate('Friends') : navigation.navigate('Compete', { segment: 'league' }))}
+        onInvite={() => navigation.navigate('Friends')}
         onHowItWorks={() => navigation.navigate('HowItWorks')}
         onSeeAll={() => navigation.navigate('Compete', { segment: 'challenges' })}
         openRows={progress.empty && day.reps === 0 ? null : openRows}

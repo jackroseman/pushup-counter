@@ -41,7 +41,6 @@ export function SettingsScreen({
   onQuietHours,
   pings,
   account,
-  signIn,
   message,
   version,
 }: {
@@ -61,8 +60,6 @@ export function SettingsScreen({
   pings: SettingsPings | null;
   /** Signed in. */
   account: SettingsAccount | null;
-  /** Signed out and Sign in with Apple is available. */
-  signIn: (() => void) | null;
   message: string | null;
   version: string | null;
 }) {
@@ -129,13 +126,6 @@ export function SettingsScreen({
           <ListGroup style={styles.actions}>
             <ListRow title="Sign out" onPress={account.onSignOut} />
             <ListRow title="Delete account" destructive onPress={account.onDelete} />
-          </ListGroup>
-        </>
-      ) : signIn ? (
-        <>
-          <SectionHeader title="Account" />
-          <ListGroup inset={ICON_ROW_INSET}>
-            <ListRow icon="person" title="Sign in" subtitle="Save your sets and compete with friends" chevron onPress={signIn} />
           </ListGroup>
         </>
       ) : null}

@@ -1,7 +1,7 @@
 ---
 rfc: 4
 title: "Require account creation during onboarding"
-status: Draft
+status: Implemented
 author: "Grok Bot"
 created: 2026-11-29
 updated: 2026-11-29
@@ -298,3 +298,5 @@ None. All five questions were answered on Nov 29, 2026; see the decision log.
 | 2026-11-29 | Q3: Pick a username is required and has no Back. If someone quits mid-way, the next launch returns to this screen. (Sunny agreed with recommendation a.) | Sunny |
 | 2026-11-29 | Q4: After a friend invite, the add-friend sheet opens over Today, after username and any remaining onboarding, as `finish()` does today. (Sunny agreed with recommendation a.) | Sunny |
 | 2026-11-29 | Q5: Do not include Sign in with Apple token revocation in this implementation. File it as a follow-up: [#107](https://github.com/jackroseman/pushup-counter/issues/107). In-app `delete_my_account` already meets the 5.1.1(v) deletion rule. (Sunny agreed with recommendation b.) | Sunny |
+| 2026-11-29 | Accepted by merging [PR #105](https://github.com/jackroseman/pushup-counter/pull/105) into `dev`. | Sunny |
+| 2026-11-29 | Implemented in [PR #112](https://github.com/jackroseman/pushup-counter/pull/112). | |

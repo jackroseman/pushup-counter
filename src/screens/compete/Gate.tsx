@@ -4,16 +4,15 @@ import { ActivityIndicator, StyleSheet } from 'react-native';
 import { useBackend } from '../../backend/BackendProvider';
 import { useIdentity } from '../../backend/IdentityProvider';
 import { EmptyState, color } from '../../ui';
-import { CompeteSignedOut } from './SignedOut';
 
 /**
- * Compete needs an account with a username. Signed out it is the sign-in pitch (frame 16);
- * without a username it asks for one.
+ * Compete needs an account with a username. Without a session the account gate
+ * sends the person to sign in; this shows a spinner until that happens.
  */
 export function CompeteGate({ children, onProfile }: { children: React.ReactNode; onProfile: () => void }) {
-  const { configured, session } = useBackend();
+  const { session } = useBackend();
   const { profile, profileError } = useIdentity();
-  if (!configured || !session) return <CompeteSignedOut configured={configured} />;
+  if (!session) return <ActivityIndicator style={styles.loading} color={color.secondary} />;
   if (profile === undefined) {
     if (profileError) return <EmptyState icon="info" title="Couldn't load your account" message={profileError} />;
     return <ActivityIndicator style={styles.loading} color={color.secondary} />;

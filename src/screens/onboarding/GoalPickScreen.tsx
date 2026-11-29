@@ -16,7 +16,7 @@ export function GoalPickScreen({
   onContinue,
   saving,
 }: {
-  onBack: () => void;
+  onBack?: () => void;
   onSkip: () => void;
   onContinue: (choice: GoalChoice) => void;
   saving?: boolean;

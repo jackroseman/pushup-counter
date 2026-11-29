@@ -18,7 +18,6 @@ export interface YouIdentity {
 export function YouScreen({
   model,
   identity,
-  signIn,
   pickUsername,
   banner,
   timeZone,
@@ -40,8 +39,6 @@ export function YouScreen({
   model: YouModel;
   /** Signed in with a username. */
   identity: YouIdentity | null;
-  /** Signed out and Sign in with Apple is available. */
-  signIn: { onPress: () => void; message: string | null } | null;
   /** Signed in without a username yet. */
   pickUsername: (() => void) | null;
   banner?: string | null;
@@ -82,16 +79,6 @@ export function YouScreen({
             </Text>
           </View>
         </View>
-      ) : null}
-      {signIn ? (
-        <>
-          <PromptCard avatar title="Sign in" subtitle="Save your sets and compete with friends" onPress={signIn.onPress} />
-          {signIn.message ? (
-            <Text variant="footnote" tone="destructive" style={styles.banner}>
-              {signIn.message}
-            </Text>
-          ) : null}
-        </>
       ) : null}
       {pickUsername ? <PromptCard avatar title="Pick a username" subtitle="So friends can find you" onPress={pickUsername} /> : null}
 

@@ -242,13 +242,6 @@ describe('challenge card rules', () => {
     expect(challengeCard([done], false, NOW)).toBeNull();
     expect(challengeCard(null, false, NOW)).toBeNull();
   });
-  it('signed out: no league or challenge card, Better with friends instead', () => {
-    const v = buildTodayView(input({ signedIn: false }));
-    expect(v.league).toBeNull();
-    expect(v.challenge).toBeNull();
-    expect(v.betterWithFriends).toBe(true);
-    expect(v.week).not.toBeNull();
-  });
 });
 
 describe('helpers', () => {

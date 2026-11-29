@@ -3,7 +3,6 @@ import { ActivityIndicator, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { LeagueView } from '../../screens/compete/LeagueView';
-import { CompeteSignedOut } from '../../screens/compete/SignedOut';
 import { ChallengesView } from '../../screens/compete/ChallengesView';
 import { CompeteGate } from '../../screens/compete/Gate';
 import { useBackend } from '../../backend/BackendProvider';
@@ -17,7 +16,7 @@ import { useAppState } from '../appState';
 import { openGoal } from './gate';
 import type { TabProps } from '../types';
 
-/** League segment of Compete (frames 16, 18, 19, E8, E9); signed out it is the sign-in pitch. */
+/** League segment of Compete (frames 16, 18, 19, E8, E9). */
 export function LeagueBody({ navigation }: Pick<TabProps<'Compete'>, 'navigation'>) {
   const { configured, session } = useBackend();
   const { profile } = useIdentity();
@@ -71,7 +70,7 @@ export function LeagueBody({ navigation }: Pick<TabProps<'Compete'>, 'navigation
 
   const view = useMemo(() => (board ? leagueView({ board, meId: userId, mode, now }) : null), [board, userId, mode, now]);
 
-  if (!configured || !session) return <CompeteSignedOut configured={configured} />;
+  if (!configured || !session) return <ActivityIndicator style={styles.loading} color={color.secondary} />;
   if (profile === null) {
     return (
       <EmptyState

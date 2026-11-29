@@ -14,12 +14,12 @@ export function OnboardingBar({
   /** 1-based; null hides the dots (How it works opened from Today). */
   step: number | null;
   steps?: number;
-  onBack: () => void;
+  onBack?: () => void;
   onSkip?: () => void;
 }) {
   return (
     <View style={styles.bar}>
-      <IconButton icon="back" accessibilityLabel="Back" onPress={onBack} />
+      {onBack ? <IconButton icon="back" accessibilityLabel="Back" onPress={onBack} /> : <View style={styles.side} />}
       {step != null ? (
         <View style={styles.dots} accessible accessibilityLabel={`Step ${step} of ${steps}`}>
           {Array.from({ length: steps }, (_, i) => (

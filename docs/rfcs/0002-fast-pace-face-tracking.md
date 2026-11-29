@@ -127,7 +127,7 @@ What this means for the plan:
 
 - Replacing ARKit face tracking. This plan stays on the face-anchor signal the app already uses.
 - Changing the minimum rep interval. In these traces the tops between reps always come back into the top zone, and the 400 ms debounce never blocks a real rep at these paces. The scoring scale (proposal section 5) does change the depth thresholds, as one new `detector_configs` row (open question 3).
-- Re-scoring past sets or frozen challenge results in phase 1. Phase 2 re-scores the 26 proximity-touched production reps only if Sunny agrees (open question 5). No challenge result uses them.
+- Re-scoring past sets or frozen challenge results in phase 1. Phase 2 re-scores the 26 proximity-touched production reps (decided, see the decision log). No challenge result uses them.
 - Recording the device model (a separate privacy and product question).
 - A coaching feature that tells people to slow down.
 - Storing or uploading camera images, video, the face mesh, expressions, or blend shapes.
@@ -141,9 +141,9 @@ The set screen looks the same. The changes are in behavior:
 - **Live chart.** Unchanged. The line still breaks when the face is lost.
 - **"Can't see your face" caption.** Unchanged. It still follows tracking sample by sample.
 - **After the set.** Summary, set details, and history show these reps like any other. Their quality label comes from the same rule the database uses (open question 1).
-- **Phase 2: one number everywhere.** The live count, the set summary, Recent, All Sets, Lifetime, and Today show the same count for a set. If Sunny agrees (open question 6), a Shallow rep or a rep the server would reject no longer adds to the live count. It still gets its cue.
+- **Phase 2: one number everywhere.** The live count, the set summary, Recent, All Sets, Lifetime, and Today show the same count for a set. A Shallow rep, or a rep that fails a check the phone can run, no longer adds to the live count (decided). A Shallow rep still plays its cue. Set details list the reps that didn't count.
 - **Phase 2: the screen stays on.** The app no longer turns on the proximity sensor, so the screen no longer goes dark when your chest covers the top of the phone.
-- **Phase 2: reps dropped after upload.** If open question 7 is a yes, set details say how many reps didn't count after upload, for example "2 reps didn't count after upload."
+- **Phase 2: reps dropped after upload.** Set details, and only set details, say how many reps didn't count after upload, for example "2 reps didn't count after upload" (decided).
 
 No mockup is included. There is no visual change to the set screen.
 
@@ -232,6 +232,8 @@ This ships with phase 1 as one new `detector_configs` row (open question 3). Pas
 ### Where the logic lives
 
 Rep counting has to happen live on the phone, so the detector stays in `src/core`. The database stays the judge of anything shared: it stores the raw facts (`depth_inferred`, `face_sample_hz`, the trace) and decides quality and plausibility in `rep_metrics`, as it already does for tracked depth.
+
+Phase 2 makes one documented exception: the counted-rep rule is mirrored in a phone function so the live count matches the server. Shared fixtures run against both copies in CI (see phase 2, "One rule for a counted rep").
 
 ## Data model and RPC/view changes (phase 1)
 
@@ -339,11 +341,16 @@ Inferred, not verified: whatever triggered the sensor during those two sets was 
 **2. One rule for a counted rep, shared by the phone and the server.**
 
 - **The rule (database).** A rep counts when its quality is Good or Full and it has no `implausible_reason`. Both come from `rep_metrics` with the set's `detector_configs` row. After this phase, every reason except `excluded_by_review` uses only the set's own data: rep times, distances, calibrated top, set end, and trace. `excluded_by_review` needs a review after upload.
+- **A documented exception to "business logic lives in the database."** Counting has to happen live on the phone, during a set and offline, so the counted-rep rule exists twice: in `rep_metrics` / `private.counted_reps`, and in one phone function. Sunny: "Even though pushup counting goes against the philosophy of no opinions in the front end we likely need to duplicate logic in the front and back end." This is the only rule allowed to be duplicated. The guard is the shared fixtures in "Tests (phase 2)": CI runs the same fixtures through both copies, and a change to one copy without the other fails CI.
 - **The phone mirror.** Add one pure function in `src/core` that takes a set (reps, calibrated top, start and end, trace, timer) and the config. It returns each rep's quality, its implausible reason, and whether it counts, following `rep_metrics` rule for rule. It uses the stored inputs, not the quality the phone saved at the time, so older local sets show what the server shows. It replaces `phoneCountedReps`, `countedRepList`, and `battles/counting.ts`.
-- **Where the phone gets the parameters (open question 8).** Recommended: the app keeps its bundled config, and CI checks that it equals the newest `detector_configs` row the migrations create. The phone needs the rule offline, during a set. An alternative is an RPC that returns the active row, cached on the phone.
+- **Where the phone gets the parameters (decided).** The app keeps its bundled config, and CI checks that it equals the newest `detector_configs` row the migrations create. The phone needs the rule offline, during a set.
 - **Every screen uses the counted number.** The live count, the set summary, Recent, All Sets, Lifetime, and Today all show the same number for the same set. For sets the server has, Lifetime and Today keep using the server numbers. For sets it doesn't have yet, they use the mirror. The All Sets total and best set stop summing `summary.totalReps`.
-  - The live count goes up only on a rep that will count (open question 6). A Shallow rep still gets its cue, but the number doesn't change.
-- **Reps dropped after upload (open question 7).** If the server's count for a set is lower than the phone's, for example because of `excluded_by_review` or a rule change, the phone shows the server number. Set details could say so in plain words, for example "2 reps didn't count after upload."
+  - **The live count goes up only on a rep that will count (decided).** When the detector completes a rep, the phone runs the shared function on that rep, with the set so far.
+    - The counter goes up only if the rep is Good or Full and passes every implausible check the phone can run: `faster_than_detector_allows`, `rep_too_short`, `after_set_end`, `bottom_above_top`, `below_count_threshold`, `inferred_without_gap`, and `not_in_trace` on a challenge set.
+    - A Shallow rep plays the Shallow cue without changing the number.
+    - A rep that fails a check doesn't change the number either, and shows under "didn't count" in set details.
+    - Only `excluded_by_review` and any check that only the server can run can lower the count after upload. That is the next point.
+- **Reps dropped after upload (decided).** If the server's count for a set is lower than the phone's, for example because of `excluded_by_review`, the phone shows the server number. Set details, and only set details, say so in plain words, for example "2 reps didn't count after upload."
 
 **3. Database migration.**
 
@@ -352,22 +359,22 @@ Inferred, not verified: whatever triggered the sensor during those two sets was 
 - `detector_configs`: drop `proximity_implies_full` and `min_near_duration_ms`, and rebuild the unique key without them. Existing rows stay distinct by `algorithm_version`. Add the version 4 row, with the version 3 values minus the proximity fields.
   - `ensure_detector_config` ignores the dropped keys, so older apps that still send them map to their own row.
 - `submit_set` and the `submit-set` Edge Function ignore `proximityTouched`, `proximityAvailable`, and `source`. Installed 1.3.x apps keep uploading without errors.
-- **Historical reps (open question 5).** `rep_metrics` is computed when it is queried, so removing the proximity rules re-scores past reps automatically. In production that changes 13 of the 26 touched reps:
+- **Historical reps: re-score (decided).** `rep_metrics` is computed when it is queried, so removing the proximity rules re-scores past reps automatically. In production that changes 13 of the 26 touched reps:
   - the 11 #99 reps that counted only because of proximity stop counting, so that tester's two sets go from 11 counted to 0, and their lifetime from 22 to 11;
   - the other 2 stay counted, but one drops from Full to Good.
 
   No challenge result changes, because no challenge set has a touched rep.
 
-  Keeping the old grades instead would mean copying the old quality into a column, such as `legacy_quality`, before dropping `proximity_touched`. That keeps a second scoring path alive, which is the debt this phase removes.
+  The other option was keeping the old grades by copying them into a column, such as `legacy_quality`, before dropping `proximity_touched`. That would keep a second scoring path alive, which is the debt this phase removes.
 
-### Sequencing (open question 4)
+### Sequencing (decided: OTA first)
 
 Removing the native code changes the native fingerprint. That needs a new production build and a version bump, which the auto-bump from #88 handles.
 
-- **Option A, recommended: two steps.**
-  1. An OTA update removes every JavaScript use of proximity, along with the migration and the version 4 config. That fixes #99 for 1.3.x users as soon as they update.
-  2. The native removal rides the next build Sunny approves. Until then the native methods are unused but still in the binary.
-- **Option B: one build** with everything. There is no unused native code in between, but #99 waits for the build and costs one build.
+1. **OTA first, so Sunny can test.** An OTA update removes every JavaScript use of proximity, along with the migration and the version 4 config. That fixes #99 for 1.3.x users as soon as they update.
+2. **Then the native removal**, in the next build Sunny approves. Until then the native methods are unused but still in the binary.
+
+The alternative was one build with everything. It would have had no unused native code in between, but #99 would have waited for the build.
 
 ### Tests (phase 2)
 
@@ -384,10 +391,10 @@ Removing the native code changes the native fingerprint. That needs a new produc
 
 ## Plan
 
-Phase 1 is over the air. Phase 2 is over the air first, with the native removal in a later build (open question 4).
+Phase 1 is over the air. Phase 2 is over the air first, so Sunny can test, with the native removal in a later build (decided).
 
 1. **Over the air (JavaScript, a migration, and a config row):** gap bridging and raw-sample depth (proposal sections 1–3), and the **anchor-based scoring scale** (section 5, the core), with the 7.0 in bottom and the thresholds in open question 3, as one new `detector_configs` row.
-2. **Phase 2 (#99):** remove proximity and unify counting. The JavaScript, the migration, and the version 4 config can go over the air. Removing the native code needs a build and a version bump, with Sunny's OK (open question 4).
+2. **Phase 2 (#99):** remove proximity and unify counting. The JavaScript, the migration, and the version 4 config can go over the air. Removing the native code needs a build and a version bump, with Sunny's OK. OTA first (decided).
 3. **A native sample-rate fix is not part of this RFC.** Proposal section 4 explains when it would still make sense later: only if `face_sample_hz` is well below 30 Hz and fast sets still miss reps, and only with Sunny's OK.
 
 ## Rollout and migration
@@ -415,7 +422,7 @@ Phase 1 is over the air. Phase 2 is over the air first, with the native removal 
 ## Open questions
 
 1. **How should a rep counted through a tracking gap score?** The phone did not see the bottom. Challenges default to a minimum quality of Good.
-   - Options: Good (counts everywhere, including challenges that need Good); Shallow (counts in totals, not in challenges that need Good); counts in personal totals only, never in challenges
+   - Options: Good (counts everywhere, including challenges that need Good); Shallow (saved and shown in set details, but not counted in daily totals, Lifetime, or challenges); counts in personal totals only, never in challenges
    - Recommended: Good. Jesse's missed reps were full-speed reps that came all the way back up, and the database can tighten the rule later for new results, because quality is computed at query time.
 2. **Can we check in anonymized copies of Jesse's traces as test fixtures?** They contain only times and distances, with user and set ids removed.
    - Options: yes, anonymized; synthetic traces only
@@ -423,24 +430,6 @@ Phase 1 is over the air. Phase 2 is over the air first, with the native removal 
 3. **Adopt a 7.0 in (17.8 cm) shared anchor bottom and these thresholds, shipping with phase 1 as one new `detector_configs` row?** Scoring is based on the face anchor distance (confirmed). Proposed: Full 0.90, Good 0.70, count 0.40, top zone 0.25. On the 845 staging reps that mix is 406 Full / 375 Good / 64 Shallow (48 / 44 / 8%), against 360 / 453 / 32 (43 / 54 / 4%) today. Sunny's 11-rep set stays 5 Full / 6 Good. Brett's 25-rep set stays 15 Full / 10 Good. Today's thresholds on this bottom would have made 92% Full, which is why the lines were raised. Details are in proposal section 5.
    - Options: yes, ship these with phase 1; use these thresholds but a different bottom; keep the 0.08 m (3.1 in) floor
    - Recommended: yes. One new `detector_configs` row so past sets keep their grades.
-4. **Phase 2 sequencing: OTA first, or one build?** Removing the native proximity code changes the native fingerprint, so it needs a production build and a version bump.
-   - Options: A) an OTA update removes every JavaScript use of proximity, with the migration, now, and the native code goes in the next approved build; B) everything in one build
-   - Recommended: A. It fixes #99 for 1.3.x users without waiting for a build. The unused native methods stay only until the next build.
-5. **Re-score the 26 proximity-touched production reps, or keep their old grades?** Re-scoring happens automatically once `rep_metrics` drops the proximity rules. It changes 13 reps:
-   - the 11 #99 reps that counted only because of proximity stop counting, so that tester's lifetime goes from 22 to 11;
-   - one rep drops from Full to Good;
-   - no challenge result changes.
-   - Options: re-score (one rule for all reps); keep old grades by copying them into a stored column first
-   - Recommended: re-score. Those 11 reps never got close on the face reading, and keeping them needs a second scoring path.
-6. **Should the live count go up only on reps that will count?** Today it counts every completed rep, including Shallow, but totals leave Shallow out.
-   - Options: count only reps that will count, with Shallow still getting its cue; keep counting every rep and show the counted number after the set
-   - Recommended: count only reps that will count, so the number you see during the set is the number you get.
-7. **Tell the user when the server counted fewer reps than the phone?** After phase 2 this should only happen after a review exclusion or a rule change.
-   - Options: yes, one plain line in set details, for example "2 reps didn't count after upload"; no, just show the server number
-   - Recommended: yes, in set details only.
-8. **Where does the phone get the counting parameters?**
-   - Options: bundled in the app, with CI checking they equal the newest `detector_configs` row; fetched from the server through an RPC and cached, with the bundled values as a fallback
-   - Recommended: bundled, with the CI check. The rule has to work offline during a set, and a config change already ships as an app update plus a new row.
 
 ## Decision log
 
@@ -459,3 +448,5 @@ Phase 1 is over the air. Phase 2 is over the air first, with the native removal 
 | 2026-11-28 | Cut the dashed-gap live chart change and its question, at Sunny's request: "the dotted line I don't really care about." The chart still breaks on a tracking gap, as today. Remaining questions: gap-rep scoring, Jesse fixtures, and the new scale. | Sunny |
 | 2026-11-28 | Add the rep-speed finding at Sunny's request ("Add the findings to RFC"): faster reps get the face back higher, speed doesn't change whether it's lost, and ARKit's recovery time is about the same at any speed. Charts in `docs/rfcs/assets/0002/`. No plan change; a Vision-based detector is noted only as a possible future option. | Sunny |
 | 2026-11-29 | Add phase 2 for #99 at Sunny's request: "Get rid of proximity sensor module, ensure the front end counts pushups in the same way the server does and also any database migrations that need to happen to ensure we don't have technical debt." Remove proximity from the app, native module, and database. One counted-rep rule mirrored on the phone, checked by shared fixtures. Questions 4–8 added. | Sunny |
+| 2026-11-29 | Sunny answered questions 4–8. **4:** OTA first, so he can test; the native removal follows in a later approved build. **5:** re-score history; the 11 #99 reps that counted only through proximity stop counting, and one rep drops from Full to Good. **6:** the live count goes up only on a rep that will count. On rep completion, the phone runs the shared counted-rep function. It counts the rep only if it is Good or Full and passes every implausible check the phone can run. A Shallow rep plays its cue without counting; any other failure doesn't count and shows under "didn't count" in set details. **7:** set details only say when reps didn't count after upload. **8:** the phone's parameters are bundled, with a CI check against the newest `detector_configs` row. Counting is a documented exception to "business logic lives in the database" (Sunny: "Even though pushup counting goes against the philosophy of no opinions in the front end we likely need to duplicate logic in the front and back end"), guarded by shared fixtures run against both copies. | Sunny |
+| 2026-11-29 | Fixed question 1's Shallow option. It said Shallow "counts in totals", but the server's daily totals (`set_metrics.good_or_better_reps`), Lifetime, and challenges all leave Shallow out. Questions 1–3 stay open. | Grok Bot |

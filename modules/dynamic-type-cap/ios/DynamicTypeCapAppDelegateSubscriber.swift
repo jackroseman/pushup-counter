@@ -3,8 +3,13 @@ import UIKit
 
 /**
  Caps Dynamic Type at Large (`UIContentSizeCategory.large`) on every window and
- its root view controller. Smaller sizes still shrink because
- `minimumContentSizeCategory` is left unset.
+ its root view. Smaller sizes still shrink because `minimumContentSizeCategory`
+ is left unset.
+
+ `maximumContentSizeCategory` is a `UIView` property (iOS 15+). The window and
+ the root view controller's `view` are both `UIView`s; `UIViewController` itself
+ does not have this property. Later windows (alerts, sheets, menus) are capped
+ when they become visible.
 
  UIKit and SwiftUI controls in the window (tab bar, navigation titles, menus,
  alerts, sheets, date pickers, Expo UI hosts) inherit the cap. React Native
@@ -41,7 +46,6 @@ enum DynamicTypeCap {
     view.maximumContentSizeCategory = .large
     if let window = view as? UIWindow ?? view.window {
       window.maximumContentSizeCategory = .large
-      window.rootViewController?.maximumContentSizeCategory = .large
       window.rootViewController?.view.maximumContentSizeCategory = .large
     }
   }

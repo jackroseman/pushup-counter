@@ -126,7 +126,7 @@ What this means for the plan:
 **Non-goals**
 
 - Replacing ARKit face tracking. This plan stays on the face-anchor signal the app already uses.
-- Changing the minimum rep interval. In these traces the tops between reps always come back into the top zone, and the 400 ms debounce never blocks a real rep at these paces. The scoring scale (proposal section 5) does change the depth thresholds, as one new `detector_configs` row (open question 3).
+- Changing the minimum rep interval. In these traces the tops between reps always come back into the top zone, and the 400 ms debounce never blocks a real rep at these paces. The scoring scale (proposal section 5) does change the depth thresholds, as one new `detector_configs` row (decided: yes).
 - Re-scoring past sets or frozen challenge results in phase 1. Phase 2 re-scores the 26 proximity-touched production reps (decided, see the decision log). No challenge result uses them.
 - Recording the device model (a separate privacy and product question).
 - A coaching feature that tells people to slow down.
@@ -227,7 +227,7 @@ Sunny's slow nose-touch reps (recorded bottoms 6.9–7.6 in) stay Full. His fast
 
 On Brett's 25-rep set (top 21.0 in / 53.3 cm), Full sits at 8.4 in (21.3 cm), almost the same as today's 8.5 in (21.6 cm), which is why that set stays 15 Full / 10 Good. Count sits at 15.4 in (39.1 cm). His short 5-rep set's fourth rep, with a recorded bottom of 13.1 in, grades Shallow (0.63).
 
-This ships with phase 1 as one new `detector_configs` row (open question 3). Past sets keep the row they were scored under.
+This ships with phase 1 as one new `detector_configs` row (decided: yes). Past sets keep the row they were scored under.
 
 ### Where the logic lives
 
@@ -253,7 +253,7 @@ No change to `set_traces`. It already allows `null` elements, and filling every 
 ## How to validate phase 1 against fast-set traces
 
 1. **Replay tool.** Add a small script under `tools/` that reads `set_traces` and `reps` from **staging** (read-only, anonymous key plus a signed-in test user, or a read-only role) and replays each trace through the old and new detector. It reports, per set: reps counted then, reps counted now, inferred reps, and dips with a gap and no rep. Replaying 10 Hz bucket means is an approximation of the live 30 Hz stream, so it is a screen, not proof.
-2. **Fixtures.** Check in anonymized copies of a few traces (no user or set ids): Jesse's three sets, plus one clean fast set each from Sunny and Aaron as "must not change" controls. Jest replays them. (Open question 2.)
+2. **Fixtures.** Check in anonymized copies of a few traces (no user or set ids): Jesse's three sets, plus one clean fast set each from Sunny and Aaron as "must not change" controls. Jest replays them. (Decided: yes. Sunny: "Copy the data to create fake test fixtures.")
 3. **Acceptance on the replay:**
    - Jesse's three early-loss dips at 13.6 s (`72e6ab3d`), 3.9 s (`6cdd7f95`), and 12.0 s (`667c9bea`) count.
    - Aaron's and Lizzy's sets count exactly what they counted before. Across all 47 sets, every new rep sits on a dip with a tracking gap.
@@ -393,12 +393,13 @@ The alternative was one build with everything. It would have had no unused nativ
 
 Phase 1 is over the air. Phase 2 is over the air first, so Sunny can test, with the native removal in a later build (decided).
 
-1. **Over the air (JavaScript, a migration, and a config row):** gap bridging and raw-sample depth (proposal sections 1–3), and the **anchor-based scoring scale** (section 5, the core), with the 7.0 in bottom and the thresholds in open question 3, as one new `detector_configs` row.
+1. **Over the air (JavaScript, a migration, and a config row):** gap bridging and raw-sample depth (proposal sections 1–3), and the **anchor-based scoring scale** (section 5, the core), with the 7.0 in bottom and the thresholds Sunny approved, as one new `detector_configs` row.
 2. **Phase 2 (#99):** remove proximity and unify counting. The JavaScript, the migration, and the version 4 config can go over the air. Removing the native code needs a build and a version bump, with Sunny's OK. OTA first (decided).
 3. **A native sample-rate fix is not part of this RFC.** Proposal section 4 explains when it would still make sense later: only if `face_sample_hz` is well below 30 Hz and fast sets still miss reps, and only with Sunny's OK.
 
 ## Rollout and migration
 
+- **Sunny tests each phase locally first.** Before a phase's PR merges to `dev`, Sunny tests its branch himself in Pushup Dev, through a private preview update for that branch. The PR waits for his OK. Sunny: "I want to test the branch locally before we merge to dev if possible."
 - **Phase 1 is OTA-safe.** The detector, trace, and payload changes are JavaScript only. The native fingerprint does not change, so production (`runtimeVersion` policy `appVersion`) and dev builds can receive it as an update.
 - The migration lands on staging when the work merges to `dev`, and on production when the release merges to `main`. Ship the migration in the same release as, or before, the app update. `submit_set` reads reps by named fields and ignores unknown keys, so an app that sends `depthInferred` before the column exists does not fail; the flag would just be lost.
 - Older app versions keep detector version 2 and send neither field, and their reps score exactly as today.
@@ -424,12 +425,7 @@ Phase 1 is over the air. Phase 2 is over the air first, so Sunny can test, with 
 1. **How should a rep counted through a tracking gap score?** The phone did not see the bottom. Challenges default to a minimum quality of Good.
    - Options: Good (counts everywhere, including challenges that need Good); Shallow (saved and shown in set details, but not counted in daily totals, Lifetime, or challenges); counts in personal totals only, never in challenges
    - Recommended: Good. Jesse's missed reps were full-speed reps that came all the way back up, and the database can tighten the rule later for new results, because quality is computed at query time.
-2. **Can we check in anonymized copies of Jesse's traces as test fixtures?** They contain only times and distances, with user and set ids removed.
-   - Options: yes, anonymized; synthetic traces only
-   - Recommended: yes, anonymized. Real fast-set traces are the best regression test for this bug.
-3. **Adopt a 7.0 in (17.8 cm) shared anchor bottom and these thresholds, shipping with phase 1 as one new `detector_configs` row?** Scoring is based on the face anchor distance (confirmed). Proposed: Full 0.90, Good 0.70, count 0.40, top zone 0.25. On the 845 staging reps that mix is 406 Full / 375 Good / 64 Shallow (48 / 44 / 8%), against 360 / 453 / 32 (43 / 54 / 4%) today. Sunny's 11-rep set stays 5 Full / 6 Good. Brett's 25-rep set stays 15 Full / 10 Good. Today's thresholds on this bottom would have made 92% Full, which is why the lines were raised. Details are in proposal section 5.
-   - Options: yes, ship these with phase 1; use these thresholds but a different bottom; keep the 0.08 m (3.1 in) floor
-   - Recommended: yes. One new `detector_configs` row so past sets keep their grades.
+   - Status: Sunny is testing the #97 preview update in Pushup Dev before deciding.
 
 ## Decision log
 
@@ -450,3 +446,4 @@ Phase 1 is over the air. Phase 2 is over the air first, so Sunny can test, with 
 | 2026-11-29 | Add phase 2 for #99 at Sunny's request: "Get rid of proximity sensor module, ensure the front end counts pushups in the same way the server does and also any database migrations that need to happen to ensure we don't have technical debt." Remove proximity from the app, native module, and database. One counted-rep rule mirrored on the phone, checked by shared fixtures. Questions 4–8 added. | Sunny |
 | 2026-11-29 | Sunny answered questions 4–8. **4:** OTA first, so he can test; the native removal follows in a later approved build. **5:** re-score history; the 11 #99 reps that counted only through proximity stop counting, and one rep drops from Full to Good. **6:** the live count goes up only on a rep that will count. On rep completion, the phone runs the shared counted-rep function. It counts the rep only if it is Good or Full and passes every implausible check the phone can run. A Shallow rep plays its cue without counting; any other failure doesn't count and shows under "didn't count" in set details. **7:** set details only say when reps didn't count after upload. **8:** the phone's parameters are bundled, with a CI check against the newest `detector_configs` row. Counting is a documented exception to "business logic lives in the database" (Sunny: "Even though pushup counting goes against the philosophy of no opinions in the front end we likely need to duplicate logic in the front and back end"), guarded by shared fixtures run against both copies. | Sunny |
 | 2026-11-29 | Fixed question 1's Shallow option. It said Shallow "counts in totals", but the server's daily totals (`set_metrics.good_or_better_reps`), Lifetime, and challenges all leave Shallow out. Questions 1–3 stay open. | Grok Bot |
+| 2026-11-29 | Sunny answered questions 2 and 3. **2:** yes: "Copy the data to create fake test fixtures" (anonymized copies of Jesse's traces, no user or set ids). **3:** yes: adopt the 7.0 in (17.8 cm) bottom with Full 0.90 / Good 0.70 / count 0.40 / top zone 0.25, as one new `detector_configs` row. Question 1 stays open while Sunny tests the #97 preview update in Pushup Dev. Process: every phase is tested by Sunny in Pushup Dev, through a private preview update, before its PR merges to `dev`. | Sunny |

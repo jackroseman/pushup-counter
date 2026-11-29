@@ -140,7 +140,7 @@ The set screen looks the same. The changes are in behavior:
 - **Counting.** Fast reps that lose the face partway down now count, with the same spoken count and the same count roll as any other rep. No new copy.
 - **Live chart.** Unchanged. The line still breaks when the face is lost.
 - **"Can't see your face" caption.** Unchanged. It still follows tracking sample by sample.
-- **After the set.** Summary, set details, and history show these reps like any other. Their quality label comes from the same rule the database uses (open question 1).
+- **After the set.** Summary, set details, and history show these reps like any other. Their quality label comes from the same rule the database uses. A rep counted through a gap is Good (decided).
 - **Phase 2: one number everywhere.** The live count, the set summary, Recent, All Sets, Lifetime, and Today show the same count for a set. A Shallow rep, or a rep that fails a check the phone can run, no longer adds to the live count (decided). A Shallow rep still plays its cue. Set details list the reps that didn't count.
 - **Phase 2: the screen stays on.** The app no longer turns on the proximity sensor, so the screen no longer goes dark when your chest covers the top of the phone.
 - **Phase 2: reps dropped after upload.** Set details, and only set details, say how many reps didn't count after upload, for example "2 reps didn't count after upload" (decided).
@@ -208,7 +208,7 @@ How the mix changes (Full / Good / Shallow). The full per-tester table is in [Ap
 
 - **Different tops, same reachable bottom.** Per-tester median calibrated tops run from 16.3 in (41.4 cm, T1) to 22.4 in (56.9 cm, T5), and every tester's closest recorded rep bottom is 6.8–7.1 in (17.3–18.0 cm), except T5's 8.4 in (21.3 cm).
 - **The new thresholds keep a real spread, and are fairer across arm lengths than today.** T1 (short top) gets more Full than today (15% → 23%). T4 (long top) gets fewer automatic Fulls (86% → 66%). T6 moves from 41% Full to 63%. Overall the mix stays close to today's 43 / 54 / 4, instead of the 92% Full that today's thresholds would produce on the new bottom.
-- **T5 stays the outlier, which is the tracking problem, not the scale.** Jesse's median recorded bottom is 11.8 in (30.0 cm), because he loses the face early, so 18 of his 32 counted reps grade Shallow on the recorded depth. Gap-bridged missed reps can still count as Good (open question 1).
+- **T5 stays the outlier, which is the tracking problem, not the scale.** Jesse's median recorded bottom is 11.8 in (30.0 cm), because he loses the face early, so 18 of his 32 counted reps grade Shallow on the recorded depth. Gap-bridged missed reps count as Good (decided).
 - **Short tops are noisier.** A set calibrated at 11.4 in (29.0 cm) has only 4.4 in (11.2 cm) to the bottom, so one inch is 23% of the scale, against about 7% for a 22 in (56 cm) top. Two of 47 sets have a top under 14 in (35.6 cm). The database should decide, with data, whether such sets are flagged for review.
 - Small samples (T2 has 10 reps), six testers, unknown phones.
 
@@ -245,7 +245,7 @@ All additive, and backwards compatible with installed app versions.
 - `rep_metrics`:
   - Treat a `depth_inferred` rep like a proximity touch for the `below_count_threshold` rule: it is not implausible just because its tracked depth is under the count line.
   - New plausibility rule `inferred_without_gap`: an inferred rep is implausible unless its set trace has `null` points between `started_ms` and `completed_ms`. The database checks the phone's claim against the raw trace, the same way `not_in_trace` checks tracked bottoms.
-  - Quality for inferred reps follows open question 1. Expose `depth_inferred` as a column so set details and review can show it.
+  - An inferred rep is Good (decided). A rep tracked to Full depth before the face was lost is not inferred and keeps its tracked grade. Expose `depth_inferred` as a column so set details and review can show it.
 - `set_metrics` gains a count of inferred reps per set, for review and validation.
 
 No change to `set_traces`. It already allows `null` elements, and filling every gap bucket stays far below the 3,000-point cap for a normal set.
@@ -290,7 +290,7 @@ Behavioral tests that pin down the decisions:
 - Recording a set with `depthInferred` and `faceSampleHz` stores both. Omitting them stores `false` and null (old app).
 - An inferred rep under the count line is not `below_count_threshold`; the same rep without `depth_inferred` still is.
 - An inferred rep whose trace has no `null` points in its time span is `inferred_without_gap`, and challenge scoring ignores it.
-- Quality of an inferred rep matches the decision on open question 1, and whether it counts toward a challenge with minimum quality Good follows from that.
+- An inferred rep is Good, so it counts toward a challenge with minimum quality Good. A rep tracked to Full depth before the face was lost is not inferred and stays Full.
 - Reps from algorithm version 2 sets score exactly as before.
 
 The coverage check already requires a real test for `rep_metrics` and `set_metrics`. These assertions extend those tests.
@@ -422,10 +422,7 @@ Phase 1 is over the air. Phase 2 is over the air first, so Sunny can test, with 
 
 ## Open questions
 
-1. **How should a rep counted through a tracking gap score?** The phone did not see the bottom. Challenges default to a minimum quality of Good.
-   - Options: Good (counts everywhere, including challenges that need Good); Shallow (saved and shown in set details, but not counted in daily totals, Lifetime, or challenges); counts in personal totals only, never in challenges
-   - Recommended: Good. Jesse's missed reps were full-speed reps that came all the way back up, and the database can tighten the rule later for new results, because quality is computed at query time.
-   - Status: Sunny is testing the #97 preview update in Pushup Dev before deciding.
+None. All questions are answered; see the decision log.
 
 ## Decision log
 
@@ -447,3 +444,4 @@ Phase 1 is over the air. Phase 2 is over the air first, so Sunny can test, with 
 | 2026-11-29 | Sunny answered questions 4–8. **4:** OTA first, so he can test; the native removal follows in a later approved build. **5:** re-score history; the 11 #99 reps that counted only through proximity stop counting, and one rep drops from Full to Good. **6:** the live count goes up only on a rep that will count. On rep completion, the phone runs the shared counted-rep function. It counts the rep only if it is Good or Full and passes every implausible check the phone can run. A Shallow rep plays its cue without counting; any other failure doesn't count and shows under "didn't count" in set details. **7:** set details only say when reps didn't count after upload. **8:** the phone's parameters are bundled, with a CI check against the newest `detector_configs` row. Counting is a documented exception to "business logic lives in the database" (Sunny: "Even though pushup counting goes against the philosophy of no opinions in the front end we likely need to duplicate logic in the front and back end"), guarded by shared fixtures run against both copies. | Sunny |
 | 2026-11-29 | Fixed question 1's Shallow option. It said Shallow "counts in totals", but the server's daily totals (`set_metrics.good_or_better_reps`), Lifetime, and challenges all leave Shallow out. Questions 1–3 stay open. | Grok Bot |
 | 2026-11-29 | Sunny answered questions 2 and 3. **2:** yes: "Copy the data to create fake test fixtures" (anonymized copies of Jesse's traces, no user or set ids). **3:** yes: adopt the 7.0 in (17.8 cm) bottom with Full 0.90 / Good 0.70 / count 0.40 / top zone 0.25, as one new `detector_configs` row. Question 1 stays open while Sunny tests the #97 preview update in Pushup Dev. Process: every phase is tested by Sunny in Pushup Dev, through a private preview update, before its PR merges to `dev`. | Sunny |
+| 2026-11-29 | Sunny answered question 1: a rep counted through a tracking gap (`depth_inferred`) is **Good**. It counts everywhere, including challenges that need Good. A rep tracked to Full depth before the face was lost is not inferred; it keeps its tracked grade and can be Full. No open questions remain. | Sunny |

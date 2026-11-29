@@ -1995,3 +1995,48 @@ Object.assign(checks, {
     ok(x.preview === 'ok', 'preview ' + JSON.stringify(x));
   },
 });
+
+// RFC 0002: reps counted through a tracking gap (depth_inferred), the face sample rate, and the
+// detector v3 scale (shared 0.178 m anchor bottom, Full 0.90 / Good 0.70 / count 0.40).
+const cfg3 = { ...cfg, algorithmVersion: 3, floorDistance: 0.178, fullRatio: 0.9, goodRatio: 0.7, minCountRatio: 0.4, topZoneRatio: 0.25 };
+function gapSet(id) {
+  // Top 0.42 m. Rep 1: tracked to 0.19 m (ratio 0.95). Reps 2-4 bottom out at 0.36 m (ratio 0.25,
+  // under the count line): 2 is inferred with a gap in the trace, 3 is inferred with no gap in the
+  // trace, 4 is not inferred.
+  const r = rec(id, 4, 1500, [0.19, 0.36, 0.36, 0.36], { extra: { detectorConfig: cfg3, faceSampleHz: 28.5 } });
+  r.reps[1].depthInferred = true;
+  r.reps[2].depthInferred = true;
+  const from = r.reps[1].startedAt - r.startedAt, to = r.reps[1].timestamp - r.startedAt;
+  r.trace = r.trace.map(([ms, d]) => [ms, ms > from + 200 && ms < to - 200 ? null : d]);
+  return r;
+}
+steps.push(
+  ['rfc0002: v3 set stores inferred reps and sample rate; inferred reps are Good only with a gap in the trace', `${as(A)} select submit_set(${q(gapSet('rfc2-gap'))}) is not null; reset role;
+    select rm.rep_index, rm.quality, rm.implausible_reason, rm.depth_inferred from rep_metrics rm join sets s on s.id = rm.set_id where s.client_set_id = 'rfc2-gap' order by rm.rep_index;
+    select sm.inferred_reps, sm.good_or_better_reps, s.face_sample_hz, c.algorithm_version, c.floor_distance_m::float8 floor_m from set_metrics sm join sets s on s.id = sm.set_id join detector_configs c on c.id = s.detector_config_id where s.client_set_id = 'rfc2-gap';`],
+  ['rfc0002: an older app (v2, no new fields) stores false and null and keeps the v2 grades', `${as(A)} select submit_set(${q(rec('rfc2-old', 2, 1500, [0.19, 0.36]))}) is not null; reset role;
+    select rm.rep_index, rm.quality, rm.implausible_reason, rm.depth_inferred, s.face_sample_hz from rep_metrics rm join sets s on s.id = rm.set_id where s.client_set_id = 'rfc2-old' order by rm.rep_index;`],
+  ['rfc0002: submit_set refuses a face sample rate out of range (expect ERR)', `${as(A)} select submit_set(${q(rec('rfc2-hz', 1, 1500, [0.19], { extra: { detectorConfig: cfg3, faceSampleHz: 500 } }))}); reset role;`],
+);
+Object.assign(checks, {
+  'rfc0002: v3 set stores inferred reps and sample rate; inferred reps are Good only with a gap in the trace': (r) => {
+    const reps = r[1].map((x) => [x.rep_index, x.quality, x.implausible_reason, x.depth_inferred]);
+    ok(JSON.stringify(reps) === JSON.stringify([
+      [1, 'full', null, false],
+      [2, 'good', null, true],
+      [3, 'good', 'inferred_without_gap', true],
+      [4, 'shallow', 'below_count_threshold', false],
+    ]), 'reps ' + JSON.stringify(reps));
+    const s = r[2][0];
+    ok(Number(s.inferred_reps) === 2 && Number(s.good_or_better_reps) === 2, 'set ' + JSON.stringify(s));
+    ok(Math.abs(s.face_sample_hz - 28.5) < 1e-6 && s.algorithm_version === 3 && Math.abs(s.floor_m - 0.178) < 1e-9, 'config ' + JSON.stringify(s));
+  },
+  'rfc0002: an older app (v2, no new fields) stores false and null and keeps the v2 grades': (r) => {
+    const reps = r[1].map((x) => [x.rep_index, x.quality, x.implausible_reason, x.depth_inferred, x.face_sample_hz]);
+    // v2 scale (0.08 m floor, Full 0.70 / Good 0.45 / count 0.30): 0.19 m is Good (0.68), 0.36 m is below the count line.
+    ok(JSON.stringify(reps) === JSON.stringify([
+      [1, 'good', null, false, null],
+      [2, 'shallow', 'below_count_threshold', false, null],
+    ]), 'reps ' + JSON.stringify(reps));
+  },
+});

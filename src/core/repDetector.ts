@@ -1,6 +1,11 @@
 import { depthRatio, median, qualityForRatio } from './scoring';
 import { Calibration, DEFAULT_CONFIG, DetectorConfig, Rep, RepQuality } from './types';
 
+/** Raw travel toward the camera over the last samples that counts as "heading down", meters. */
+const DESCENT_MIN_M = 0.005;
+/** After a bridged gap, going this much deeper than where the face came back is a new descent. */
+const BRIDGE_DEEPER_M = 0.02;
+
 /**
  * Pure rep-detection state machine driven by face distance (ARKit, ~30 Hz). Feed it face and
  * proximity samples with ms timestamps; onFaceDistance returns a Rep whenever one completes.
@@ -12,12 +17,22 @@ import { Calibration, DEFAULT_CONFIG, DetectorConfig, Rep, RepQuality } from './
  *    of the way down. A shallower dip is discarded. Reps closer together than
  *    minRepIntervalMs are ignored (debounce).
  *
+ * Tracking gaps (ARKit often loses the face on the way down and finds it again near the top):
+ *  - Losing the face after reaching the count depth is a normal bottom: the rep counts and is
+ *    scored on its tracked depth. After a clean descent, the last raw sample before the loss is
+ *    the bottom (the median would otherwise drop it), so such a rep can grade Full.
+ *  - A rep counts through a gap without a tracked sample at the count depth (depthInferred) when
+ *    the face had left the top zone and was moving toward the camera as tracking dropped, the
+ *    gap lasted minGapMs..maxGapMs, and the face then returns to the top zone without going
+ *    deeper first. Such a rep is Good; the database applies the same rule.
+ *
  * Proximity (optional supporting signal, never required):
  *  - A valid "near" (>= minNearDurationMs) during a rep means the chest touched the phone:
  *    the rep is deep enough to count even if ARKit lost the face at the bottom, and it is
  *    scored Full when proximityImpliesFull. It can never add a second count.
  *
- * Scoring: depthRatio = (top - bottom) / (top - floorDistance) -> Full / Good / Shallow.
+ * Scoring: depthRatio = (top - bottom) / (top - floorDistance) -> Full / Good / Shallow, where
+ * floorDistance is the shared reachable face-anchor bottom.
  */
 export class RepDetector {
   private config: DetectorConfig;
@@ -33,6 +48,9 @@ export class RepDetector {
   private window: number[] = [];
   private lastSmoothed: number | null = null;
   private lastRatio: number | null = null;
+  /** Last few raw tracked distances, oldest first; cleared when tracking drops. */
+  private raw: number[] = [];
+  private lastRawAt: number | null = null;
 
   // cycle
   private phase: 'top' | 'down' = 'top';
@@ -48,6 +66,12 @@ export class RepDetector {
   private lostRatio: number | null = null;
   private lostSpan: [number, number] | null = null;
   private lostSpanRatio: number | null = null;
+  /** Tracking dropped while heading down from outside the top zone (a gap that may bridge). */
+  private lostDescending = false;
+  /** A qualifying gap was bridged; the rep counts when the face reaches the top zone. */
+  private bridged = false;
+  /** First distance after a bridged gap; going deeper than this cancels the bridge. */
+  private bridgedFrom: number | null = null;
 
   constructor(config: Partial<DetectorConfig> = {}, calibration: Calibration | null = null) {
     this.config = { ...DEFAULT_CONFIG, ...config };
@@ -93,6 +117,7 @@ export class RepDetector {
     this.window = [];
     this.lastSmoothed = null;
     this.lastRatio = null;
+    this.raw = [];
     this.phase = 'top';
     this.lastTopAt = null;
     this.resetCycle();
@@ -124,12 +149,10 @@ export class RepDetector {
    */
   onFaceDistance(distance: number | null, tracked: boolean, timestamp: number): Rep | null {
     if (!tracked || distance === null || !Number.isFinite(distance) || distance <= 0) {
-      // Face lost. Common at the very bottom when the face is too close to the camera.
+      // Face lost. Common near the bottom when the face is too close to the camera.
+      if (this.lostAt === null) this.onLost(timestamp);
       this.window = [];
-      if (this.phase === 'down' && this.lostAt === null) {
-        this.lostAt = timestamp;
-        this.lostRatio = this.lastRatio;
-      }
+      this.raw = [];
       return null;
     }
 
@@ -137,9 +160,24 @@ export class RepDetector {
       if (this.phase === 'down') {
         this.lostSpan = [this.lostAt, timestamp];
         this.lostSpanRatio = this.lostRatio;
+        const gap = timestamp - this.lostAt;
+        if (
+          this.lostDescending &&
+          !this.bottomReached &&
+          gap >= this.config.minGapMs &&
+          gap <= this.config.maxGapMs
+        ) {
+          this.bridged = true;
+          this.bridgedFrom = distance;
+        }
       }
       this.lostAt = null;
+      this.lostDescending = false;
     }
+
+    this.raw.push(distance);
+    if (this.raw.length > 3) this.raw.shift();
+    this.lastRawAt = timestamp;
 
     this.window.push(distance);
     const w = Math.max(1, Math.floor(this.config.smoothingWindow));
@@ -169,12 +207,17 @@ export class RepDetector {
       this.cycleMinAt = timestamp;
     }
     if (ratio >= this.config.minCountRatio) this.bottomReached = true;
+    // After a bridged gap the face must be on its way up; a new descent cancels the bridge.
+    if (this.bridged && this.bridgedFrom !== null && distance < this.bridgedFrom - BRIDGE_DEEPER_M) {
+      this.bridged = false;
+      this.bridgedFrom = null;
+    }
 
     // Still on the way, or the proximity sensor still reads "near" (wait for it to clear).
     if (!inTopZone || this.near) return null;
 
     const counts =
-      this.bottomReached && timestamp - this.lastRepAt >= this.config.minRepIntervalMs;
+      (this.bottomReached || this.bridged) && timestamp - this.lastRepAt >= this.config.minRepIntervalMs;
     const rep = counts ? this.completeRep(timestamp) : null;
     // Back at the top either way (a shallow dip or a bounce is simply discarded).
     this.phase = 'top';
@@ -184,6 +227,46 @@ export class RepDetector {
     return rep;
   }
 
+  /** First untracked sample of a gap. Remembers where the face was heading. */
+  private onLost(timestamp: number): void {
+    this.lostAt = timestamp;
+    const cal = this.calibration;
+    const last = this.raw[this.raw.length - 1];
+    if (!cal || last === undefined) {
+      this.lostRatio = this.lastRatio;
+      this.lostDescending = false;
+      return;
+    }
+    const rawRatio = depthRatio(cal.topDistance, last, this.config.floorDistance);
+    const descending = this.raw.length >= 2 && last < this.raw[0] - DESCENT_MIN_M;
+    const leftTop = rawRatio > this.config.topZoneRatio;
+    if (this.phase === 'top' && leftTop && descending) {
+      // The smoothed distance lags a fast descent by a sample; the raw one had left the top zone.
+      this.phase = 'down';
+      this.cycleStartAt = this.lastTopAt ?? timestamp;
+      this.cycleMin = last;
+      this.cycleMinAt = this.lastRawAt;
+    }
+    if (this.phase !== 'down') {
+      this.lostRatio = null;
+      this.lostDescending = false;
+      return;
+    }
+    // The median lags a clean (steadily closer) descent by a sample, so the last raw sample before
+    // the loss is the deepest point seen. It is the bottom, and it can reach the count depth. A
+    // lone noisy sample is not a steady descent and is ignored.
+    const clean = this.raw.length === 3 && this.raw[0] > this.raw[1] && this.raw[1] > last;
+    if (clean) {
+      if (last < this.cycleMin) {
+        this.cycleMin = last;
+        this.cycleMinAt = this.lastRawAt;
+      }
+      if (rawRatio >= this.config.minCountRatio) this.bottomReached = true;
+    }
+    this.lostRatio = Math.max(this.lastRatio ?? 0, rawRatio);
+    this.lostDescending = leftTop && descending;
+  }
+
   private completeRep(timestamp: number): Rep {
     const cal = this.calibration!;
     const cfg = this.config;
@@ -191,16 +274,22 @@ export class RepDetector {
     const top = Number.isFinite(this.cycleMax) ? this.cycleMax : cal.topDistance;
     const trackedRatio = bottom !== null ? depthRatio(cal.topDistance, bottom, cfg.floorDistance) : null;
 
-    // Face lost at the bottom: tracking dropped mid-rep and either the chest touched the phone or
-    // the face was already deep (ARKit loses faces that get too close to the camera).
+    // Face lost at the bottom: tracking dropped mid-rep and the chest touched the phone, the face
+    // was already past the count depth (ARKit loses faces that get close to the camera), or the
+    // rep was counted through the gap.
+    const depthInferred = !this.bottomReached && this.bridged;
     const faceLostAtBottom =
-      this.lostSpan !== null && (this.touchedThisCycle || (this.lostSpanRatio ?? 0) >= cfg.goodRatio);
+      this.lostSpan !== null &&
+      (depthInferred || this.touchedThisCycle || (this.lostSpanRatio ?? 0) >= cfg.minCountRatio);
 
     let quality: RepQuality;
     let ratio = trackedRatio;
     if (this.touchedThisCycle && cfg.proximityImpliesFull) {
       quality = 'full';
       ratio = Math.max(trackedRatio ?? 0, cfg.fullRatio);
+    } else if (depthInferred) {
+      // The bottom was not seen; the database scores these reps Good too.
+      quality = 'good';
     } else if (trackedRatio !== null) {
       quality = qualityForRatio(trackedRatio, cfg);
     } else {
@@ -230,6 +319,7 @@ export class RepDetector {
       ascentMs: bottomAt !== null ? Math.max(0, timestamp - bottomAt) : null,
       intervalMs: prev ? timestamp - prev.timestamp : null,
       proximityTouched: this.touchedThisCycle,
+      depthInferred,
     };
     this._reps.push(rep);
     this.lastRepAt = timestamp;
@@ -248,5 +338,8 @@ export class RepDetector {
     this.lostRatio = null;
     this.lostSpan = null;
     this.lostSpanRatio = null;
+    this.lostDescending = false;
+    this.bridged = false;
+    this.bridgedFrom = null;
   }
 }

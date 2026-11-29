@@ -465,6 +465,7 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions) {
     phaseRef.current = 'finished';
     const endedAt = Date.now();
     const reps = [...detector.current.reps];
+    const faceSampleHz = trace.current?.sampleHz(endedAt) ?? null;
     const record: SessionRecord = {
       id: `${startedAt.current}`,
       startedAt: startedAt.current,
@@ -477,6 +478,7 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions) {
       trace: trace.current?.finish() ?? [],
       timeZone: deviceTimeZone(),
       endReason: endReason.current,
+      ...(faceSampleHz !== null ? { faceSampleHz } : {}),
       ...(battleRef.current ? { challengeId: battleRef.current.battleId } : {}),
       ...(battleRef.current?.format === 'timed' && battleRef.current.durationS
         ? { timerDurationS: battleRef.current.durationS }

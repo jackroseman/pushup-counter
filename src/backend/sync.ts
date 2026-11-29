@@ -14,7 +14,7 @@ import type { KeyValueStore, SessionRecord } from '../storage/history';
  */
 
 /** Bump when the rep detector's counting logic changes (stored with every uploaded set). */
-export const DETECTOR_ALGORITHM_VERSION = 2;
+export const DETECTOR_ALGORITHM_VERSION = 3;
 export const SYNC_STATE_KEY = 'sync.v1';
 const MAX_SET_MS = 2 * 60 * 60 * 1000;
 
@@ -101,6 +101,7 @@ export function toSetPayload(r: SessionRecord, ctx: PayloadContext): Record<stri
         topDistance: top,
         faceLostAtBottom: rep.faceLostAtBottom === true,
         proximityTouched: rep.proximityTouched ?? null,
+        depthInferred: rep.depthInferred === true,
         source: rep.source,
         quality: rep.quality,
       };
@@ -125,6 +126,8 @@ export function toSetPayload(r: SessionRecord, ctx: PayloadContext): Record<stri
   };
   if (typeof r.timerDurationS === 'number') payload.timerDurationS = r.timerDurationS;
   if (r.endReason === 'user' || r.endReason === 'tilt') payload.endReason = r.endReason;
+  const hz = r.faceSampleHz;
+  if (typeof hz === 'number' && hz >= 1 && hz <= 120) payload.faceSampleHz = hz;
   if (version >= 2) {
     payload.detectorConfig = { ...DEFAULT_CONFIG, algorithmVersion: DETECTOR_ALGORITHM_VERSION };
     if (trace.length) {

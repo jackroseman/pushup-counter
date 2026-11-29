@@ -37,6 +37,11 @@ export interface Rep {
   intervalMs?: number | null;
   /** The proximity sensor fired during this rep (chest touched the phone). */
   proximityTouched?: boolean;
+  /**
+   * Counted through a tracking gap: the face was heading down when tracking dropped and came
+   * back at the top, but no tracked sample reached the count depth (added in detector v3).
+   */
+  depthInferred?: boolean;
 }
 
 export interface Calibration {
@@ -52,8 +57,9 @@ export interface DetectorConfig {
   /** When the chest touched the phone (proximity near), the rep is Full regardless of depth data. */
   proximityImpliesFull: boolean;
   /**
-   * Closest the face anchor can physically get to the camera (meters). The ARKit face anchor
-   * sits roughly at the centre of the head, so even nose-on-phone reads ~6-10 cm.
+   * Bottom of the depth scale (meters): the face-anchor distance a full rep reaches. ARKit's
+   * face anchor sits behind the face and tracking stops at about 7 in (17.8 cm) for everyone,
+   * so that shared, reachable distance is the bottom (RFC 0002).
    */
   floorDistance: number;
   /** depthRatio >= this is Full. */
@@ -66,18 +72,27 @@ export interface DetectorConfig {
   topZoneRatio: number;
   /** Median filter window (samples) applied to face distance. 1 disables smoothing. */
   smoothingWindow: number;
+  /**
+   * A rep can count through a tracking gap that lasted at least this long, ms. Gap rules are
+   * part of the detector algorithm: bump DETECTOR_ALGORITHM_VERSION when they change.
+   */
+  minGapMs: number;
+  /** A longer tracking gap never counts a rep by itself, ms. */
+  maxGapMs: number;
 }
 
 export const DEFAULT_CONFIG: DetectorConfig = {
   minRepIntervalMs: 400,
   minNearDurationMs: 80,
   proximityImpliesFull: true,
-  floorDistance: 0.08,
-  fullRatio: 0.7,
-  goodRatio: 0.45,
-  minCountRatio: 0.3,
-  topZoneRatio: 0.2,
+  floorDistance: 0.178,
+  fullRatio: 0.9,
+  goodRatio: 0.7,
+  minCountRatio: 0.4,
+  topZoneRatio: 0.25,
   smoothingWindow: 3,
+  minGapMs: 200,
+  maxGapMs: 2500,
 };
 
 /** Face distance threshold (meters) for a given depth ratio, relative to a calibrated top. */

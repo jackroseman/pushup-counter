@@ -1,6 +1,7 @@
 /**
  * A recorded face-distance trace: [msSinceSetStart, distanceMeters | null] pairs.
- * null = face not tracked during that bucket. Stored with each set (~10 Hz).
+ * null = face not tracked during that bucket. Stored with each set (~10 Hz). Every bucket of a
+ * tracking gap is written as null, so a gap's length is visible in the trace.
  */
 export type TracePoint = [number, number | null];
 
@@ -22,6 +23,9 @@ export class TraceRecorder {
   private bucket = -1;
   private sum = 0;
   private n = 0;
+  /** The last sample was untracked (the native module sends one, then nothing until the face is back). */
+  private lost = false;
+  private samples = 0;
 
   constructor(
     private readonly startAt: number,
@@ -40,12 +44,26 @@ export class TraceRecorder {
     const b = Math.floor(t / this.bucketMs);
     if (b !== this.bucket) {
       this.flush();
-      this.bucket = b;
+      if (this.lost) this.fillGap(t);
+      this.bucket = Math.floor(t / this.bucketMs);
     }
-    if (distance !== null && Number.isFinite(distance) && distance > 0) {
+    this.samples += 1;
+    const tracked = distance !== null && Number.isFinite(distance) && distance > 0;
+    this.lost = !tracked;
+    if (tracked) {
       this.sum += distance;
       this.n += 1;
     }
+  }
+
+  /**
+   * Face samples received per second between the set start and endAt (tracked and untracked).
+   * Null when there is too little to measure.
+   */
+  sampleHz(endAt: number): number | null {
+    const seconds = (endAt - this.startAt) / 1000;
+    if (!(seconds >= 1) || this.samples === 0) return null;
+    return Math.round((this.samples / seconds) * 10) / 10;
   }
 
   /** Returns the trace so far (including the open bucket). */
@@ -61,6 +79,18 @@ export class TraceRecorder {
     this.sum = 0;
     this.n = 0;
     if (this.points.length > this.options.maxPoints) this.decimate();
+  }
+
+  /** Writes null for each untracked bucket between the last point and the bucket holding t. */
+  private fillGap(t: number): void {
+    for (;;) {
+      const last = this.points[this.points.length - 1];
+      if (!last) return;
+      const next = last[0] + this.bucketMs;
+      if (next >= Math.floor(t / this.bucketMs) * this.bucketMs) return;
+      this.points.push([next, null]);
+      if (this.points.length > this.options.maxPoints) this.decimate();
+    }
   }
 
   private decimate(): void {

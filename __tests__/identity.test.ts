@@ -185,6 +185,18 @@ describe('set payload', () => {
     expect('endReason' in toSetPayload(record('s1', T0), ctx)).toBe(false);
   });
 
+  it('sends gap-counted reps and the face sample rate, only when in range', () => {
+    const r = record('s4', T0, 2, { faceSampleHz: 28.4 });
+    r.reps[1] = { ...r.reps[1], depthInferred: true };
+    const p = toSetPayload(r, ctx);
+    expect(p.faceSampleHz).toBe(28.4);
+    const flags = (p.reps as Record<string, unknown>[]).map((x) => x.depthInferred);
+    expect(flags[1]).toBe(true);
+    expect(flags.filter((f) => f === true)).toHaveLength(1);
+    expect('faceSampleHz' in toSetPayload(record('s5', T0, 2, { faceSampleHz: 500 }), ctx)).toBe(false);
+    expect('faceSampleHz' in toSetPayload(record('s6', T0), ctx)).toBe(false);
+  });
+
   it('sends legacy v1 records without detector config', () => {
     const p = toSetPayload(record('old', T0, 2, { version: undefined, trace: undefined }), ctx);
     expect(p.version).toBe(1);

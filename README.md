@@ -344,17 +344,23 @@ modules/pushup-sensors (Swift)          src/core (pure TypeScript, unit-tested)
     on.
 * **Rep detection** (`src/core/repDetector.ts`) is a depth state machine:
   * Distances are smoothed with a 3-sample median.
-    `ratio = (top − d) / (top − floor)`, where `floor` is 8 cm.
-  * **top**: ratio ≤ 0.20. **down**: you leave the top zone (that moment is the rep
-    start). **bottom reached**: ratio ≥ 0.30. **counted**: you return to the top zone.
-    A dip that never reaches 0.30 is discarded. Reps closer than 400 ms apart are
+    `ratio = (top − d) / (top − bottom)`, where `top` is your calibrated distance and
+    `bottom` is 17.8 cm (7.0 in), the face-anchor distance where ARKit stops tracking for
+    everyone (RFC 0002).
+  * **top**: ratio ≤ 0.25. **down**: you leave the top zone (that moment is the rep
+    start). **bottom reached**: ratio ≥ 0.40. **counted**: you return to the top zone.
+    A dip that never reaches 0.40 is discarded. Reps closer than 400 ms apart are
     ignored.
-  * Scoring by the deepest tracked ratio: ≥ 0.70 **Full**, ≥ 0.45 **Good**, otherwise
+  * Scoring by the deepest tracked ratio: ≥ 0.90 **Full**, ≥ 0.70 **Good**, otherwise
     **Too shallow**.
+  * Tracking gaps. ARKit often loses your face near the bottom and finds it again near
+    the top. Losing it after a steady descent counts as the bottom, and the last raw
+    distance before the loss is the rep's depth, so it can be Full. A rep whose face was
+    lost earlier on the way down (heading toward the phone, gap 200 ms to 2.5 s, back at
+    the top without going deeper) still counts, as **Good**, and is saved with
+    `depthInferred`. The database checks that the trace shows the gap.
   * Proximity only supports counting. A chest touch (near for ≥ 80 ms) during a cycle
-    marks the rep as Full. It also covers ARKit losing your face when you are very
-    close: losing the face at the bottom plus a touch gives a Full rep. Losing it
-    without a touch is scored by the last depth tracked before losing it.
+    marks the rep as Full.
   * Timing per rep: `descentMs` (bottom − start), `ascentMs` (completion − bottom),
     `intervalMs` (completion − previous completion).
 * **Guided calibration** (`src/core/guidance.ts`): `evaluatePose` checks face,
@@ -369,7 +375,8 @@ modules/pushup-sensors (Swift)          src/core (pure TypeScript, unit-tested)
   the count is spoken. There are no haptics.
 
 Saved with each set (`SessionRecord`): the reps (timestamps, depth, quality, timing),
-and a distance **trace** downsampled to 10 Hz. Metrics are recomputed from that data
+a distance **trace** downsampled to 10 Hz (every bucket of a tracking gap is `null`), and
+`faceSampleHz`, the face samples per second received while counting. Metrics are recomputed from that data
 when a set is opened (`src/core/analysis.ts`), so older sets still open.
 
 ---

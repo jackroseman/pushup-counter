@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 const A='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', B='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', C='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const cfg={algorithmVersion:2,floorDistance:0.08,fullRatio:0.7,goodRatio:0.45,minCountRatio:0.3,topZoneRatio:0.2,minRepIntervalMs:400,minNearDurationMs:80,smoothingWindow:3,proximityImpliesFull:true};
 function rec(id, n, period, bottoms, opts={}) {
@@ -2038,5 +2039,93 @@ Object.assign(checks, {
       [1, 'good', null, false, null],
       [2, 'shallow', 'below_count_threshold', false, null],
     ]), 'reps ' + JSON.stringify(reps));
+  },
+});
+
+// RFC 0002 phase 2 (#99): one counted-rep rule. The shared fixtures run here through submit_set and
+// rep_metrics, and in Jest through src/core/counting.ts (__tests__/countingParity.test.ts), against
+// the same expected values. The app's bundled counting settings must equal the newest config row.
+const counting = JSON.parse(fs.readFileSync(new URL('./fixtures/counting.json', import.meta.url), 'utf8'));
+const bundled = JSON.parse(fs.readFileSync(new URL('../../src/core/detectorConfig.json', import.meta.url), 'utf8'));
+const parityStart = Date.now() - 120000;
+function parityPayload(c, i) {
+  const shift = parityStart - c.set.startedAt;
+  const t = (v) => (v == null ? v : v + shift);
+  const p = {
+    ...c.set,
+    id: `parity-${i}`,
+    startedAt: t(c.set.startedAt),
+    endedAt: t(c.set.endedAt),
+    depthTracking: true,
+    timeZone: 'America/New_York',
+    reps: c.set.reps.map((r) => ({ ...r, timestamp: t(r.timestamp), startedAt: t(r.startedAt), bottomAt: t(r.bottomAt) })),
+  };
+  if (c.set.version >= 2) p.detectorConfig = bundled;
+  if (!p.trace.length) delete p.trace;
+  return p;
+}
+counting.cases.forEach((c, i) => {
+  const title = `counting parity: ${c.name}`;
+  const challengeId = `5e7c0000-0000-4000-8000-${String(i).padStart(12, '0')}`;
+  const submit = c.challenge
+    ? `insert into challenges(id,created_by,mode,kind,metric,duration_s,invite_expires_at,ends_at) values ('${challengeId}','${A}','async','best_set','rep_count',${c.durationS ?? 'null'},now()+interval '1 day',now()+interval '1 day');
+       select set_config('request.jwt.claim.sub','',false); set role service_role;
+       select public.submit_set(${q({ ...parityPayload(c, i), challengeId, userId: A })}) is not null; reset role;`
+    : `${as(A)} select submit_set(${q(parityPayload(c, i))}) is not null; reset role;`;
+  steps.push([title, `${submit}
+    select rm.rep_index, rm.quality, rm.implausible_reason, coalesce(rm.quality >= 'good' and rm.implausible_reason is null, false) as counts
+      from rep_metrics rm join sets s on s.id = rm.set_id where s.client_set_id = 'parity-${i}' order by rm.rep_index;
+    select private.counted_reps(s.id) as counted, sm.good_or_better_reps,
+           (select valid_reps from challenge_entries e where e.entry_set_id = s.id) as challenge_reps
+      from sets s join set_metrics sm on sm.set_id = s.id where s.client_set_id = 'parity-${i}';`]);
+  checks[title] = (r) => {
+    const reps = r[r.length - 2].map((x) => ({ index: x.rep_index, quality: x.quality, reason: x.implausible_reason, counts: x.counts }));
+    ok(JSON.stringify(reps) === JSON.stringify(c.expected), `${c.name}: reps ${JSON.stringify(reps)}`);
+    const total = r[r.length - 1][0];
+    const counted = c.expected.filter((v) => v.counts).length;
+    ok(total.counted === counted && Number(total.good_or_better_reps) === counted, `${c.name}: counted ${JSON.stringify(total)}`);
+    if (c.challenge) ok(Number(total.challenge_reps) === c.challengeCounted, `${c.name}: challenge ${JSON.stringify(total)}`);
+  };
+});
+steps.push(
+  ['counting parity: the app bundles the newest detector_configs row', `select algorithm_version, floor_distance_m::float8 as floor, full_ratio::float8 as full, good_ratio::float8 as good, min_count_ratio::float8 as min_count, top_zone_ratio::float8 as top_zone, min_rep_interval_ms, smoothing_window from detector_configs order by algorithm_version desc, id limit 1;`],
+  ['rfc0002 phase 2: a 1.3.x upload with the proximity fields still saves and maps to its own config row', `${as(A)} select submit_set(${q({ ...rec('rfc2-13x', 3, 1500, [0.15]), proximityAvailable: true })}) is not null; reset role;
+    select c.algorithm_version, (select count(*) from detector_configs d where d.algorithm_version = 2) as v2_rows, (select count(*) from reps r where r.set_id = s.id) as reps
+      from sets s join detector_configs c on c.id = s.detector_config_id where s.client_set_id = 'rfc2-13x';`],
+  ['rfc0002 phase 2: the proximity columns and type are gone', `select table_name, column_name from information_schema.columns where table_schema = 'public' and (column_name like '%proximity%' or column_name = 'min_near_duration_ms' or (table_name = 'reps' and column_name = 'source')) order by 1, 2;
+    select count(*) as types from pg_type where typname = 'rep_source';`],
+  ['rfc0002 phase 2: the recreated views keep their grants', `select table_name, grantee, string_agg(privilege_type, ',' order by privilege_type) as privileges from information_schema.role_table_grants
+      where table_schema = 'public' and table_name in ('rep_metrics', 'set_metrics', 'challenge_entries', 'daily_totals', 'weekly_totals', 'monthly_totals')
+        and grantee in ('anon', 'authenticated', 'service_role') group by 1, 2 order by 1, 2;`],
+);
+Object.assign(checks, {
+  'counting parity: the app bundles the newest detector_configs row': (r) => {
+    const row = r[0][0];
+    const want = {
+      algorithm_version: bundled.algorithmVersion, floor: bundled.floorDistance, full: bundled.fullRatio, good: bundled.goodRatio,
+      min_count: bundled.minCountRatio, top_zone: bundled.topZoneRatio, min_rep_interval_ms: bundled.minRepIntervalMs, smoothing_window: bundled.smoothingWindow,
+    };
+    ok(JSON.stringify(row) === JSON.stringify(want), `src/core/detectorConfig.json ${JSON.stringify(want)} differs from the newest detector_configs row ${JSON.stringify(row)}. Change both together.`);
+  },
+  'rfc0002 phase 2: a 1.3.x upload with the proximity fields still saves and maps to its own config row': (r) => {
+    const x = r[1][0];
+    ok(x.algorithm_version === 2 && Number(x.v2_rows) === 1 && Number(x.reps) === 3, JSON.stringify(x));
+  },
+  'rfc0002 phase 2: the proximity columns and type are gone': (r) => {
+    ok(r[0].length === 0, 'columns ' + JSON.stringify(r[0]));
+    ok(Number(r[1][0].types) === 0, 'rep_source still exists');
+  },
+  'rfc0002 phase 2: the recreated views keep their grants': (r) => {
+    const all = 'DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE';
+    const got = Object.fromEntries(r[0].map((x) => [`${x.table_name} ${x.grantee}`, x.privileges]));
+    const want = {
+      'challenge_entries anon': all, 'challenge_entries authenticated': all, 'challenge_entries service_role': all,
+      'daily_totals authenticated': 'SELECT', 'daily_totals service_role': all,
+      'monthly_totals authenticated': 'SELECT', 'monthly_totals service_role': all,
+      'rep_metrics authenticated': all, 'rep_metrics service_role': all,
+      'set_metrics authenticated': all, 'set_metrics service_role': all,
+      'weekly_totals authenticated': 'SELECT', 'weekly_totals service_role': all,
+    };
+    ok(JSON.stringify(got) === JSON.stringify(want), JSON.stringify(got));
   },
 });

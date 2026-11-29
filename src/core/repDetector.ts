@@ -7,8 +7,9 @@ const DESCENT_MIN_M = 0.005;
 const BRIDGE_DEEPER_M = 0.02;
 
 /**
- * Pure rep-detection state machine driven by face distance (ARKit, ~30 Hz). Feed it face and
- * proximity samples with ms timestamps; onFaceDistance returns a Rep whenever one completes.
+ * Pure rep-detection state machine driven by face distance (ARKit, ~30 Hz). Feed it face samples
+ * with ms timestamps; onFaceDistance returns a Rep whenever one completes. Whether a completed rep
+ * counts is decided by judgeSet (counting.ts), which mirrors the database.
  *
  * Counting (depth only; needs a calibration of the top position):
  *  - A rep starts when the (median-smoothed) face distance leaves the top zone
@@ -26,11 +27,6 @@ const BRIDGE_DEEPER_M = 0.02;
  *    gap lasted minGapMs..maxGapMs, and the face then returns to the top zone without going
  *    deeper first. Such a rep is Good; the database applies the same rule.
  *
- * Proximity (optional supporting signal, never required):
- *  - A valid "near" (>= minNearDurationMs) during a rep means the chest touched the phone:
- *    the rep is deep enough to count even if ARKit lost the face at the bottom, and it is
- *    scored Full when proximityImpliesFull. It can never add a second count.
- *
  * Scoring: depthRatio = (top - bottom) / (top - floorDistance) -> Full / Good / Shallow, where
  * floorDistance is the shared reachable face-anchor bottom.
  */
@@ -39,10 +35,6 @@ export class RepDetector {
   private calibration: Calibration | null;
   private _reps: Rep[] = [];
   private lastRepAt = -Infinity;
-
-  // proximity
-  private near = false;
-  private nearSince = 0;
 
   // smoothing
   private window: number[] = [];
@@ -60,8 +52,6 @@ export class RepDetector {
   private cycleMinAt: number | null = null;
   private cycleMax = -Infinity;
   private bottomReached = false;
-  private touchedThisCycle = false;
-  private touchSpan: [number, number] | null = null;
   private lostAt: number | null = null;
   private lostRatio: number | null = null;
   private lostSpan: [number, number] | null = null;
@@ -86,10 +76,6 @@ export class RepDetector {
     return this._reps.length;
   }
 
-  get isNear(): boolean {
-    return this.near;
-  }
-
   get isCalibrated(): boolean {
     return this.calibration !== null;
   }
@@ -111,8 +97,6 @@ export class RepDetector {
 
   reset(): void {
     this._reps = [];
-    this.near = false;
-    this.nearSince = 0;
     this.lastRepAt = -Infinity;
     this.window = [];
     this.lastSmoothed = null;
@@ -121,26 +105,6 @@ export class RepDetector {
     this.phase = 'top';
     this.lastTopAt = null;
     this.resetCycle();
-  }
-
-  /** Proximity sensor changed. Never counts a rep by itself; it only supports the depth logic. */
-  onProximity(near: boolean, timestamp: number): void {
-    if (near === this.near) return; // duplicate event
-    this.near = near;
-    if (near) {
-      this.nearSince = timestamp;
-      return;
-    }
-    if (timestamp - this.nearSince < this.config.minNearDurationMs) return; // glitch
-    if (!this.calibration) return;
-    if (this.phase === 'top') {
-      // Face tracking was lost before we saw the descent; the chest still touched the phone.
-      this.phase = 'down';
-      this.cycleStartAt = this.lastTopAt ?? this.nearSince;
-    }
-    this.touchedThisCycle = true;
-    this.bottomReached = true;
-    this.touchSpan = [this.nearSince, timestamp];
   }
 
   /**
@@ -213,8 +177,7 @@ export class RepDetector {
       this.bridgedFrom = null;
     }
 
-    // Still on the way, or the proximity sensor still reads "near" (wait for it to clear).
-    if (!inTopZone || this.near) return null;
+    if (!inTopZone) return null;
 
     const counts =
       (this.bottomReached || this.bridged) && timestamp - this.lastRepAt >= this.config.minRepIntervalMs;
@@ -274,32 +237,19 @@ export class RepDetector {
     const top = Number.isFinite(this.cycleMax) ? this.cycleMax : cal.topDistance;
     const trackedRatio = bottom !== null ? depthRatio(cal.topDistance, bottom, cfg.floorDistance) : null;
 
-    // Face lost at the bottom: tracking dropped mid-rep and the chest touched the phone, the face
-    // was already past the count depth (ARKit loses faces that get close to the camera), or the
-    // rep was counted through the gap.
+    // Face lost at the bottom: tracking dropped mid-rep after the face was already past the count
+    // depth (ARKit loses faces that get close to the camera), or the rep was counted through the gap.
     const depthInferred = !this.bottomReached && this.bridged;
     const faceLostAtBottom =
       this.lostSpan !== null &&
-      (depthInferred || this.touchedThisCycle || (this.lostSpanRatio ?? 0) >= cfg.minCountRatio);
+      (depthInferred || (this.lostSpanRatio ?? 0) >= cfg.minCountRatio);
 
-    let quality: RepQuality;
-    let ratio = trackedRatio;
-    if (this.touchedThisCycle && cfg.proximityImpliesFull) {
-      quality = 'full';
-      ratio = Math.max(trackedRatio ?? 0, cfg.fullRatio);
-    } else if (depthInferred) {
-      // The bottom was not seen; the database scores these reps Good too.
-      quality = 'good';
-    } else if (trackedRatio !== null) {
-      quality = qualityForRatio(trackedRatio, cfg);
-    } else {
-      // Only reachable via a proximity touch with proximityImpliesFull disabled and no tracking.
-      quality = 'full';
-    }
+    // A rep that reached the count depth always has a tracked bottom. One counted through a gap
+    // did not show its bottom; the database scores it Good too.
+    const quality: RepQuality = depthInferred ? 'good' : qualityForRatio(trackedRatio ?? 0, cfg);
 
     let bottomAt: number | null = this.cycleMinAt;
     if (faceLostAtBottom && this.lostSpan) bottomAt = (this.lostSpan[0] + this.lostSpan[1]) / 2;
-    else if (bottomAt === null && this.touchSpan) bottomAt = (this.touchSpan[0] + this.touchSpan[1]) / 2;
     const startedAt = this.cycleStartAt;
     const prev = this._reps[this._reps.length - 1];
 
@@ -307,18 +257,16 @@ export class RepDetector {
       index: this._reps.length + 1,
       timestamp,
       quality,
-      source: 'depth',
       bottomDistance: bottom,
       topDistance: top,
       rangeOfMotion: bottom !== null ? Math.max(0, top - bottom) : null,
-      depthRatio: ratio,
+      depthRatio: trackedRatio,
       faceLostAtBottom,
       startedAt,
       bottomAt,
       descentMs: startedAt !== null && bottomAt !== null ? Math.max(0, bottomAt - startedAt) : null,
       ascentMs: bottomAt !== null ? Math.max(0, timestamp - bottomAt) : null,
       intervalMs: prev ? timestamp - prev.timestamp : null,
-      proximityTouched: this.touchedThisCycle,
       depthInferred,
     };
     this._reps.push(rep);
@@ -332,8 +280,6 @@ export class RepDetector {
     this.cycleMinAt = null;
     this.cycleMax = -Infinity;
     this.bottomReached = false;
-    this.touchedThisCycle = false;
-    this.touchSpan = null;
     this.lostAt = null;
     this.lostRatio = null;
     this.lostSpan = null;

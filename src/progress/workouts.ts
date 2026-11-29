@@ -1,6 +1,6 @@
-import type { Rep } from '../core';
 import { SessionRecord } from '../storage/history';
 import { localDate } from './calendar';
+import { phoneCount } from './counted';
 
 export interface Workout {
   id: string;
@@ -31,15 +31,6 @@ export function workoutFromRecord(record: SessionRecord): Workout {
     id: record.id,
     startedAt: record.startedAt,
     ...(record.timeZone ? { timeZone: record.timeZone } : {}),
-    countedReps: phoneCountedReps(record),
+    countedReps: phoneCount(record),
   };
-}
-
-export function phoneCountedReps(record: { reps: readonly Rep[]; startedAt: number; timerDurationS?: number }): number {
-  return countedRepList(record.reps, record.startedAt, record.timerDurationS).length;
-}
-
-export function countedRepList(reps: readonly Rep[], startedAt: number, timerDurationS?: number): Rep[] {
-  const limit = timerDurationS != null ? startedAt + timerDurationS * 1000 : Number.POSITIVE_INFINITY;
-  return reps.filter((r) => r.quality !== 'shallow' && r.timestamp <= limit).sort((a, b) => a.timestamp - b.timestamp);
 }

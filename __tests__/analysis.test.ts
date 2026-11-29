@@ -5,7 +5,6 @@ function rep(index: number, timestamp: number, depth: number | null, opts: Parti
     index,
     timestamp,
     quality: depth === null ? 'full' : depth >= 0.7 ? 'full' : depth >= 0.45 ? 'good' : 'shallow',
-    source: 'depth',
     bottomDistance: null,
     topDistance: null,
     rangeOfMotion: null,
@@ -81,7 +80,7 @@ describe('analyzeSet', () => {
   });
 
   it('older sets without timing: intervals from timestamps, rep times fall back to intervals', () => {
-    const old = analyzeSet([rep(1, 1000, null, { source: 'proximity' }), rep(2, 2500, null), rep(3, 4500, null)], 0, 5000);
+    const old = analyzeSet([rep(1, 1000, null), rep(2, 2500, null), rep(3, 4500, null)], 0, 5000);
     expect(old.intervals.map((x) => x.value)).toEqual([1.5, 2]);
     expect(old.avgDescentSec).toBeNull();
     expect(old.avgDepthPct).toBeNull();

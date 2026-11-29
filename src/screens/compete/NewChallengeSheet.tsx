@@ -6,7 +6,7 @@ import { useBackend } from '../../backend/BackendProvider';
 import { useIdentity } from '../../backend/IdentityProvider';
 import { api } from '../../battles/api';
 import type { ChallengeOffer } from '../../battles/challengeFromSet';
-import { countedReps } from '../../battles/counting';
+import { challengeCount } from '../../progress/counted';
 import { Friend, friendlyError, personName, type ChallengeKind } from '../../battles/model';
 import {
   KIND_TILES,
@@ -146,9 +146,6 @@ export function NewChallengeSheet({
     let promptAttempt = form.kind === 'best_set' && !claimThisSet;
     let justPlayed: { reps: number; counted: number } | undefined;
     if (claimThisSet && fromSet) {
-      const rules = form.durationS
-        ? { format: 'timed' as const, durationS: form.durationS }
-        : { format: 'max_reps' as const, durationS: null };
       try {
         const flushed = await submitBattleAttempt(fromSet, r.data.challengeId, deviceId, { linkFinishedSet: true });
         const failed = flushed?.failed.find((f) => f.payload.id === fromSet.id);
@@ -156,7 +153,7 @@ export function NewChallengeSheet({
           promptAttempt = true;
           setError(friendlyError(failed.error));
         } else {
-          justPlayed = { reps: fromSet.reps.length, counted: countedReps(fromSet.reps, fromSet.startedAt, rules) };
+          justPlayed = { reps: fromSet.reps.length, counted: challengeCount(fromSet, form.durationS || null) };
         }
       } catch (e) {
         promptAttempt = true;

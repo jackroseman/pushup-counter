@@ -13,7 +13,6 @@ import {
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getInstallationId, INSTALLATION_ID_KEY, newInstallationId } from '../src/backend/installation';
 import {
-  DETECTOR_ALGORITHM_VERSION,
   EMPTY_SYNC_STATE,
   isDeletedSetError,
   isPermanentError,
@@ -27,8 +26,8 @@ import {
   syncStatus,
   SYNC_STATE_KEY,
   toSetPayload,
-  traceResolution,
 } from '../src/backend/sync';
+import { DETECTOR_ALGORITHM_VERSION, traceResolution } from '../src/core';
 import { deleteSet } from '../src/backend/setDelete';
 import { notifyHistoryChanged, onHistoryChanged } from '../src/backend/syncEvents';
 
@@ -53,7 +52,6 @@ const record = (id: string, startedAt: number, reps = 3, extra: Partial<SessionR
     startedAt: startedAt + 1000 * i + 100,
     bottomAt: startedAt + 1000 * i + 500,
     quality: 'full' as const,
-    source: 'depth' as const,
     bottomDistance: 0.15,
     topDistance: 0.5,
     rangeOfMotion: 0.35,

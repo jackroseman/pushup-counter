@@ -84,10 +84,6 @@ class PushupSensorsModule extends NativeModule<PushupSensorsModuleEvents> {
   isFaceTrackingSupported(): boolean {
     return true;
   }
-  async startProximity(): Promise<boolean> {
-    return false;
-  }
-  async stopProximity(): Promise<void> {}
   async startFaceDistance(_maxHz: number): Promise<boolean> {
     if (this.faceTimer) clearInterval(this.faceTimer);
     this.faceTimer = setInterval(() => {

@@ -3,10 +3,14 @@
  * Pure (no React), unit-tested in __tests__/allSets.test.ts.
  */
 import type { SessionRecord } from '../storage/history';
+import { setCount, type ServerCounts } from './counted';
 import { addCalendarDays, addMonths, calendarDaysBetween, localDate, monthStart, weekStart } from './calendar';
 import { formatClockTime, formatFriendlyDay } from './format';
 
-type SetRow = Pick<SessionRecord, 'id' | 'startedAt' | 'summary'>;
+type SetRow = Pick<SessionRecord, 'id' | 'startedAt' | 'endedAt' | 'reps' | 'calibratedTopDistance' | 'version' | 'trace' | 'challengeId' | 'battleId'>;
+
+/** Counted reps for a row: the server's number when it has the set, otherwise the phone's (counted.ts). */
+const repsOf = (r: SetRow, server?: ServerCounts | null) => setCount(r, server);
 
 export interface DayGroup<R extends SetRow = SetRow> {
   date: string;
@@ -16,19 +20,19 @@ export interface DayGroup<R extends SetRow = SetRow> {
 }
 
 /** The id of the best set (most reps; the earlier one wins a tie). */
-export function bestSetId(records: readonly SetRow[]): string | null {
-  let best: SetRow | null = null;
+export function bestSetId(records: readonly SetRow[], server?: ServerCounts | null): string | null {
+  let best: { r: SetRow; n: number } | null = null;
   for (const r of records) {
-    if (r.summary.totalReps <= 0) continue;
-    if (!best || r.summary.totalReps > best.summary.totalReps || (r.summary.totalReps === best.summary.totalReps && r.startedAt < best.startedAt))
-      best = r;
+    const n = repsOf(r, server);
+    if (n <= 0) continue;
+    if (!best || n > best.n || (n === best.n && r.startedAt < best.r.startedAt)) best = { r, n };
   }
-  return best?.id ?? null;
+  return best?.r.id ?? null;
 }
 
 /** Newest day first; within a day, newest set first. The day total is the sum of its sets. */
-export function groupByDay<R extends SetRow>(records: readonly R[], nowMs: number, timeZone: string): DayGroup<R>[] {
-  const best = bestSetId(records);
+export function groupByDay<R extends SetRow>(records: readonly R[], nowMs: number, timeZone: string, server?: ServerCounts | null): DayGroup<R>[] {
+  const best = bestSetId(records, server);
   const byDate = new Map<string, R[]>();
   for (const r of records) {
     const d = localDate(r.startedAt, timeZone);
@@ -41,8 +45,8 @@ export function groupByDay<R extends SetRow>(records: readonly R[], nowMs: numbe
       return {
         date,
         label: formatFriendlyDay(date, nowMs, timeZone),
-        total: sorted.reduce((n, r) => n + r.summary.totalReps, 0),
-        rows: sorted.map((r) => ({ record: r, reps: r.summary.totalReps, time: formatClockTime(r.startedAt, timeZone), best: r.id === best })),
+        total: sorted.reduce((n, r) => n + repsOf(r, server), 0),
+        rows: sorted.map((r) => ({ record: r, reps: repsOf(r, server), time: formatClockTime(r.startedAt, timeZone), best: r.id === best })),
       };
     });
 }
@@ -60,12 +64,12 @@ const WEEKDAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const MONTH_LETTERS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
 
 /** Bars for this week (days), this month (days) or this year (months), with the current one highlighted. */
-export function rangeChart(records: readonly SetRow[], range: SetRange, nowMs: number, timeZone: string): RangeChart {
+export function rangeChart(records: readonly SetRow[], range: SetRange, nowMs: number, timeZone: string, server?: ServerCounts | null): RangeChart {
   const today = localDate(nowMs, timeZone);
   const perDay = new Map<string, number>();
   for (const r of records) {
     const d = localDate(r.startedAt, timeZone);
-    perDay.set(d, (perDay.get(d) ?? 0) + r.summary.totalReps);
+    perDay.set(d, (perDay.get(d) ?? 0) + repsOf(r, server));
   }
   const state = (key: string, current: string): BarState => (key === current ? 'current' : key < current ? 'past' : 'future');
   let bars: RangeChart['bars'];

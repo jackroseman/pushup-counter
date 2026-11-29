@@ -18,7 +18,7 @@ const round4 = (v: number) => Math.round(v * 10000) / 10000;
 
 /** Downsamples ~30 Hz face-distance samples into fixed-size buckets (mean of tracked samples). */
 export class TraceRecorder {
-  private points: TracePoint[] = [];
+  private recorded: TracePoint[] = [];
   private bucketMs: number;
   private bucket = -1;
   private sum = 0;
@@ -66,42 +66,48 @@ export class TraceRecorder {
     return Math.round((this.samples / seconds) * 10) / 10;
   }
 
+  /** The trace so far, including the open bucket, without closing it (for judging reps live). */
+  snapshot(): TracePoint[] {
+    if (this.bucket < 0) return this.recorded.slice();
+    return [...this.recorded, [this.bucket * this.bucketMs, this.n ? round4(this.sum / this.n) : null]];
+  }
+
   /** Returns the trace so far (including the open bucket). */
   finish(): TracePoint[] {
     this.flush();
-    return this.points.slice();
+    return this.recorded.slice();
   }
 
   private flush(): void {
     if (this.bucket < 0) return;
-    this.points.push([this.bucket * this.bucketMs, this.n ? round4(this.sum / this.n) : null]);
+    this.recorded.push([this.bucket * this.bucketMs, this.n ? round4(this.sum / this.n) : null]);
     this.bucket = -1;
     this.sum = 0;
     this.n = 0;
-    if (this.points.length > this.options.maxPoints) this.decimate();
+    if (this.recorded.length > this.options.maxPoints) this.decimate();
   }
 
   /** Writes null for each untracked bucket between the last point and the bucket holding t. */
   private fillGap(t: number): void {
     for (;;) {
-      const last = this.points[this.points.length - 1];
+      const last = this.recorded[this.recorded.length - 1];
       if (!last) return;
       const next = last[0] + this.bucketMs;
       if (next >= Math.floor(t / this.bucketMs) * this.bucketMs) return;
-      this.points.push([next, null]);
-      if (this.points.length > this.options.maxPoints) this.decimate();
+      this.recorded.push([next, null]);
+      if (this.recorded.length > this.options.maxPoints) this.decimate();
     }
   }
 
   private decimate(): void {
     const out: TracePoint[] = [];
-    for (let i = 0; i < this.points.length; i += 2) {
-      const a = this.points[i];
-      const b = this.points[i + 1];
+    for (let i = 0; i < this.recorded.length; i += 2) {
+      const a = this.recorded[i];
+      const b = this.recorded[i + 1];
       const vals = [a[1], b?.[1]].filter((v): v is number => v !== null && v !== undefined);
       out.push([a[0], vals.length ? round4(vals.reduce((x, y) => x + y, 0) / vals.length) : null]);
     }
-    this.points = out;
+    this.recorded = out;
     this.bucketMs *= 2;
   }
 }

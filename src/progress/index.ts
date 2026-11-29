@@ -60,7 +60,8 @@ export {
 export type { NudgePrefs, NudgeSyncAction, NudgeSyncState, WeekCardModel, WeekRanks } from './nudges';
 export { buildToday, celebrate, presentToday, streaks, travelLine } from './today';
 export type { Celebration, CelebrationKind, TodayModel } from './today';
-export { countedRepList, countsForStreak, PERSONAL_BACKFILL_MS, phoneCountedReps, workoutDate, workoutFromRecord } from './workouts';
+export { countsForStreak, PERSONAL_BACKFILL_MS, workoutDate, workoutFromRecord } from './workouts';
+export { challengeCount, phoneCount, repVerdicts, serverCounts, setCount, type ServerCounts } from './counted';
 export type { Workout } from './workouts';
 export {
   GOAL_SYNC_KEY,

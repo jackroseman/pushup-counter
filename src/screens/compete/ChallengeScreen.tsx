@@ -7,6 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../../backend/supabase';
 import { useBackend } from '../../backend/BackendProvider';
 import { useIdentity } from '../../backend/IdentityProvider';
+import { didntCount } from '../../progress/counted';
 import { api } from '../../battles/api';
 import type { OpenChallenge } from '../../battles/openChallenges';
 import { rememberBattles, rememberedBattle } from '../../battles/battleCache';
@@ -424,7 +425,7 @@ export function ChallengeScreen({
         {cue.showClaimed && justPlayed ? (
           <Note
             title={`${justPlayed.counted} ${justPlayed.counted === 1 ? 'rep' : 'reps'} counted`}
-            text={justPlayed.reps > justPlayed.counted ? `${justPlayed.reps - justPlayed.counted} too shallow.` : undefined}
+            text={justPlayed.reps > justPlayed.counted ? `${didntCount(justPlayed.reps - justPlayed.counted)}.` : undefined}
           />
         ) : null}
         {cue.showPrompt ? (

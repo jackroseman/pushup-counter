@@ -60,7 +60,6 @@ describe('summarize', () => {
     index: 0,
     timestamp: 0,
     quality,
-    source: 'proximity',
     bottomDistance: null,
     topDistance: null,
     rangeOfMotion: rom,

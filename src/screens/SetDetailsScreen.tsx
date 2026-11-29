@@ -9,14 +9,17 @@ import { Card, FormSplitBar, IconButton, ListGroup, ListRow, SectionHeader, Stat
 /** Set details (frame 12): overall reps, time, pace and depth for one set. No rep-by-rep table. */
 export function SetDetailsScreen({
   record,
+  serverCount = null,
   onBack,
   onDelete,
 }: {
   record: SessionRecord;
+  /** The server's counted reps for this set, once it has the set. */
+  serverCount?: number | null;
   onBack: () => void;
   onDelete: () => void;
 }) {
-  const m = useMemo(() => setDetails(record), [record]);
+  const m = useMemo(() => setDetails(record, serverCount), [record, serverCount]);
   const confirmDelete = () =>
     Alert.alert('Delete this set?', "This can't be undone.", [
       { text: 'Cancel', style: 'cancel' },
@@ -39,6 +42,16 @@ export function SetDetailsScreen({
           <StatTile label="Time" value={m.time} size={28} compact />
           <StatTile label="Pace" value={m.pace} size={28} compact />
         </View>
+        {m.notCounted ? (
+          <Text variant="footnote" style={styles.missed}>
+            {m.notCounted}
+          </Text>
+        ) : null}
+        {m.afterUpload ? (
+          <Text variant="footnote" style={styles.missed}>
+            {m.afterUpload}
+          </Text>
+        ) : null}
         <SectionHeader title="Depth" />
         <Card>
           <View style={styles.depthHead}>
@@ -71,6 +84,7 @@ const styles = StyleSheet.create({
   scroll: { paddingBottom: 32 },
   date: { marginTop: 10 },
   tiles: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  missed: { marginTop: 8 },
   depthHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   split: { marginTop: 14 },
   paceLine: { marginTop: 6 },

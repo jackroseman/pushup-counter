@@ -2,7 +2,8 @@
  * View models for the post-set summary (frame 11, E4) and Set details (frame 12).
  * Pure (no React), unit-tested in __tests__/summaryModel.test.ts.
  */
-import { analyzeSet, type Rep, type SetAnalysis } from '../core';
+import { analyzeSet, type RepQuality, type RepVerdict, type SetAnalysis } from '../core';
+import { didntCount, repVerdicts } from './counted';
 import type { SessionRecord } from '../storage/history';
 import type { Celebration, TodayModel } from './today';
 import { formatSetDateTime } from './format';
@@ -77,10 +78,43 @@ export function todayCard(view: TodayModel): TodayCard {
   };
 }
 
-export function formSplit(reps: readonly Pick<Rep, 'quality'>[]): { full: number; good: number; shallow: number } {
+/** Full / Good / Shallow, as the server grades the reps (a rep with no depth reading has no grade). */
+export function formSplit(reps: readonly { quality: RepQuality | null }[]): { full: number; good: number; shallow: number } {
   const split = { full: 0, good: 0, shallow: 0 };
-  for (const r of reps) split[r.quality] += 1;
+  for (const r of reps) if (r.quality) split[r.quality] += 1;
   return split;
+}
+
+type Why = 'not deep enough' | 'too quick' | "didn't go down" | 'after the set ended' | "couldn't be checked";
+const WHY_ORDER: Why[] = ['not deep enough', 'too quick', "didn't go down", 'after the set ended', "couldn't be checked"];
+
+function why(v: RepVerdict): Why {
+  switch (v.reason) {
+    case 'below_count_threshold':
+      return 'not deep enough';
+    case 'faster_than_detector_allows':
+    case 'rep_too_short':
+      return 'too quick';
+    case 'bottom_above_top':
+      return "didn't go down";
+    case 'after_set_end':
+      return 'after the set ended';
+    case 'inferred_without_gap':
+    case 'not_in_trace':
+      return "couldn't be checked";
+    case null:
+      return v.quality === 'shallow' ? 'not deep enough' : "couldn't be checked";
+  }
+}
+
+/** "3 reps didn't count: 2 not deep enough, 1 too quick." Null when every rep counted. */
+export function notCountedLine(verdicts: readonly RepVerdict[]): string | null {
+  const missed = verdicts.filter((v) => !v.counts);
+  if (!missed.length) return null;
+  const by = new Map<Why, number>();
+  for (const v of missed) by.set(why(v), (by.get(why(v)) ?? 0) + 1);
+  const parts = WHY_ORDER.filter((w) => by.has(w)).map((w) => `${by.get(w)} ${w}`);
+  return `${didntCount(missed.length)}: ${parts.join(', ')}.`;
 }
 
 /** "2.1s" between reps; "–" when there aren't two reps. */
@@ -119,20 +153,30 @@ export interface SetDetailsModel {
   depthPct: string;
   depthCaption: string;
   split: { full: number; good: number; shallow: number };
+  /** Reps the phone didn't count, and why; null when all counted. */
+  notCounted: string | null;
+  /** The server counted fewer than the phone (for example after a review); null otherwise. */
+  afterUpload: string | null;
   paceSeries: number[];
   paceLine: string;
 }
 
-export function setDetails(record: SessionRecord, nowMs: number = Date.now(), timeZone?: string): SetDetailsModel {
+/** serverCount: the server's counted reps for this set, when it has the set. */
+export function setDetails(record: SessionRecord, serverCount: number | null = null, nowMs: number = Date.now(), timeZone?: string): SetDetailsModel {
   const a = analyzeSet(record.reps, record.startedAt, record.endedAt);
+  const verdicts = repVerdicts(record);
+  const phone = verdicts.filter((v) => v.counts).length;
+  const dropped = serverCount !== null && serverCount < phone ? phone - serverCount : 0;
   return {
     date: formatSetDateTime(record.startedAt, nowMs, timeZone),
-    reps: record.reps.length,
+    reps: serverCount ?? phone,
     time: setClock(setSeconds(record)),
     pace: paceText(a),
     depthPct: a.avgDepthPct === null ? '–' : `${a.avgDepthPct}%`,
     depthCaption: depthCaption(a),
-    split: formSplit(record.reps),
+    split: formSplit(verdicts),
+    notCounted: notCountedLine(verdicts),
+    afterUpload: dropped ? `${didntCount(dropped)} after upload.` : null,
     paceSeries: paceSeries(a),
     paceLine: paceLine(a),
   };

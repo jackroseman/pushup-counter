@@ -51,9 +51,8 @@ begin
   select * into c from public.detector_configs order by id desc limit 1;
   if c.id is null then
     insert into public.detector_configs (algorithm_version, floor_distance_m, full_ratio, good_ratio,
-        min_count_ratio, top_zone_ratio, min_rep_interval_ms, min_near_duration_ms, smoothing_window,
-        proximity_implies_full)
-    values (1, 0.08, 0.70, 0.45, 0.25, 0.85, 400, 0, 3, true) returning * into c;
+        min_count_ratio, top_zone_ratio, min_rep_interval_ms, smoothing_window)
+    values (1, 0.08, 0.70, 0.45, 0.25, 0.85, 400, 3) returning * into c;
   end if;
   v_n := 10 + floor(random() * 16)::int;                               -- 10..25 reps
   if b.duration_s is not null then v_n := least(v_n, floor((b.duration_s * 1000 - 500) / 1500.0)::int); end if;

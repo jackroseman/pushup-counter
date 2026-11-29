@@ -7,10 +7,6 @@ class PushupSensorsModule extends NativeModule<PushupSensorsModuleEvents> {
   isFaceTrackingSupported(): boolean {
     return false;
   }
-  async startProximity(): Promise<boolean> {
-    return false;
-  }
-  async stopProximity(): Promise<void> {}
   async startFaceDistance(_maxHz: number): Promise<boolean> {
     return false;
   }

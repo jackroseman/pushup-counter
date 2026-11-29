@@ -37,7 +37,6 @@ describe('RepDetector - depth counting (the only mode)', () => {
     }
     // ratios ~0.96 full, ~0.81 good, ~0.50 shallow, ~0.31 too shallow -> not counted
     expect(all.map((r) => r.quality)).toEqual(['full', 'good', 'shallow']);
-    expect(all.every((r) => r.source === 'depth')).toBe(true);
     expect(det.count).toBe(3);
   });
 
@@ -45,13 +44,6 @@ describe('RepDetector - depth counting (the only mode)', () => {
     const det = new RepDetector();
     const { reps } = feedFace(det, pushup(0.15), 0);
     expect(reps).toHaveLength(0);
-  });
-
-  it('proximity alone never counts a rep', () => {
-    const det = new RepDetector({}, cal);
-    det.onProximity(true, 0);
-    det.onProximity(false, 600);
-    expect(det.count).toBe(0);
   });
 
   it('records rep timing: descent, ascent, interval', () => {
@@ -91,57 +83,25 @@ describe('RepDetector - depth counting (the only mode)', () => {
   });
 });
 
-describe('RepDetector - proximity as a supporting signal', () => {
-  it('chest touch marks the rep Full and does not double count', () => {
+describe('RepDetector - no rep without a descent (#99)', () => {
+  it('a face that stays in the top zone never counts a rep, however long the set', () => {
     const det = new RepDetector({}, cal);
-    let { t } = feedFace(det, [...hold(TOP, 3), ...ramp(TOP, 0.26, 10)], 0); // ratio ~0.74 -> would be Good
-    det.onProximity(true, t);
-    ({ t } = feedFace(det, hold(0.26, 6), t));
-    det.onProximity(false, t);
-    const { reps } = feedFace(det, ramp(0.26, TOP, 10), t + DT);
-    expect(reps).toHaveLength(1);
-    expect(reps[0].quality).toBe('full');
-    expect(reps[0].proximityTouched).toBe(true);
-    expect(det.count).toBe(1);
-  });
-
-  it('face lost at the bottom + chest touch: counts as Full when the face comes back up', () => {
-    const det = new RepDetector({}, cal);
-    let { t } = feedFace(det, [...hold(TOP, 3), ...ramp(TOP, 0.4, 6)], 0); // shallow before losing the face
-    ({ t } = feedFace(det, [null, null], t));
-    det.onProximity(true, t);
-    ({ t } = feedFace(det, [null, null, null, null], t));
-    det.onProximity(false, t);
-    ({ t } = feedFace(det, [null], t));
-    const { reps } = feedFace(det, ramp(0.35, TOP, 8), t);
-    expect(reps).toHaveLength(1);
-    expect(reps[0].quality).toBe('full');
-    expect(reps[0].faceLostAtBottom).toBe(true);
-    expect(reps[0].depthRatio!).toBeGreaterThanOrEqual(0.9);
-    expect(reps[0].bottomAt).not.toBeNull();
-  });
-
-  it('waits for proximity to clear before completing (no lost rep)', () => {
-    const det = new RepDetector({}, cal);
-    let { t } = feedFace(det, [...hold(TOP, 3), ...ramp(TOP, 0.15, 10)], 0);
-    det.onProximity(true, t);
-    ({ t } = feedFace(det, ramp(0.15, TOP, 10), t)); // back at top while sensor still "near"
-    expect(det.count).toBe(0);
-    det.onProximity(false, t);
-    const { reps } = feedFace(det, hold(TOP, 2), t);
-    expect(reps).toHaveLength(1);
-  });
-
-  it('a short proximity glitch is ignored', () => {
-    const det = new RepDetector({}, cal);
-    let { t } = feedFace(det, [...hold(TOP, 3), ...ramp(TOP, 0.4, 10)], 0); // too shallow to count
-    det.onProximity(true, t);
-    det.onProximity(false, t + 20);
-    const { reps } = feedFace(det, ramp(0.4, TOP, 10), t + 40);
+    const jitter = Array.from({ length: 300 }, (_, i) => TOP - (i % 7) * 0.004); // within 3 cm of the top
+    const { reps } = feedFace(det, jitter, 0);
     expect(reps).toHaveLength(0);
   });
 
-  it('without proximity, losing the face at the bottom still counts once if deep enough', () => {
+  it('losing the face at the top and finding it at the top counts nothing', () => {
+    const det = new RepDetector({}, cal);
+    let { t } = feedFace(det, hold(TOP, 10), 0);
+    for (let i = 0; i < 5; i++) {
+      ({ t } = feedFace(det, Array<number | null>(20).fill(null), t)); // 660 ms gap, like a chest over the phone
+      ({ t } = feedFace(det, hold(TOP, 10), t));
+    }
+    expect(det.count).toBe(0);
+  });
+
+  it('losing the face at the bottom still counts once if deep enough', () => {
     const det = new RepDetector({}, cal);
     let { t } = feedFace(det, [...hold(TOP, 3), ...ramp(TOP, 0.24, 10)], 0); // ratio ~0.77 -> good
     ({ t } = feedFace(det, [null, null, null, null], t));

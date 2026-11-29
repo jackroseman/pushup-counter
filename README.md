@@ -319,9 +319,10 @@ By-hand commands and rollback steps are in [docs/RELEASING.md](docs/RELEASING.md
 ```
 modules/pushup-sensors (Swift)          src/core (pure TypeScript, unit-tested)
   ARKit face anchor  --{distance m,       RepDetector  --> Rep {quality, depthRatio, timing}
-    tracked, ts} @≤30 Hz-->               Calibrator   --> top distance (median of a 2 s hold)
-  UIDevice proximity --{near,ts}-->       TraceRecorder--> 10 Hz distance trace
-    (supporting signal only)              analysis     --> SetAnalysis (tempo, depth, …)
+    tracked, ts} @≤30 Hz-->               judgeSet     --> which reps count (same rule as the server)
+                                          Calibrator   --> top distance (median of a 2 s hold)
+                                          TraceRecorder--> 10 Hz distance trace
+                                          analysis     --> SetAnalysis (tempo, depth, …)
   Core Motion gravity --> tilt            TiltMonitor  --> ends the set if the phone isn't flat
 ```
 
@@ -336,27 +337,38 @@ modules/pushup-sensors (Swift)          src/core (pure TypeScript, unit-tested)
     the ARKit face mesh, not the camera image, and starts no second camera session.
   * `isFaceTrackingSupported()`: `ARFaceTrackingConfiguration.isSupported`. If it
     returns false, or the camera is denied, the app says it can't count.
-  * `startProximity()` / `stopProximity()`: emit `onProximityChange`. Optional, never
-    counts a rep on its own.
   * Gravity / tilt: Core Motion samples, used to require a flat phone and to end the
     set if it is picked up.
   * `enablePlaybackAudioSession()`: spoken counts can be heard with the silent switch
     on.
 * **Rep detection** (`src/core/repDetector.ts`) is a depth state machine:
   * Distances are smoothed with a 3-sample median.
-    `ratio = (top − d) / (top − floor)`, where `floor` is 8 cm.
-  * **top**: ratio ≤ 0.20. **down**: you leave the top zone (that moment is the rep
-    start). **bottom reached**: ratio ≥ 0.30. **counted**: you return to the top zone.
-    A dip that never reaches 0.30 is discarded. Reps closer than 400 ms apart are
+    `ratio = (top − d) / (top − bottom)`, where `top` is your calibrated distance and
+    `bottom` is 17.8 cm (7.0 in), the face-anchor distance where ARKit stops tracking for
+    everyone (RFC 0002).
+  * **top**: ratio ≤ 0.25. **down**: you leave the top zone (that moment is the rep
+    start). **bottom reached**: ratio ≥ 0.40. **counted**: you return to the top zone.
+    A dip that never reaches 0.40 is discarded. Reps closer than 400 ms apart are
     ignored.
-  * Scoring by the deepest tracked ratio: ≥ 0.70 **Full**, ≥ 0.45 **Good**, otherwise
+  * Scoring by the deepest tracked ratio: ≥ 0.90 **Full**, ≥ 0.70 **Good**, otherwise
     **Too shallow**.
-  * Proximity only supports counting. A chest touch (near for ≥ 80 ms) during a cycle
-    marks the rep as Full. It also covers ARKit losing your face when you are very
-    close: losing the face at the bottom plus a touch gives a Full rep. Losing it
-    without a touch is scored by the last depth tracked before losing it.
+  * Tracking gaps. ARKit often loses your face near the bottom and finds it again near
+    the top. Losing it after a steady descent counts as the bottom, and the last raw
+    distance before the loss is the rep's depth, so it can be Full. A rep whose face was
+    lost earlier on the way down (heading toward the phone, gap 200 ms to 2.5 s, back at
+    the top without going deeper) still counts, as **Good**, and is saved with
+    `depthInferred`. The database checks that the trace shows the gap.
   * Timing per rep: `descentMs` (bottom − start), `ascentMs` (completion − bottom),
     `intervalMs` (completion − previous completion).
+* **Which reps count** (`src/core/counting.ts`): a rep counts when it is Good or Full and
+  passes the server's plausibility checks (too quick, after the set ended, never went
+  down, not deep enough, a gap rep without a gap in the trace, and on a challenge set a
+  bottom that isn't in the trace). `judgeSet` is the phone's copy of the database's
+  `rep_metrics` rule, the one rule the app duplicates (RFC 0002). The live count, the
+  set summary, Recent and All Sets use it, and show the server's number once it has the
+  set. Shared fixtures (`supabase/tests/fixtures/counting.json`) run through both copies
+  in CI. The counting settings are bundled in `src/core/detectorConfig.json`; CI checks
+  them against the newest `detector_configs` row.
 * **Guided calibration** (`src/core/guidance.ts`): `evaluatePose` checks face,
   distance, centering and head angle and picks one hint; `HoldTracker` fills a 2 s
   hold only while the distance stays steady; `CalibrationGuide` runs the `Calibrator`
@@ -369,7 +381,8 @@ modules/pushup-sensors (Swift)          src/core (pure TypeScript, unit-tested)
   the count is spoken. There are no haptics.
 
 Saved with each set (`SessionRecord`): the reps (timestamps, depth, quality, timing),
-and a distance **trace** downsampled to 10 Hz. Metrics are recomputed from that data
+a distance **trace** downsampled to 10 Hz (every bucket of a tracking gap is `null`), and
+`faceSampleHz`, the face samples per second received while counting. Metrics are recomputed from that data
 when a set is opened (`src/core/analysis.ts`), so older sets still open.
 
 ---
@@ -411,8 +424,6 @@ __tests__/                    Jest tests
 * ARKit face tracking is designed for faces roughly 20 cm–1 m away, and very close to
   the phone it often loses the face (handled as described above). Lighting, beards,
   hats and glasses can all affect it. Keep your face over the phone.
-* If your chest triggers the proximity sensor, iOS blanks the screen until you push up.
-  The app keeps counting, and can still speak the count.
 * The camera is used only on the device to estimate distance. No images are saved or
   uploaded.
 * Settings from older versions are migrated: the removed "Depth-only counting,"

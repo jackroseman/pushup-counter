@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { DayGroup, RangeChart, SetRange, groupByDay, rangeChart } from '../progress/allSets';
+import type { ServerCounts } from '../progress/counted';
 import { SessionRecord } from '../storage/history';
 import { Card, EmptyState, Icon, ListGroup, Pill, SectionHeader, Segmented, Text, color, gutter } from '../ui';
 
@@ -67,6 +68,7 @@ export function AllSetsScreen({
   records,
   now,
   timeZone,
+  server = null,
   onOpen,
   onStart,
 }: {
@@ -74,6 +76,8 @@ export function AllSetsScreen({
   records: SessionRecord[] | null;
   now: number;
   timeZone: string;
+  /** The server's counted reps for the sets it has; the rest use the phone's count. */
+  server?: ServerCounts | null;
   onOpen: (r: SessionRecord) => void;
   onStart: () => void;
 }) {
@@ -94,8 +98,8 @@ export function AllSetsScreen({
       </View>
     );
   }
-  const chart = rangeChart(records, range, now, timeZone);
-  const days = groupByDay(records, now, timeZone);
+  const chart = rangeChart(records, range, now, timeZone, server);
+  const days = groupByDay(records, now, timeZone, server);
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
       <Segmented options={RANGES} value={range} onChange={setRange} style={styles.segmented} />

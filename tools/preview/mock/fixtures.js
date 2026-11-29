@@ -33,9 +33,9 @@ function makeSet(rand, start, reps, endReason = 'user') {
     const bottomAt = t + descent;
     t = bottomAt + ascent;
     list.push({
-      index: i, timestamp: t, quality, source: 'depth', bottomDistance: 0.12, topDistance: 0.42,
+      index: i, timestamp: t, quality, bottomDistance: 0.12, topDistance: 0.42,
       rangeOfMotion: 0.3 * ratio, depthRatio: ratio, faceLostAtBottom: false, startedAt, bottomAt,
-      descentMs: descent, ascentMs: ascent, intervalMs: i > 1 ? descent + ascent + 150 : null, proximityTouched: false,
+      descentMs: descent, ascentMs: ascent, intervalMs: i > 1 ? descent + ascent + 150 : null,
     });
     t += 150;
   }

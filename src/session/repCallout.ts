@@ -1,10 +1,12 @@
-import { qualityLabel, type RepQuality } from '../core';
+import { qualityLabel, type RepVerdict } from '../core';
 
 /**
- * What is said after each rep. With Count out loud on (Settings): the number, plus the quality
- * when the rep wasn't full ("5, shallow"). Off: nothing.
+ * What is said after each rep, with Count out loud on (Settings). A rep that counts: the new count,
+ * plus the grade when it wasn't Full ("5, good"). A Shallow rep doesn't count: just "shallow". A
+ * rep that fails another check says nothing. Off: nothing.
  */
-export function repCallout(rep: { index: number; quality: RepQuality }, countOutLoud: boolean): string | null {
-  if (!countOutLoud) return null;
-  return rep.quality === 'full' ? String(rep.index) : `${rep.index}, ${qualityLabel(rep.quality).toLowerCase()}`;
+export function repCallout(verdict: Pick<RepVerdict, 'quality' | 'counts'> | null, count: number, countOutLoud: boolean): string | null {
+  if (!countOutLoud || !verdict?.quality) return null;
+  if (verdict.counts) return verdict.quality === 'full' ? String(count) : `${count}, ${qualityLabel(verdict.quality).toLowerCase()}`;
+  return verdict.quality === 'shallow' ? 'shallow' : null;
 }

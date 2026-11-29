@@ -5,7 +5,6 @@ function rep(index: number, timestamp: number, depth: number | null, opts: Parti
     index,
     timestamp,
     quality: depth === null ? 'full' : depth >= 0.7 ? 'full' : depth >= 0.45 ? 'good' : 'shallow',
-    source: 'depth',
     bottomDistance: null,
     topDistance: null,
     rangeOfMotion: null,
@@ -81,7 +80,7 @@ describe('analyzeSet', () => {
   });
 
   it('older sets without timing: intervals from timestamps, rep times fall back to intervals', () => {
-    const old = analyzeSet([rep(1, 1000, null, { source: 'proximity' }), rep(2, 2500, null), rep(3, 4500, null)], 0, 5000);
+    const old = analyzeSet([rep(1, 1000, null), rep(2, 2500, null), rep(3, 4500, null)], 0, 5000);
     expect(old.intervals.map((x) => x.value)).toEqual([1.5, 2]);
     expect(old.avgDescentSec).toBeNull();
     expect(old.avgDepthPct).toBeNull();
@@ -123,5 +122,46 @@ describe('TraceRecorder', () => {
     expect(pts.length).toBeLessThanOrEqual(10);
     expect(rec.resolutionMs).toBeGreaterThan(100);
     expect(pts.every(([, d]) => d === 0.5)).toBe(true);
+  });
+
+  it('writes a null for every bucket of a gap, in time order', () => {
+    const rec = new TraceRecorder(0);
+    rec.add(0.3, 0);
+    rec.add(0.25, 50);
+    rec.add(null, 100); // the native module sends one untracked sample, then nothing
+    rec.add(0.45, 800);
+    const pts = rec.finish();
+    expect(pts.map(([t]) => t)).toEqual([0, 100, 200, 300, 400, 500, 600, 700, 800]);
+    expect(pts.slice(1, 8).every(([, d]) => d === null)).toBe(true);
+    expect(pts[8][1]).toBe(0.45);
+  });
+
+  it('does not invent a gap when tracked samples skip a bucket', () => {
+    const rec = new TraceRecorder(0);
+    rec.add(0.3, 0);
+    rec.add(0.3, 350);
+    expect(rec.finish()).toEqual([
+      [0, 0.3],
+      [300, 0.3],
+    ]);
+  });
+
+  it('keeps gaps as null when a long trace is downsampled', () => {
+    const rec = new TraceRecorder(0, { bucketMs: 100, maxPoints: 10 });
+    for (let t = 0; t < 1000; t += 50) rec.add(0.5, t);
+    rec.add(null, 1000);
+    rec.add(0.5, 2000);
+    const pts = rec.finish();
+    expect(rec.resolutionMs).toBeGreaterThan(100);
+    expect(pts.some(([, d]) => d === null)).toBe(true);
+    expect(pts.map(([t]) => t)).toEqual([...pts.map(([t]) => t)].sort((x, y) => x - y));
+  });
+
+  it('measures the face sample rate over the set', () => {
+    const rec = new TraceRecorder(0);
+    for (let t = 0; t < 2000; t += 50) rec.add(t === 1000 ? null : 0.5, t);
+    expect(rec.sampleHz(2000)).toBe(20);
+    expect(new TraceRecorder(0).sampleHz(2000)).toBeNull();
+    expect(rec.sampleHz(500)).toBeNull();
   });
 });

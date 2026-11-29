@@ -9,7 +9,7 @@ import { useIdentity } from '../../backend/IdentityProvider';
 import { isAppleSignInAvailable, signInWithApple } from '../../backend/auth';
 import { historyStore } from '../../session/useSession';
 import { deviceTimeZone } from '../../backend/profile';
-import { REFRESH_FAILED, buildProgress, goalForDate, localDate, mergeWorkouts, signedInViews, workoutFromRecord } from '../../progress';
+import { REFRESH_FAILED, buildProgress, goalForDate, localDate, mergeWorkouts, serverCounts, setCount, signedInViews, workoutFromRecord } from '../../progress';
 import { formatSinceMonth } from '../../progress/format';
 import { buildYou } from '../../progress/you';
 import type { SessionRecord } from '../../storage/history';
@@ -67,13 +67,14 @@ export function YouRoute({ navigation, route }: TabProps<'You'>) {
   const doc = session && remote.doc && remote.status === 'ready' ? remote.doc : null;
   const view = doc ? signedInViews(doc, workouts).progress : buildProgress({ workouts, enrollments, today, timeZone: zone, storedCount: records.length });
   const merged = doc ? mergeWorkouts(doc.sets, workouts).workouts : workouts;
+  const server = doc ? serverCounts(doc.sets) : null;
   const lifetimeReps = merged.reduce((sum, w) => sum + w.countedReps, 0);
   const model = buildYou({
     view,
     lifetimeReps,
     setCount: merged.length,
     hasGoal: goalForDate(enrollments, today) != null,
-    recent: records.map((r) => ({ id: r.id, startedAt: r.startedAt, reps: workoutFromRecord(r).countedReps })),
+    recent: records.map((r) => ({ id: r.id, startedAt: r.startedAt, reps: setCount(r, server) })),
     nowMs,
     timeZone: zone,
   });

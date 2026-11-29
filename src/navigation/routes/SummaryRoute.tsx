@@ -9,7 +9,7 @@ import { useIdentity } from '../../backend/IdentityProvider';
 import { summaryChallengeOffer } from '../../battles/challengeFromSet';
 import { historyStore } from '../../session/useSession';
 import { deviceTimeZone } from '../../backend/profile';
-import { Celebration, buildToday, celebrate, localDate, mergeWorkouts, signedInViews, workoutFromRecord } from '../../progress';
+import { Celebration, buildToday, celebrate, localDate, mergeWorkouts, phoneCount, signedInViews, workoutFromRecord } from '../../progress';
 import { TodayCard, todayCard } from '../../progress/summaryModel';
 import { useAppState } from '../appState';
 import { Frame } from '../frame';
@@ -57,6 +57,7 @@ export function SummaryRoute({ navigation, route }: Props<'Summary'>) {
       <Frame kind="bare">
         <SetDetailsScreen
           record={record}
+          serverCount={signedIn ? (doc?.sets.find((s) => s.clientSetId === record.id)?.countedReps ?? null) : null}
           onBack={() => navigation.goBack()}
           onDelete={() => {
             deleteSet(record)
@@ -73,7 +74,7 @@ export function SummaryRoute({ navigation, route }: Props<'Summary'>) {
   if (record.endReason === 'tilt') {
     return (
       <Frame kind="bare">
-        <SetEndedScreen reps={record.reps.length} onAgain={() => navigation.replace('Session')} onDone={() => navigation.popToTop()} />
+        <SetEndedScreen reps={phoneCount(record)} onAgain={() => navigation.replace('Session')} onDone={() => navigation.popToTop()} />
       </Frame>
     );
   }

@@ -228,11 +228,13 @@ If App Review rejects the update, the fallback is not to turn email/password bac
 
 Guideline 2.1 also asks for a demo account or a fully featured demo mode when there are account-based features. Because the only method is Sign in with Apple, we cannot hand Review a stored email and password (RFC 0003 turns that method off). The review notes should tell them to use Sign in with Apple.
 
+[RFC 0005](https://github.com/jackroseman/pushup-counter/pull/106) (App Store launch, [#104](https://github.com/jackroseman/pushup-counter/issues/104)) flags required login as a Guideline 5.1.1(v) risk. Today's TestFlight review notes say no account is needed, which is the safer reading while counting still works signed out. Once this RFC ships, the store submission will need a demo account and rewritten review notes explaining that the account powers core features (challenges, friends, and cross-device history).
+
 ### Account deletion (5.1.1(v) second sentence)
 
 This is already in the app. Settings → Delete account runs `delete_my_account`, after a system confirmation: "This permanently deletes your profile, friends, backed-up sets and challenge entries. Sets saved on this phone stay here. This cannot be undone." Apple's [account deletion guidance](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion/) says the option must be easy to find in the app and must delete the account and associated personal data, not only deactivate it. The current Settings row meets that.
 
-One known gap: `docs/battles/ARCHITECTURE.md` notes that Apple asks apps using Sign in with Apple to revoke the Apple user token on deletion, which needs an Apple client secret in a server function, and that is not done yet. Requiring an account makes this more important. See question 5.
+One known gap: `docs/battles/ARCHITECTURE.md` notes that Apple asks apps using Sign in with Apple to revoke the Apple user token on deletion, which needs an Apple client secret in a server function, and that is not done yet. Requiring an account makes this more important. Token revocation is tracked separately as [#107](https://github.com/jackroseman/pushup-counter/issues/107) and is not part of this RFC's implementation.
 
 ## Data model and RPC/view changes
 
@@ -270,7 +272,7 @@ No new database tests are required, because no rule moves into SQL. Existing tes
 - **OTA-safe. No native build.** Sign in with Apple, the entitlement, and `expo-apple-authentication` are already in the current iOS build. This work changes JavaScript screens, navigation, and tests only. The native fingerprint does not change. Do not start a build unless Sunny asks for one.
 - App versions that have not received the update can still run signed out. Once the update is applied, the next launch gates them as described. Local history in AsyncStorage is unchanged, and sync uploads it after sign-in.
 - Implementation should go out on Pushup Dev's default channel first, for a signed-in test pass, including: first-run sign-in, cancel and retry, username required, invite link, challenge link, an existing local history that uploads, sign out, and delete account (on a throwaway account).
-- Before the production release, add App Review notes with the 5.1.1(v) justification above and instructions to use Sign in with Apple. Confirm Delete account is still visible in Settings.
+- Before the production release, add App Review notes with the 5.1.1(v) justification above and instructions to use Sign in with Apple, and provide a demo account as RFC 0005 / [#104](https://github.com/jackroseman/pushup-counter/issues/104) / [PR #106](https://github.com/jackroseman/pushup-counter/pull/106) requires. Confirm Delete account is still visible in Settings.
 
 ## Alternatives
 
@@ -283,25 +285,7 @@ The proposal is preferred because it matches the decision, makes account creatio
 
 ## Open questions
 
-1. **Where does the required Sign in with Apple step sit on first launch?**
-   - Options: (a) Welcome is the sign-in screen, native button as the only action, then required username, then goal, then How it works; (b) keep Get started on Welcome, and require Sign in with Apple after How it works, before Today; (c) Welcome stays a pitch with Get started, then a separate "Create your account" screen before goal.
-   - Recommended: (a). The current "I already have an account" wording is the confusion. If an account is required, that should be obvious on the first screen, using Apple's own button, which both creates the account and signs a returning person in.
-
-2. **What happens to existing signed-out installs?**
-   - Options: (a) on the next launch, show Sign in to continue, with no skip, and upload local sets after sign-in; (b) let them keep using the app signed out until they open Compete or an invite; (c) show a soft prompt first and only require sign-in in a later release.
-   - Recommended: (a). The decision was that every user has an account before using the app. Sync already uploads sets saved on the phone. (b) and (c) leave a signed-out mode in the product.
-
-3. **Can someone skip Pick a username and do it later?**
-   - Options: (a) no, it is required and has no Back; if they quit mid-way, the next launch returns to this screen; (b) keep today's Back and prompt again from Today / Compete.
-   - Recommended: (a). (b) is how the earlier auth-without-profile gap happened.
-
-4. **If a friend invite opened the app, when does the add-friend sheet appear?**
-   - Options: (a) after username and any remaining onboarding, over Today, as `finish()` does today; (b) immediately after username, then goal and How it works if needed.
-   - Recommended: (a). Welcome already showed who invited them. Finishing setup first keeps one order for every first run; the pending invite is then redeemed from the same sheet we already have.
-
-5. **Should the implementation also revoke the Sign in with Apple token when someone deletes their account?**
-   - Options: (a) yes, include it in the implementation, with the Apple client secret in a server function; (b) leave it as a follow-up issue, since in-app deletion already satisfies the "offer account deletion within the app" rule.
-   - Recommended: (b) for this feature, and file the follow-up so it is not forgotten. Token revocation needs Apple secrets on the server and is a separate piece of work from the onboarding gate. It becomes more important once every user has an account, but it should not block requiring sign-in.
+None. All five questions were answered on Nov 29, 2026; see the decision log.
 
 ## Decision log
 
@@ -309,3 +293,8 @@ The proposal is preferred because it matches the decision, makes account creatio
 | --- | --- | --- |
 | 2026-11-29 | Require account creation (Sign in with Apple) during onboarding, instead of only clarifying the optional flow. Logged on [#100](https://github.com/jackroseman/pushup-counter/issues/100). | Sunny |
 | 2026-11-29 | Sign in with Apple is the only sign-in method. See RFC 0003 / [#102](https://github.com/jackroseman/pushup-counter/issues/102) / [#103](https://github.com/jackroseman/pushup-counter/pull/103). | Sunny |
+| 2026-11-29 | Q1: Welcome is the sign-in screen. The only action is the native Sign in with Apple button, then required username, then goal, then How it works. (Sunny agreed with recommendation a.) | Sunny |
+| 2026-11-29 | Q2: Existing signed-out installs see Sign in to continue on the next launch, with no skip. Local sets upload after sign-in. (Sunny agreed with recommendation a.) | Sunny |
+| 2026-11-29 | Q3: Pick a username is required and has no Back. If someone quits mid-way, the next launch returns to this screen. (Sunny agreed with recommendation a.) | Sunny |
+| 2026-11-29 | Q4: After a friend invite, the add-friend sheet opens over Today, after username and any remaining onboarding, as `finish()` does today. (Sunny agreed with recommendation a.) | Sunny |
+| 2026-11-29 | Q5: Do not include Sign in with Apple token revocation in this implementation. File it as a follow-up: [#107](https://github.com/jackroseman/pushup-counter/issues/107). In-app `delete_my_account` already meets the 5.1.1(v) deletion rule. (Sunny agreed with recommendation b.) | Sunny |

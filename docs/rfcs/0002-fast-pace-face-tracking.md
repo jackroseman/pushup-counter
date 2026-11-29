@@ -17,8 +17,8 @@ This RFC is about making push-up counting more reliable. Issue #82 started as "f
 
 1. **Count through a short tracking gap** (the original bug). The rep detector only counts a rep if a *tracked* sample reached the count depth, so a fast rep whose face is lost early gets thrown away. The detector would count it when the face was clearly heading down and comes back at the top, and the database records that the depth was inferred.
 2. **Score on the face anchor's distance (the core).** Face tracking stops at about 7 in (17–18 cm) for every tester, but today's scale runs to a 0.08 m (3.1 in) floor the phone never reaches. Sunny confirmed that scoring is based on the face anchor's distance, so the scale would run from each set's calibrated top to a shared reachable anchor bottom of 7.0 in (17.8 cm). A loss near that limit can count as a bottom. It is one new `detector_configs` row, with no build.
-3. **Show short gaps honestly on the live chart.** Today the line breaks when the face is lost, so a set like Brett's looks like straight down-slopes instead of a wave. A dashed segment would join the last tracked point to the return without pretending the phone saw that part.
-This work stays on face tracking. It ships over the air: the scoring scale, gap counting, and the dashed chart. There is no TrueDepth path, no spike, and no head-pose log. A native sample-rate fix is not planned here; phase 1 records `face_sample_hz`, and a later build can fix the throttle if that rate is low, with Sunny's OK. See "Plan."
+
+This work stays on face tracking. It ships over the air: the scoring scale and gap counting. There is no TrueDepth path, no spike, no head-pose log, and no change to how the live chart draws gaps. A native sample-rate fix is not planned here; phase 1 records `face_sample_hz`, and a later build can fix the throttle if that rate is low, with Sunny's OK. See "Plan."
 
 ## Problem and evidence
 
@@ -79,7 +79,7 @@ Two read-only analyses of stored traces, with the full tables in [Appendix A: tr
 - The fast reps counted because the face was lost late (last tracked 6.9–9.1 in / 17.5–23.1 cm, past the 13.9 in / 35.2 cm count line), not early like Jesse's misses. Pace alone is not the problem; *where* tracking drops is.
 - Slow reps graded Full (71–75%) and fast reps Good (61–66%) because of how close tracking got, not whether the nose touched. On the proposed anchor scale (7.0 in bottom, Full 0.90, Good 0.70), the same split holds: the five slow reps stay Full (0.95–1.01) and the six fast reps stay Good (0.82–0.89).
 
-**Case study: Brett's 25-rep production set (10:28 AM Eastern, same morning, set `e1cbb1aa`, app 1.3.0).** Full tables are in [Appendix A](0002-appendix-a-trace-evidence.md#case-study-bretts-25-rep-set-production-2026-11-28). Sunny sent a photo, taken when the count was 11, in which the live depth chart looked like straight down-slopes instead of a sine wave and seemed only to catch the top. Brett then finished 25 reps in 33.5 s, all counted (15 Full, 10 Good). The face was unseen for 11.9 s (35% of the set). On reps 1–19, the face was lost late, at 7.0–8.8 in (17.8–22.4 cm), and found again at the top, 22.7–24.5 in (57.7–62.2 cm), after 600–800 ms — the same pattern as Sunny's fast reps, not Jesse's early losses. That is what the chart was drawing: only the descent, then a break, then the next stroke starting at the top, because the ascent was not seen. The chart already breaks the line on a gap (`linePath` in `src/components/charts.tsx`); it is not connecting across the missing part. A dashed segment (open question 2) would make that honest. In the same set, reps 20–24 kept the face through the bottom, so Brett's losses are not a fixed device limit; head angle or phone placement can change mid-set. Closest tracked point: 7.0 in (17.8 cm). Calibrated top: 21.0 in (53.3 cm). A short 5-rep set two minutes earlier (`862dc49e`) shows the same late-loss pattern.
+**Case study: Brett's 25-rep production set (10:28 AM Eastern, same morning, set `e1cbb1aa`, app 1.3.0).** Full tables are in [Appendix A](0002-appendix-a-trace-evidence.md#case-study-bretts-25-rep-set-production-2026-11-28). Sunny sent a photo, taken when the count was 11, in which the live depth chart looked like straight down-slopes instead of a sine wave and seemed only to catch the top. Brett then finished 25 reps in 33.5 s, all counted (15 Full, 10 Good). The face was unseen for 11.9 s (35% of the set). On reps 1–19, the face was lost late, at 7.0–8.8 in (17.8–22.4 cm), and found again at the top, 22.7–24.5 in (57.7–62.2 cm), after 600–800 ms — the same pattern as Sunny's fast reps, not Jesse's early losses. That is what the chart was drawing: only the descent, then a break, then the next stroke starting at the top, because the ascent was not seen. The chart already breaks the line on a gap (`linePath` in `src/components/charts.tsx`); it is not connecting across the missing part. This RFC does not change how those gaps are drawn. In the same set, reps 20–24 kept the face through the bottom, so Brett's losses are not a fixed device limit; head angle or phone placement can change mid-set. Closest tracked point: 7.0 in (17.8 cm). Calibrated top: 21.0 in (53.3 cm). A short 5-rep set two minutes earlier (`862dc49e`) shows the same late-loss pattern.
 
 
 ## Goals and non-goals
@@ -90,13 +90,12 @@ Two read-only analyses of stored traces, with the full tables in [Appendix A: tr
 - No new reps from losing the face at the top, from covering the camera, or from long pauses.
 - The database knows which reps were counted through a gap and decides how they score in challenges. The phone does not decide scoring.
 - Traces record gaps fully and the real sample rate, so we can check fast sets from data instead of guessing.
-- The live chart shows a short gap as part of the rep, not a broken line.
 - Scoring stated in face-anchor terms: each person's calibrated top down to a shared reachable anchor bottom.
 
 **Non-goals**
 
 - Replacing ARKit face tracking. This plan stays on the face-anchor signal the app already uses.
-- Changing the minimum rep interval. In these traces the tops between reps always come back into the top zone, and the 400 ms debounce never blocks a real rep at these paces. The scoring scale (proposal section 5) does change the depth thresholds, as one new `detector_configs` row (open question 4).
+- Changing the minimum rep interval. In these traces the tops between reps always come back into the top zone, and the 400 ms debounce never blocks a real rep at these paces. The scoring scale (proposal section 5) does change the depth thresholds, as one new `detector_configs` row (open question 3).
 - Re-scoring past sets or frozen challenge results.
 - Recording the device model (a separate privacy and product question).
 - A coaching feature that tells people to slow down.
@@ -108,11 +107,11 @@ Two read-only analyses of stored traces, with the full tables in [Appendix A: tr
 The set screen looks the same. The changes are in behavior:
 
 - **Counting.** Fast reps that lose the face partway down now count, with the same spoken count and the same count roll as any other rep. No new copy.
-- **Live chart.** When tracking drops for a short time during a rep (proposed: up to 1 s), the chart joins the last tracked point to the point where tracking returns with a **dashed** segment in the same color, instead of leaving a gap. Longer gaps, and gaps while at the top, still show as a break. Nothing is labeled. The dashed segment simply shows that the phone did not see that part. (Open question 2.)
+- **Live chart.** Unchanged. The line still breaks when the face is lost.
 - **"Can't see your face" caption.** Unchanged. It still follows tracking sample by sample.
 - **After the set.** Summary, set details, and history show these reps like any other. Their quality label comes from the same rule the database uses (open question 1).
 
-No mockup is included. The only visual change is a dashed segment on the live chart (and on the stored-set chart), using the existing chart color from the [style guide](../rebrand/).
+No mockup is included. There is no visual change to the set screen.
 
 ## Proposal
 
@@ -194,7 +193,7 @@ Sunny's slow nose-touch reps (recorded bottoms 6.9–7.6 in) stay Full. His fast
 
 On Brett's 25-rep set (top 21.0 in / 53.3 cm), Full sits at 8.4 in (21.3 cm), almost the same as today's 8.5 in (21.6 cm), which is why that set stays 15 Full / 10 Good. Count sits at 15.4 in (39.1 cm). His short 5-rep set's fourth rep, with a recorded bottom of 13.1 in, grades Shallow (0.63).
 
-This ships with phase 1 as one new `detector_configs` row (open question 4). Past sets keep the row they were scored under.
+This ships with phase 1 as one new `detector_configs` row (open question 3). Past sets keep the row they were scored under.
 
 ### Where the logic lives
 
@@ -218,7 +217,7 @@ No change to `set_traces`. It already allows `null` elements, and filling every 
 ## How to validate phase 1 against fast-set traces
 
 1. **Replay tool.** Add a small script under `tools/` that reads `set_traces` and `reps` from **staging** (read-only, anonymous key plus a signed-in test user, or a read-only role) and replays each trace through the old and new detector. It reports, per set: reps counted then, reps counted now, inferred reps, and dips with a gap and no rep. Replaying 10 Hz bucket means is an approximation of the live 30 Hz stream, so it is a screen, not proof.
-2. **Fixtures.** Check in anonymized copies of a few traces (no user or set ids): Jesse's three sets, plus one clean fast set each from Sunny and Aaron as "must not change" controls. Jest replays them. (Open question 3.)
+2. **Fixtures.** Check in anonymized copies of a few traces (no user or set ids): Jesse's three sets, plus one clean fast set each from Sunny and Aaron as "must not change" controls. Jest replays them. (Open question 2.)
 3. **Acceptance on the replay:**
    - Jesse's three early-loss dips at 13.6 s (`72e6ab3d`), 3.9 s (`6cdd7f95`), and 12.0 s (`667c9bea`) count.
    - Aaron's and Lizzy's sets count exactly what they counted before. Across all 47 sets, every new rep sits on a dip with a tracking gap.
@@ -264,12 +263,12 @@ The coverage check already requires a real test for `rep_metrics` and `set_metri
 
 This RFC is one over-the-air phase. No new native build is planned.
 
-1. **Over the air (JavaScript, a migration, and a config row):** gap bridging and raw-sample depth (proposal sections 1–3), the dashed live chart, and the **anchor-based scoring scale** (section 5, the core), with the 7.0 in bottom and the thresholds in open question 4, as one new `detector_configs` row.
+1. **Over the air (JavaScript, a migration, and a config row):** gap bridging and raw-sample depth (proposal sections 1–3), and the **anchor-based scoring scale** (section 5, the core), with the 7.0 in bottom and the thresholds in open question 3, as one new `detector_configs` row.
 2. **A native sample-rate fix is not part of this RFC.** Proposal section 4 explains when it would still make sense later: only if `face_sample_hz` is well below 30 Hz and fast sets still miss reps, and only with Sunny's OK.
 
 ## Rollout and migration
 
-- **Phase 1 is OTA-safe.** The detector, trace, chart, and payload changes are JavaScript only. The native fingerprint does not change, so production (`runtimeVersion` policy `appVersion`) and dev builds can receive it as an update.
+- **Phase 1 is OTA-safe.** The detector, trace, and payload changes are JavaScript only. The native fingerprint does not change, so production (`runtimeVersion` policy `appVersion`) and dev builds can receive it as an update.
 - The migration lands on staging when the work merges to `dev`, and on production when the release merges to `main`. Ship the migration in the same release as, or before, the app update. `submit_set` reads reps by named fields and ignores unknown keys, so an app that sends `depthInferred` before the column exists does not fail; the flag would just be lost.
 - Older app versions keep detector version 2 and send neither field, and their reps score exactly as today.
 - **The anchor scale (phase 1)** is a new `detector_configs` row used by new sets. Old sets keep the row they were scored under, and the app version that sends a detector version picks the row, so nothing is re-graded.
@@ -283,6 +282,7 @@ This RFC is one over-the-air phase. No new native build is planned.
 - **Native sample-rate fix first.** It may help, but it needs a build, and nothing yet shows the rate is the cause. Measure first (phase 1). It is not a planned build in this RFC.
 - **TrueDepth raw depth, as a hybrid with the face mesh, plus a throwaway spike to measure it.** Researched earlier in this RFC. Sunny cut it: "I don't think we need truedepth anymore." The plan is face tracking only.
 - **Head-pose logging** (a diagnostic table of the anchor's 3D position and tilt with the trace, to test the chin-tuck theory). Considered earlier in this RFC. Sunny cut it: "We can skip head position logging then."
+- **A dashed segment on the live chart across short tracking gaps.** Considered earlier in this RFC so a set like Brett's would read as a wave instead of broken down-slopes. Sunny cut it: "the dotted line I don't really care about."
 - **A set replay screen.** Considered and cut: it is not core to the app. Counting reliability does not need it.
 - **Do nothing.** Fast reps keep getting dropped for some testers, and challenges can be lost on reps they did.
 
@@ -291,13 +291,10 @@ This RFC is one over-the-air phase. No new native build is planned.
 1. **How should a rep counted through a tracking gap score?** The phone did not see the bottom. Challenges default to a minimum quality of Good.
    - Options: Good (counts everywhere, including challenges that need Good); Shallow (counts in totals, not in challenges that need Good); counts in personal totals only, never in challenges
    - Recommended: Good. Jesse's missed reps were full-speed reps that came all the way back up, and the database can tighten the rule later for new results, because quality is computed at query time.
-2. **How should the live chart show a short tracking gap during a rep?**
-   - Options: keep the break; dashed segment across gaps up to 1 s; solid interpolated line
-   - Recommended: dashed segment, so the line no longer "skips" without pretending the phone saw that part
-3. **Can we check in anonymized copies of Jesse's traces as test fixtures?** They contain only times and distances, with user and set ids removed.
+2. **Can we check in anonymized copies of Jesse's traces as test fixtures?** They contain only times and distances, with user and set ids removed.
    - Options: yes, anonymized; synthetic traces only
    - Recommended: yes, anonymized. Real fast-set traces are the best regression test for this bug.
-4. **Adopt a 7.0 in (17.8 cm) shared anchor bottom and these thresholds, shipping with phase 1 as one new `detector_configs` row?** Scoring is based on the face anchor distance (confirmed). Proposed: Full 0.90, Good 0.70, count 0.40, top zone 0.25. On the 845 staging reps that mix is 406 Full / 375 Good / 64 Shallow (48 / 44 / 8%), against 360 / 453 / 32 (43 / 54 / 4%) today. Sunny's 11-rep set stays 5 Full / 6 Good. Brett's 25-rep set stays 15 Full / 10 Good. Today's thresholds on this bottom would have made 92% Full, which is why the lines were raised. Details are in proposal section 5.
+3. **Adopt a 7.0 in (17.8 cm) shared anchor bottom and these thresholds, shipping with phase 1 as one new `detector_configs` row?** Scoring is based on the face anchor distance (confirmed). Proposed: Full 0.90, Good 0.70, count 0.40, top zone 0.25. On the 845 staging reps that mix is 406 Full / 375 Good / 64 Shallow (48 / 44 / 8%), against 360 / 453 / 32 (43 / 54 / 4%) today. Sunny's 11-rep set stays 5 Full / 6 Good. Brett's 25-rep set stays 15 Full / 10 Good. Today's thresholds on this bottom would have made 92% Full, which is why the lines were raised. Details are in proposal section 5.
    - Options: yes, ship these with phase 1; use these thresholds but a different bottom; keep the 0.08 m (3.1 in) floor
    - Recommended: yes. One new `detector_configs` row so past sets keep their grades.
 
@@ -315,3 +312,4 @@ This RFC is one over-the-air phase. No new native build is planned.
 | 2026-11-28 | Cut the set replay (not core). Focus the RFC on counting reliability. Keep head-pose logging only as an optional behind-the-scenes diagnostic; Sunny may still drop it. | Sunny |
 | 2026-11-28 | Cut TrueDepth entirely (the spike, the hybrid path, Appendix B, and the spike protocol in Appendix C), at Sunny's request: "I don't think we need truedepth anymore." The plan is face tracking only. Propose a 7.0 in (17.8 cm) shared bottom and Full 0.90 / Good 0.70 / count 0.40 / top zone 0.25, grounded in the existing traces, shipping with phase 1. A native sample-rate fix is not a planned build; measure `face_sample_hz` first. | Sunny |
 | 2026-11-28 | Cut head-pose logging entirely (`set_pose_traces`, `poseTrace` on `submit_set`, related RLS, privacy text, and questions 5 and 6), at Sunny's request: "We can skip head position logging then." | Sunny |
+| 2026-11-28 | Cut the dashed-gap live chart change and its question, at Sunny's request: "the dotted line I don't really care about." The chart still breaks on a tracking gap, as today. Remaining questions: gap-rep scoring, Jesse fixtures, and the new scale. | Sunny |

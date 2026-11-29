@@ -110,7 +110,7 @@ This is not the chart connecting points across a gap. `linePath` in `src/compone
 
 What the 12-second live window therefore shows, during reps 1–19, is only the descent: a line from the top (about 21 in) down to the last tracked point (about 7–9 in), ending in or just above the Full band, then a blank gap, then the next stroke starting at the top again. The ascent is almost never drawn, because it was not seen. A fast descent of 0.5–0.7 s, with a 3-sample median, looks like a fairly straight down-slope rather than a sine wave. The green "head" dot stays on the last tracked point (down in the Full band) until tracking returns, then a new point appears at the top. That is the "skip" Jesse noticed, and it is why a photo taken around rep 11 would show downslopes and tops, not full waves.
 
-A dashed segment across short gaps (open question 2), on the live chart as well as after the set, would join the last tracked point to the return at the top without pretending the phone saw that part, and the line would read as a wave again.
+This RFC does not change how those gaps are drawn.
 
 | Reps | Last tracked before loss (range) | Typical gap | Reacquire | Notes |
 | --- | --- | --- | --- | --- |

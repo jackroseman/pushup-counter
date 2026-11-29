@@ -161,7 +161,11 @@ export function SessionScreen({
           <RollingNumber
             value={state.count}
             distance={Math.round(type.counter.fontSize * 0.13)}
-            render={(n) => <Text style={styles.count}>{n}</Text>}
+            render={(n) => (
+              <Text style={styles.count} allowFontScaling={false}>
+                {n}
+              </Text>
+            )}
           />
         </View>
         <View style={styles.meta}>

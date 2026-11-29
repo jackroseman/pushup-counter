@@ -10,7 +10,7 @@ import { api } from '../../battles/api';
 import { friendRowSubtitle } from '../../battles/friendsView';
 import { Friend, friendlyError, groupFriends, personName } from '../../battles/model';
 import { newFirst, newFriendIds, takeFriendsSeenAt } from '../../invites/newFriends';
-import { Avatar, Button, EmptyState, Icon, ListGroup, ListRow, Pill, SectionHeader, Text, color, gutter, space } from '../../ui';
+import { Avatar, Button, EmptyState, Icon, ListGroup, ListRow, Pill, SectionHeader, Text, color, gutter, space, MAX_FONT_SIZE_MULTIPLIER } from '../../ui';
 
 export interface FriendsScreenHandle {
   focusSearch: () => void;
@@ -119,6 +119,7 @@ export const FriendsScreen = forwardRef<FriendsScreenHandle, { onOpenFriend: (f:
             onChangeText={setQuery}
             returnKeyType="search"
             accessibilityLabel="Search by username"
+            maxFontSizeMultiplier={MAX_FONT_SIZE_MULTIPLIER}
           />
         </View>
 

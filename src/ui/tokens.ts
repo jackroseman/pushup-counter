@@ -73,6 +73,9 @@ export type TypeVariant = keyof typeof type;
 export const HERO_MIN = 28;
 export const HERO_MAX = 150;
 
+/** App-wide cap: type never grows past Large (the designed size). Smaller sizes still shrink. */
+export const MAX_FONT_SIZE_MULTIPLIER = 1;
+
 /** Big numbers sit on a tight line box (0.92 of the size), as in the mockup frames. */
 export const HERO_LINE = 0.92;
 /** SF Pro's natural line height (ascender + descender) as a share of the font size. */

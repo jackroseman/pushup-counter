@@ -3,7 +3,7 @@ import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 
 import type { RepQuality } from '../core';
 import { Icon, IconName } from './Icon';
-import { color, radius } from './tokens';
+import { color, radius, MAX_FONT_SIZE_MULTIPLIER } from './tokens';
 
 export type PillTone = 'neutral' | 'signal' | 'inverse' | 'graphite';
 
@@ -44,7 +44,11 @@ export function Pill({
   return (
     <View style={[styles.pill, { height: s.height, backgroundColor: t.bg }, style]}>
       {icon ? <Icon name={icon} size={s.icon} color={t.fg} /> : null}
-      <Text style={[styles.text, { fontSize: s.fontSize, color: t.fg }]} numberOfLines={1}>
+      <Text
+        style={[styles.text, { fontSize: s.fontSize, color: t.fg }]}
+        numberOfLines={1}
+        maxFontSizeMultiplier={MAX_FONT_SIZE_MULTIPLIER}
+      >
         {label}
       </Text>
     </View>

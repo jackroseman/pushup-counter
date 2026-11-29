@@ -40,6 +40,7 @@ export function Countdown({
     >
       <RollingNumber
         value={value}
+        digits={1}
         distance={Math.round(fontSize * 0.13)}
         render={(v) => (
           <Text variant="hero" size={fontSize} accessibilityLiveRegion="assertive">

@@ -5,8 +5,10 @@ import { act, create, ReactTestRenderer } from 'react-test-renderer';
 import { Avatar } from '../src/ui/Avatar';
 import { Pill } from '../src/ui/Pill';
 import { RollingNumber, sizerValue } from '../src/ui/RollingNumber';
+import { maxDynamicTypeSize } from '../src/ui/dynamicType';
 import { Text } from '../src/ui/Text';
 import { MAX_FONT_SIZE_MULTIPLIER } from '../src/ui/tokens';
+import moduleConfig from '../modules/dynamic-type-cap/expo-module.config.json';
 
 function render(node: React.ReactElement): ReactTestRenderer {
   let renderer!: ReactTestRenderer;
@@ -67,5 +69,17 @@ describe('RollingNumber reserved width', () => {
 
   it('can reserve a single digit for the 3-2-1 countdown', () => {
     expect(labels(3, 1)).toEqual(['8', '3']);
+  });
+});
+
+describe('native control cap', () => {
+  it('caps SwiftUI Dynamic Type at Large without a floor, so smaller sizes still shrink', () => {
+    expect(maxDynamicTypeSize.$type).toBe('dynamicTypeSize');
+    expect(maxDynamicTypeSize.max).toBe('large');
+    expect(maxDynamicTypeSize.min).toBeUndefined();
+  });
+
+  it('registers an iOS AppDelegate subscriber that caps UIKit windows at Large', () => {
+    expect(moduleConfig.apple.appDelegateSubscribers).toEqual(['DynamicTypeCapAppDelegateSubscriber']);
   });
 });

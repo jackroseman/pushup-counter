@@ -185,3 +185,4 @@ Follow the testing philosophy in [docs/developer-guide.md](../developer-guide.md
 | 2026-11-29 | Allow xSmall, Small, and Medium to still shrink the type. Use `maxFontSizeMultiplier={1}` only; do not also disable scaling in both directions. | Sunny |
 | 2026-11-29 | Accepted by merging [PR #109](https://github.com/jackroseman/pushup-counter/pull/109) into `dev`. | Sunny |
 | 2026-11-29 | Implemented in [PR #110](https://github.com/jackroseman/pushup-counter/pull/110). | |
+| 2026-11-29 | Native UIKit and SwiftUI controls (tab bar, navigation titles, segmented controls, menus, alerts, sheets, date pickers) also cap at Large, while smaller sizes still shrink. `maxFontSizeMultiplier` does not apply to them; use `maximumContentSizeCategory` on the window and SwiftUI `dynamicTypeSize({ max: 'large' })` on Expo UI hosts. | Sunny |

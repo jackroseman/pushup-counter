@@ -12,15 +12,6 @@ export interface FormScoreWeights {
 }
 
 export type FriendsVisibility = 'battle_results_only' | 'league_and_challenge_results';
-export type SoloAccountMode = 'anonymous_optional_sign_in';
-
-export interface SignInPromptSettings {
-  enabled: boolean;
-  /** Show the prompt once the user has saved at least this many solo sets. */
-  afterSets: number;
-  /** After "Not now", wait this many days before asking again. */
-  snoozeDays: number;
-}
 
 export interface InviteLinkSettings {
   scheme: string;
@@ -74,8 +65,6 @@ export interface AppSettings {
   /** Seconds after a recorded week ends during which a set can still join that week's league. */
   uploadGraceS: number;
   leagueWeights: LeagueWeights;
-  soloAccountMode: SoloAccountMode;
-  signInPrompt: SignInPromptSettings;
   inviteLinks: InviteLinkSettings;
   asyncBattleDefaults: AsyncBattleDefaults;
   notifications: NotificationSettings;
@@ -92,8 +81,6 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   friendsVisibility: 'league_and_challenge_results',
   uploadGraceS: 900,
   leagueWeights: DEFAULT_LEAGUE_WEIGHTS,
-  soloAccountMode: 'anonymous_optional_sign_in',
-  signInPrompt: { enabled: true, afterSets: 3, snoozeDays: 14 },
   inviteLinks: { scheme: 'pushupcounter', webBaseUrl: null },
   asyncBattleDefaults: {
     deadlineHours: 24,
@@ -228,17 +215,9 @@ export function parseAppSettings(rows: readonly AppSettingRow[] | null | undefin
       case 'league_improvement_weights':
         s.leagueWeights = parseLeagueWeights(value);
         break;
+      // leftover keys from optional sign-in; ignored, no migration
       case 'solo_account_mode':
-        if (value === 'anonymous_optional_sign_in') s.soloAccountMode = value;
-        break;
       case 'sign_in_prompt':
-        if (isObj(value)) {
-          s.signInPrompt = {
-            enabled: typeof value.enabled === 'boolean' ? value.enabled : s.signInPrompt.enabled,
-            afterSets: int(value.after_sets, 0, 1000) ?? s.signInPrompt.afterSets,
-            snoozeDays: int(value.snooze_days, 0, 365) ?? s.signInPrompt.snoozeDays,
-          };
-        }
         break;
       case 'invite_links':
         if (isObj(value)) {

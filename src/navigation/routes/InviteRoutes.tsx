@@ -1,8 +1,7 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 
 import { useBackend } from '../../backend/BackendProvider';
 import { useIdentity } from '../../backend/IdentityProvider';
-import { signInWithApple } from '../../backend/auth';
 import { supabase } from '../../backend/supabase';
 import { api } from '../../battles/api';
 import { friendlyError, personName } from '../../battles/model';
@@ -11,7 +10,6 @@ import { pendingInvite } from '../../invites/pending';
 import { InviteSheet, shareInviteLink } from '../../screens/invite/InviteSheet';
 import { InviteQrSheet } from '../../screens/invite/InviteQrSheet';
 import { FriendInviteSheet, type FriendInviteState } from '../../screens/invite/FriendInviteSheet';
-import { firstRunPending } from './OnboardingRoutes';
 import type { Props } from '../types';
 
 /** The last code we saw, per user, so reopening the sheet shows the link at once. */
@@ -92,7 +90,6 @@ export function FriendInviteRoute({ navigation, route }: Props<'FriendInvite'>) 
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const signedInHere = useRef(false);
 
   // Remember it for this session (Welcome, Pick a username, and coming back after sign-in).
   useEffect(() => {
@@ -100,16 +97,14 @@ export function FriendInviteRoute({ navigation, route }: Props<'FriendInvite'>) 
     pendingInvite.set({ code, inviter: prev?.code === code ? prev.inviter : null });
   }, [code]);
 
-  // A first launch goes through Welcome first; the sheet comes back when onboarding is done.
+  // No session: Welcome (invite card). Session without a username: required username screen.
   useEffect(() => {
-    let alive = true;
-    firstRunPending().then((pending) => {
-      if (alive && pending) navigation.replace('Welcome');
-    });
-    return () => {
-      alive = false;
-    };
-  }, [navigation]);
+    if (!userId) {
+      navigation.replace('Welcome');
+      return;
+    }
+    if (profile === null) navigation.replace('ProfileSetup');
+  }, [userId, profile, navigation]);
 
   useEffect(() => {
     if (!supabase) return undefined;
@@ -129,14 +124,6 @@ export function FriendInviteRoute({ navigation, route }: Props<'FriendInvite'>) 
     // Signing in changes the answer (own link, already friends).
   }, [code, userId, attempt]);
 
-  // Signed in from this sheet with no username yet: straight to Pick a username.
-  useEffect(() => {
-    if (signedInHere.current && userId && profile === null) {
-      signedInHere.current = false;
-      navigation.replace('ProfileSetup');
-    }
-  }, [userId, profile, navigation]);
-
   const inviter = preview?.inviter ?? null;
   const name = inviter ? personName(inviter) : '';
   const state: FriendInviteState = (() => {
@@ -145,9 +132,7 @@ export function FriendInviteRoute({ navigation, route }: Props<'FriendInvite'>) 
     if (!preview) return { kind: 'loading' };
     if (preview.status === 'invalid' || !inviter) return { kind: 'invalid' };
     if (outcome === 'added') return { kind: 'added', name };
-    if (!userId) return { kind: 'signedOut', name, error: actionError };
-    if (profile === undefined) return { kind: 'loading' };
-    if (profile === null) return { kind: 'needsUsername', name };
+    if (!userId || profile === undefined || profile === null) return { kind: 'loading' };
     if (preview.status === 'own') return { kind: 'own', name: personName(profile) };
     if (preview.status === 'friends') return { kind: 'already', name };
     return { kind: 'add', name, username: inviter.username, busy, error: actionError };
@@ -159,8 +144,7 @@ export function FriendInviteRoute({ navigation, route }: Props<'FriendInvite'>) 
   }, [finished, code]);
 
   const close = () => {
-    // Signed out, Not now keeps the invite for later in this session.
-    if (state.kind !== 'signedOut' && state.kind !== 'needsUsername') pendingInvite.clear(code);
+    pendingInvite.clear(code);
     navigation.goBack();
   };
 
@@ -191,13 +175,6 @@ export function FriendInviteRoute({ navigation, route }: Props<'FriendInvite'>) 
         pendingInvite.clear(code);
         navigation.replace('Friends', { search: true });
       }}
-      onSignIn={async () => {
-        setActionError(null);
-        const r = await signInWithApple();
-        if (r.ok) signedInHere.current = true;
-        else if (!r.cancelled) setActionError(r.message ?? 'Sign-in failed.');
-      }}
-      onPickUsername={() => navigation.replace('ProfileSetup')}
       onRetry={() => {
         setLoadError(null);
         setAttempt((n) => n + 1);

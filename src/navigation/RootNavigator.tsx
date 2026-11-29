@@ -59,7 +59,7 @@ import { SummaryRoute } from './routes/SummaryRoute';
 import { AllSetsRoute } from './routes/AllSetsRoute';
 import { DailyReminderRoute, QuietHoursRoute, SettingsRoute } from './routes/SettingsRoute';
 import { GoalRoute, ProfileSetupRoute } from './routes/GoalRoutes';
-import { GoalPickRoute, HowItWorksRoute, WelcomeRoute } from './routes/OnboardingRoutes';
+import { AccountGateHost, GoalPickRoute, HowItWorksRoute, WelcomeRoute } from './routes/OnboardingRoutes';
 import { BattleRoute, FriendRoute, FriendsRoute, InviteRoute, LeagueInfoRoute, NewBattleRoute } from './routes/ChallengeRoutes';
 import { FriendInviteRoute, InviteLinkRoute, InviteQrRoute } from './routes/InviteRoutes';
 import { pendingInvite } from '../invites/pending';
@@ -490,6 +490,7 @@ export function RootNavigator() {
   return (
     <AppStateContext.Provider value={value}>
       <NavigationContainer ref={navigationRef} linking={linking} theme={theme} onStateChange={resumeInvite}>
+        <AccountGateHost />
         <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.bg } }}>
           <Stack.Screen name="Main" component={MainTabs} />
           <Stack.Screen name="Welcome" component={WelcomeRoute} options={{ gestureEnabled: false, animation: 'none' }} />
@@ -502,7 +503,7 @@ export function RootNavigator() {
           <Stack.Screen name="Settings" component={SettingsRoute} options={header('Settings')} />
           <Stack.Screen name="DailyReminder" component={DailyReminderRoute} options={header('Daily reminder')} />
           <Stack.Screen name="QuietHours" component={QuietHoursRoute} options={header('Quiet hours')} />
-          <Stack.Screen name="ProfileSetup" component={ProfileSetupRoute} />
+          <Stack.Screen name="ProfileSetup" component={ProfileSetupRoute} options={{ gestureEnabled: false }} />
           <Stack.Screen name="Battle" component={BattleRoute} options={header('')} getId={({ params }) => params.challengeId} />
           <Stack.Screen name="NewBattle" component={NewBattleRoute} options={NEW_CHALLENGE_SHEET} />
           <Stack.Screen name="LeagueInfo" component={LeagueInfoRoute} options={LEAGUE_INFO_SHEET} />

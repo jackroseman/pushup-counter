@@ -6,7 +6,6 @@ import { api } from '../../battles/api';
 import type { ChallengeRecordPeriod, MyChallengeRecord } from '../../battles/openChallenges';
 import { useBackend } from '../../backend/BackendProvider';
 import { useIdentity } from '../../backend/IdentityProvider';
-import { isAppleSignInAvailable, signInWithApple } from '../../backend/auth';
 import { historyStore } from '../../session/useSession';
 import { deviceTimeZone } from '../../backend/profile';
 import { REFRESH_FAILED, buildProgress, goalForDate, localDate, mergeWorkouts, serverCounts, setCount, signedInViews, workoutFromRecord } from '../../progress';
@@ -20,11 +19,9 @@ import { useFocusNow } from './useFocusNow';
 
 export function YouRoute({ navigation, route }: TabProps<'You'>) {
   const { enrollments, remote, refreshRemote } = useAppState();
-  const { configured, session } = useBackend();
+  const { session } = useBackend();
   const { profile } = useIdentity();
   const [records, setRecords] = useState<SessionRecord[]>([]);
-  const [appleAvailable, setAppleAvailable] = useState(false);
-  const [signInMessage, setSignInMessage] = useState<string | null>(null);
   const [challengeRecord, setChallengeRecord] = useState<MyChallengeRecord | null>(null);
   const [recordPeriods, setRecordPeriods] = useState<ChallengeRecordPeriod[]>([]);
   const [recordPeriod, setRecordPeriod] = useState<ChallengeRecordPeriod | null>(null);
@@ -56,10 +53,6 @@ export function YouRoute({ navigation, route }: TabProps<'You'>) {
       if (r.ok) setChallengeRecord(r.data);
     });
   }, [recordPeriod]);
-  useEffect(() => {
-    isAppleSignInAvailable().then(setAppleAvailable);
-  }, []);
-
   const zone = deviceTimeZone();
   const nowMs = useFocusNow(navigation);
   const today = localDate(nowMs, zone);
@@ -81,24 +74,11 @@ export function YouRoute({ navigation, route }: TabProps<'You'>) {
 
   const since = session?.user.created_at ? ` · ${formatSinceMonth(session.user.created_at, nowMs, zone)}` : '';
   const identity = session && profile ? { name: profile.displayName || profile.username, line: `@${profile.username}${since}` } : null;
-  const signIn =
-    !session && configured && appleAvailable
-      ? {
-          message: signInMessage,
-          onPress: async () => {
-            setSignInMessage(null);
-            const r = await signInWithApple();
-            if (!r.ok && !r.cancelled) setSignInMessage(r.message ?? 'Sign-in failed.');
-          },
-        }
-      : null;
-
   return (
     <Frame kind="tab">
       <YouScreen
         model={model}
         identity={identity}
-        signIn={signIn}
         pickUsername={session && profile === null ? () => navigation.navigate('ProfileSetup') : null}
         banner={session && remote.status === 'error' ? REFRESH_FAILED : null}
         timeZone={zone}

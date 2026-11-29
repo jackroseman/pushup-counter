@@ -18,9 +18,7 @@ This RFC is about making push-up counting more reliable. Issue #82 started as "f
 1. **Count through a short tracking gap** (the original bug). The rep detector only counts a rep if a *tracked* sample reached the count depth, so a fast rep whose face is lost early gets thrown away. The detector would count it when the face was clearly heading down and comes back at the top, and the database records that the depth was inferred.
 2. **Score on the face anchor's distance (the core).** Face tracking stops at about 7 in (17–18 cm) for every tester, but today's scale runs to a 0.08 m (3.1 in) floor the phone never reaches. Sunny confirmed that scoring is based on the face anchor's distance, so the scale would run from each set's calibrated top to a shared reachable anchor bottom of 7.0 in (17.8 cm). A loss near that limit can count as a bottom. It is one new `detector_configs` row, with no build.
 3. **Show short gaps honestly on the live chart.** Today the line breaks when the face is lost, so a set like Brett's looks like straight down-slopes instead of a wave. A dashed segment would join the last tracked point to the return without pretending the phone saw that part.
-4. **Optional diagnostic: log head pose.** The native module already computes the anchor's 3D position and pitch, yaw, and roll, and throws them away. Recording those numbers with the trace (no camera images, no mesh, no user-facing UI) would let us test why the face is lost, including the chin-tuck theory. Sunny may still drop this.
-
-This work stays on face tracking. It ships over the air: the scoring scale, gap counting, the dashed chart, and (if kept) the pose log. There is no TrueDepth path and no spike. A native sample-rate fix is not planned here; phase 1 records `face_sample_hz`, and a later build can fix the throttle if that rate is low, with Sunny's OK. See "Plan."
+This work stays on face tracking. It ships over the air: the scoring scale, gap counting, and the dashed chart. There is no TrueDepth path, no spike, and no head-pose log. A native sample-rate fix is not planned here; phase 1 records `face_sample_hz`, and a later build can fix the throttle if that rate is low, with Sunny's OK. See "Plan."
 
 ## Problem and evidence
 
@@ -81,7 +79,7 @@ Two read-only analyses of stored traces, with the full tables in [Appendix A: tr
 - The fast reps counted because the face was lost late (last tracked 6.9–9.1 in / 17.5–23.1 cm, past the 13.9 in / 35.2 cm count line), not early like Jesse's misses. Pace alone is not the problem; *where* tracking drops is.
 - Slow reps graded Full (71–75%) and fast reps Good (61–66%) because of how close tracking got, not whether the nose touched. On the proposed anchor scale (7.0 in bottom, Full 0.90, Good 0.70), the same split holds: the five slow reps stay Full (0.95–1.01) and the six fast reps stay Good (0.82–0.89).
 
-**Case study: Brett's 25-rep production set (10:28 AM Eastern, same morning, set `e1cbb1aa`, app 1.3.0).** Full tables are in [Appendix A](0002-appendix-a-trace-evidence.md#case-study-bretts-25-rep-set-production-2026-11-28). Sunny sent a photo, taken when the count was 11, in which the live depth chart looked like straight down-slopes instead of a sine wave and seemed only to catch the top. Brett then finished 25 reps in 33.5 s, all counted (15 Full, 10 Good). The face was unseen for 11.9 s (35% of the set). On reps 1–19, the face was lost late, at 7.0–8.8 in (17.8–22.4 cm), and found again at the top, 22.7–24.5 in (57.7–62.2 cm), after 600–800 ms — the same pattern as Sunny's fast reps, not Jesse's early losses. That is what the chart was drawing: only the descent, then a break, then the next stroke starting at the top, because the ascent was not seen. The chart already breaks the line on a gap (`linePath` in `src/components/charts.tsx`); it is not connecting across the missing part. A dashed segment (open question 2) would make that honest. In the same set, reps 20–24 kept the face through the bottom, so Brett's losses are not a fixed device limit; head angle or phone placement can change mid-set, which is what the pose log is for. Closest tracked point: 7.0 in (17.8 cm). Calibrated top: 21.0 in (53.3 cm). A short 5-rep set two minutes earlier (`862dc49e`) shows the same late-loss pattern.
+**Case study: Brett's 25-rep production set (10:28 AM Eastern, same morning, set `e1cbb1aa`, app 1.3.0).** Full tables are in [Appendix A](0002-appendix-a-trace-evidence.md#case-study-bretts-25-rep-set-production-2026-11-28). Sunny sent a photo, taken when the count was 11, in which the live depth chart looked like straight down-slopes instead of a sine wave and seemed only to catch the top. Brett then finished 25 reps in 33.5 s, all counted (15 Full, 10 Good). The face was unseen for 11.9 s (35% of the set). On reps 1–19, the face was lost late, at 7.0–8.8 in (17.8–22.4 cm), and found again at the top, 22.7–24.5 in (57.7–62.2 cm), after 600–800 ms — the same pattern as Sunny's fast reps, not Jesse's early losses. That is what the chart was drawing: only the descent, then a break, then the next stroke starting at the top, because the ascent was not seen. The chart already breaks the line on a gap (`linePath` in `src/components/charts.tsx`); it is not connecting across the missing part. A dashed segment (open question 2) would make that honest. In the same set, reps 20–24 kept the face through the bottom, so Brett's losses are not a fixed device limit; head angle or phone placement can change mid-set. Closest tracked point: 7.0 in (17.8 cm). Calibrated top: 21.0 in (53.3 cm). A short 5-rep set two minutes earlier (`862dc49e`) shows the same late-loss pattern.
 
 
 ## Goals and non-goals
@@ -94,7 +92,6 @@ Two read-only analyses of stored traces, with the full tables in [Appendix A: tr
 - Traces record gaps fully and the real sample rate, so we can check fast sets from data instead of guessing.
 - The live chart shows a short gap as part of the rep, not a broken line.
 - Scoring stated in face-anchor terms: each person's calibrated top down to a shared reachable anchor bottom.
-- Optional, behind-the-scenes head-pose logging (3D anchor position and tilt) with the trace, private to the person who did the set, so the chin-tuck theory and other loss causes can be tested from data. No user-facing UI. Sunny may still drop this.
 
 **Non-goals**
 
@@ -103,8 +100,8 @@ Two read-only analyses of stored traces, with the full tables in [Appendix A: tr
 - Re-scoring past sets or frozen challenge results.
 - Recording the device model (a separate privacy and product question).
 - A coaching feature that tells people to slow down.
-- Storing or uploading camera images, video, the face mesh, expressions, or blend shapes. Pose numbers only, if pose is logged at all.
-- Any user-facing UI for head pose or a set replay. Sunny cut the replay; it is not core to the app. Pose data, if recorded, is a diagnostic only.
+- Storing or uploading camera images, video, the face mesh, expressions, or blend shapes.
+- A set replay screen. Sunny cut it; it is not core to the app.
 
 ## User experience
 
@@ -263,76 +260,12 @@ Behavioral tests that pin down the decisions:
 
 The coverage check already requires a real test for `rep_metrics` and `set_metrics`. These assertions extend those tests.
 
-## Testing (pose log, if kept)
-
-Behavioral tests, written before the code:
-
-**Database (`supabase/tests`)**
-
-- Uploading a set with `poseTrace` stores one `set_pose_traces` row, with arrays aligned to the set's trace. Omitting it stores none, and the set is valid (older apps).
-- A `poseTrace` with a length that differs from the trace is rejected without losing the set.
-- The owner can read their pose trace (for example from a review query). Another user, a friend, and a challenge opponent cannot, though the opponent can still read the distance trace as before.
-- Deleting the set deletes its pose trace. Deleting the account does too.
-
-**Phone**
-
-- The pose recorder buckets samples like the distance trace, writes null for untracked buckets, and keeps every array the same length as the trace. Nothing on the set screens, history, or settings reads or displays this data.
-
 ## Plan
 
 This RFC is one over-the-air phase. No new native build is planned.
 
-1. **Over the air (JavaScript, a migration, and a config row):** gap bridging and raw-sample depth (proposal sections 1–3), the dashed live chart, and the **anchor-based scoring scale** (section 5, the core), with the 7.0 in bottom and the thresholds in open question 4, as one new `detector_configs` row. If pose logging is kept (open question 5), the diagnostic table and `submit_set` field ship in the same migration.
+1. **Over the air (JavaScript, a migration, and a config row):** gap bridging and raw-sample depth (proposal sections 1–3), the dashed live chart, and the **anchor-based scoring scale** (section 5, the core), with the 7.0 in bottom and the thresholds in open question 4, as one new `detector_configs` row.
 2. **A native sample-rate fix is not part of this RFC.** Proposal section 4 explains when it would still make sense later: only if `face_sample_hz` is well below 30 Hz and fast sets still miss reps, and only with Sunny's OK.
-
-## Head pose log (diagnostic only)
-
-This is a behind-the-scenes diagnostic for counting reliability, not a product feature. There is no user-facing UI. Sunny may still drop it (open question 5).
-
-Today the trace stores one number per 100 ms: the anchor's distance from the camera. The native module already works out more for every frame, and it already reaches JavaScript with each sample: the offset from the camera axis (`offsetX`, `offsetY`, meters) and the head's `pitch`, `yaw`, and `roll` (degrees, `modules/pushup-sensors/ios/FaceSession.swift`). Nothing records them. Together with the distance, they are the anchor's full 3D position and rotation relative to the phone, which is what a chin-tuck or head-tilt test needs.
-
-### What is recorded
-
-Per trace bucket (same 100 ms buckets and the same time axis as `set_traces`, so index *i* in each array is the same moment):
-
-| Field | Meaning | Rounding |
-| --- | --- | --- |
-| `x_m` | Anchor offset toward the screen's right edge, from the camera axis | 1 mm |
-| `y_m` | Anchor offset toward the screen's top edge | 1 mm |
-| `z_m` | Anchor distance along the camera axis (how high above the phone) | 1 mm |
-| `pitch_deg`, `yaw_deg`, `roll_deg` | Head rotation relative to looking straight at the camera | 0.1° |
-
-- Untracked buckets are null in every array, exactly like the distance trace. The set's `distance_m` stays the single distance the detector and scoring use; position and rotation add context and are never scored.
-- A bucket is the mean of that bucket's tracked samples, like the distance. A fast tilt during a bucket is smoothed. A faster rate is not proposed now; 10 Hz matches the distance trace (open question 5).
-- JavaScript can derive z from distance and the offsets (z² = distance² − x² − y²). The native module already sends the offsets and angles.
-
-### Storage, size, and retention
-
-- **A new table, `set_pose_traces`** (not extra columns on `set_traces`), with one row per set, `set_id` as the primary key referencing `sets` with `on delete cascade`, and six `real[]` arrays. A check requires equal array lengths, and the upload path requires the same length as the set's trace. Separate table, because its access rule is stricter than the trace's (below).
-- **Size.** About 24 bytes per point before Postgres compresses large arrays (six 4-byte numbers). The staging sets average 202 points, so a typical set is about 4.8 KB, and the 3,001-point cap is about 72 KB. The distance trace is about 8 bytes per point today. Sent as JSON, each number is a few characters, so a typical upload grows by roughly 8 KB. The exact upload size and the request-size limit of the `submit-set` Edge Function are **unverified** and should be checked before building.
-- **Retention.** Same life as the set. Deleting a set (`delete_set`) deletes its pose trace through the cascade, and deleting an account does the same through the profile. Challenge sets cannot be deleted by their owner (existing rule), so their pose traces stay with the set. No separate expiry unless Sunny wants one (open question 5).
-- **Backfill.** None. Old sets have no pose trace. Analysis uses only sets that were recorded after logging started.
-
-### Privacy and access
-
-- **Numbers only.** Position and angles of one point on the head. No camera images, no video, no face mesh vertices, no expressions or blend shapes. This matches the camera permission text ("no images are stored or uploaded"), though that text should add a line about diagnostic head-movement numbers if we keep this log (open question 6).
-- **Own sets only, and no app UI reads it.** Row-level security allows `select` only where the set belongs to the signed-in user, so a review query can load it. This is stricter than the distance trace, whose read policy lets challenge participants see each other's traces. Anyone else's pose trace is never readable, including opponents', and there is no insert policy: rows are written only inside `submit_set`. The set screens, history, and settings never display it.
-- **The RFC does not change who can see a set's score or distance trace.**
-
-### Upload
-
-Through the existing set upload, with no new endpoint. `submit_set` (solo, and through the `submit-set` Edge Function for challenge sets) reads an optional `poseTrace` object next to `trace`, and inserts one `set_pose_traces` row when it is present and the right length. Older apps omit it, and sets without it stay valid. `submit_set` has been redefined in several migrations, so the change is made on top of its latest definition.
-
-### Using it: testing the chin-tuck theory
-
-The theory: when someone tucks their chin near the bottom of a rep, the face turns away from the camera, so ARKit loses it, and what looks like a distance limit may partly be a head angle. The traces today have no angle, so it cannot be tested.
-
-With the pose log, compare each loss against tracked frames at the same distance:
-
-- pitch, yaw, roll, and offset in the last few tracked samples before each loss, against tracked samples of the same distance and phase (descent, bottom, ascent) that did not lose the face;
-- whether loss distance changes with head angle (does the face drop at 7 in when the head is level but earlier when tucked?).
-
-If angle explains the loss, guidance such as "keep your head level" might help. If it does not, the 7 in limit is a range limit of the face-tracking signal. Either answer is useful. No threshold is assumed here; the analysis reports the difference and Sunny decides what it means.
 
 ## Rollout and migration
 
@@ -340,7 +273,6 @@ If angle explains the loss, guidance such as "keep your head level" might help. 
 - The migration lands on staging when the work merges to `dev`, and on production when the release merges to `main`. Ship the migration in the same release as, or before, the app update. `submit_set` reads reps by named fields and ignores unknown keys, so an app that sends `depthInferred` before the column exists does not fail; the flag would just be lost.
 - Older app versions keep detector version 2 and send neither field, and their reps score exactly as today.
 - **The anchor scale (phase 1)** is a new `detector_configs` row used by new sets. Old sets keep the row they were scored under, and the app version that sends a detector version picks the row, so nothing is re-graded.
-- **Pose log, if kept (phase 1, over the air):** the migration adds `set_pose_traces` and extends `submit_set` with an optional `poseTrace` field. It must be live before an app sends `poseTrace`, or the field is ignored. Older app versions never send it. No app UI.
 - **No new native build is planned in this RFC.** A sample-rate fix would need a build and a version bump (the auto-bump from #88) if `face_sample_hz` later shows it is needed, and only with Sunny's OK.
 
 ## Alternatives
@@ -350,7 +282,7 @@ If angle explains the loss, guidance such as "keep your head level" might help. 
 - **Lean on the proximity sensor.** It fired on one rep across these sets, and it turns the screen off while near.
 - **Native sample-rate fix first.** It may help, but it needs a build, and nothing yet shows the rate is the cause. Measure first (phase 1). It is not a planned build in this RFC.
 - **TrueDepth raw depth, as a hybrid with the face mesh, plus a throwaway spike to measure it.** Researched earlier in this RFC. Sunny cut it: "I don't think we need truedepth anymore." The plan is face tracking only.
-- **Put pose columns on `set_traces`.** Simpler, but the trace's read policy lets challenge opponents read it. A separate table keeps the diagnostic private.
+- **Head-pose logging** (a diagnostic table of the anchor's 3D position and tilt with the trace, to test the chin-tuck theory). Considered earlier in this RFC. Sunny cut it: "We can skip head position logging then."
 - **A set replay screen.** Considered and cut: it is not core to the app. Counting reliability does not need it.
 - **Do nothing.** Fast reps keep getting dropped for some testers, and challenges can be lost on reps they did.
 
@@ -368,12 +300,6 @@ If angle explains the loss, guidance such as "keep your head level" might help. 
 4. **Adopt a 7.0 in (17.8 cm) shared anchor bottom and these thresholds, shipping with phase 1 as one new `detector_configs` row?** Scoring is based on the face anchor distance (confirmed). Proposed: Full 0.90, Good 0.70, count 0.40, top zone 0.25. On the 845 staging reps that mix is 406 Full / 375 Good / 64 Shallow (48 / 44 / 8%), against 360 / 453 / 32 (43 / 54 / 4%) today. Sunny's 11-rep set stays 5 Full / 6 Good. Brett's 25-rep set stays 15 Full / 10 Good. Today's thresholds on this bottom would have made 92% Full, which is why the lines were raised. Details are in proposal section 5.
    - Options: yes, ship these with phase 1; use these thresholds but a different bottom; keep the 0.08 m (3.1 in) floor
    - Recommended: yes. One new `detector_configs` row so past sets keep their grades.
-5. **Should we log head pose as a diagnostic, and if so when, and how long is it kept?** Position and angles already reach JavaScript and are thrown away. Recording them is a migration plus JavaScript, with no user-facing UI. Stored at 10 Hz (same buckets as the distance trace), about 5 KB for a typical set. Sunny may still drop this.
-   - Options: do not record it; start with phase 1, over the air. If recorded: keep it for the life of the set, or expire after a set number of days
-   - Recommended: start with phase 1 so the chin-tuck question gets production data, and keep it for the life of the set, deleted with it. Easy to drop later if it is not useful. A faster rate is not proposed now.
-6. **If we keep the pose log, do the camera permission text and the privacy policy need a line about it?** The text now says the app measures how far your face is from the phone and that no images are stored or uploaded.
-   - Options: keep the text; add one plain sentence that head position and angle numbers may be saved with a set as a diagnostic, not shown in the app
-   - Recommended: add one plain sentence, since we would now save more than distance, and check the privacy policy and the App Store privacy answers for consistency. Still no images or face shape, and still no in-app display.
 
 ## Decision log
 
@@ -388,3 +314,4 @@ If angle explains the loss, guidance such as "keep your head level" might help. 
 | 2026-11-28 | Add a production case study of Brett's 25-rep set (live chart looked like straight down-slopes). Read-only; the photo was not opened here. | Sunny |
 | 2026-11-28 | Cut the set replay (not core). Focus the RFC on counting reliability. Keep head-pose logging only as an optional behind-the-scenes diagnostic; Sunny may still drop it. | Sunny |
 | 2026-11-28 | Cut TrueDepth entirely (the spike, the hybrid path, Appendix B, and the spike protocol in Appendix C), at Sunny's request: "I don't think we need truedepth anymore." The plan is face tracking only. Propose a 7.0 in (17.8 cm) shared bottom and Full 0.90 / Good 0.70 / count 0.40 / top zone 0.25, grounded in the existing traces, shipping with phase 1. A native sample-rate fix is not a planned build; measure `face_sample_hz` first. | Sunny |
+| 2026-11-28 | Cut head-pose logging entirely (`set_pose_traces`, `poseTrace` on `submit_set`, related RLS, privacy text, and questions 5 and 6), at Sunny's request: "We can skip head position logging then." | Sunny |

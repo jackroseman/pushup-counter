@@ -10,6 +10,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { citext } from '@electric-sql/pglite/contrib/citext';
 import { steps, checks } from './cases.mjs';
 import { assertPublicApiCoverage } from './coverage.mjs';
+import { assertCatalogHardening } from './catalog-assert.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const migrationsDir = path.join(here, '..', 'migrations');
@@ -24,18 +25,29 @@ test('migrations apply', async () => {
   for (const f of migrations) await db.exec(fs.readFileSync(path.join(migrationsDir, f), 'utf8'));
 });
 
+// PGlite cases use SET ROLE the way PostgREST switches roles, but they often
+// skip the JWT role claim. ensure_detector_config is SECURITY DEFINER, so it
+// cannot see current_user as the caller and relies on that claim (or auth.uid()).
+function withJwtRole(sql) {
+  return sql
+    .replaceAll("set role service_role;", "select set_config('request.jwt.claim.role','service_role',false); set role service_role;")
+    .replaceAll("set role authenticated;", "select set_config('request.jwt.claim.role','authenticated',false); set role authenticated;")
+    .replaceAll("set role anon;", "select set_config('request.jwt.claim.role','anon',false); set role anon;")
+    .replaceAll("reset role;", "select set_config('request.jwt.claim.role','',false); reset role;");
+}
+
 for (const [title, sql] of steps) {
   test(title, async () => {
     const expectErr = /expect ERR/.test(title);
     let results;
     try {
-      results = await db.exec(sql);
+      results = await db.exec(withJwtRole(sql));
     } catch (e) {
-      await db.exec('reset role; rollback;').catch(() => {});
+      await db.exec("select set_config('request.jwt.claim.role','',false); reset role; rollback;").catch(() => {});
       if (expectErr) return;
       throw e;
     }
-    await db.exec('reset role;');
+    await db.exec("select set_config('request.jwt.claim.role','',false); reset role;");
     assert.ok(!expectErr, 'expected an error, but the step succeeded');
     const rows = results
       .filter((x) => x.fields.length && !(x.fields.length === 1 && x.fields[0].name === 'set_config'))
@@ -46,6 +58,10 @@ for (const [title, sql] of steps) {
 
 test('public RPCs and views have behavioral coverage', async () => {
   await assertPublicApiCoverage(db, { steps, checks, assert });
+});
+
+test('catalog hardening: search_path, foreign-key indexes, and private execute grants', async () => {
+  await assertCatalogHardening(db, assert);
 });
 
 // RFC 0002 phase 2 re-scores history (decided): a fresh database gets every migration before the

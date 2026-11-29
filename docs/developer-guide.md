@@ -244,7 +244,7 @@ checked through their PR only.
 
 | Job | What it does | Required to merge? |
 | --- | --- | --- |
-| `checks` | `npm ci`, `expo lint` (0 errors, `--max-warnings 16`; the cap only goes down), `jest --ci`, `npm run test:db`, `node --test scripts/tests/eas-ship-cases.mjs`, `tsc --noEmit`, `npm --prefix web run check`, `expo export --platform ios` | **Yes.** Do not rename this job without updating branch protection. |
+| `checks` | `npm ci`, `expo lint` (0 errors, `--max-warnings 16`; the cap only goes down), `jest --ci`, `npm run test:db`, `node --test scripts/tests/eas-ship-cases.mjs`, `node --test supabase/tests/advisor-check.test.mjs`, `tsc --noEmit`, `npm --prefix web run check`, `expo export --platform ios` | **Yes.** Do not rename this job without updating branch protection. |
 | `expo-doctor (advisory)` | `npx expo-doctor` | No |
 | `should-ship` | On a push to `dev` or `main` only: whether the commit changed app code. Ignores markdown, `docs/`, `__tests__/`, `supabase/`, `.github/`, `tools/`, and `web/`. | No |
 | `ship` | Starts `eas-ship.yml` for that exact SHA, only if `checks` passed and `should-ship` said yes | No |
@@ -307,8 +307,11 @@ The EAS workflows in `.eas/workflows/` have no push trigger. They only run when
 [`.github/workflows/supabase-deploy.yml`](../.github/workflows/supabase-deploy.yml)
 is a separate workflow. It runs only on a **push** to `dev` (staging) or `main`
 (production) when `supabase/migrations/` or `supabase/functions/` changed, never on
-pull requests. It applies pending migrations (`supabase db push`) and then deploys
-every Edge Function (`supabase functions deploy --no-verify-jwt --use-api --yes`).
+pull requests. It applies pending migrations (`supabase db push`), then runs the hosted advisor
+allowlist check (`node supabase/tests/advisor-check.mjs` against
+`supabase/advisor-allowlist.json`; a new WARN or ERROR not on that list fails the
+deploy), and then deploys every Edge Function
+(`supabase functions deploy --no-verify-jwt --use-api --yes`).
 Folders that start with `_` are shared code, not functions. After a deploy it wakes
 `notify` once so the function can register its URL with the database.
 
@@ -389,13 +392,17 @@ database test asserts one of those: who can leave, whether a forfeit sits outsid
 W-T-L, which period a result falls in, who is denied. A test that only calls a
 function so the suite can say it was touched does not count.
 
-`npm run test:db` ends with a coverage check (`supabase/tests/coverage.mjs`). After
-migrations it lists every public function and view and fails if any lacks a
-behavioral test: a `checks[title]` assertion or an `expect ERR` step that names it.
-Triggers, scoring helpers, and views that exist only as sources for an already-tested
-RPC are listed in that file with a reason; they are intentionally not tested
-directly. PGlite does not increment `pg_stat_user_functions`, so the check uses the
-live catalog plus the cases file rather than Postgres call counts.
+`npm run test:db` ends with a coverage check (`supabase/tests/coverage.mjs`) and a
+catalog assertion (`supabase/tests/catalog-assert.mjs`). After migrations it lists
+every public function and view and fails if any lacks a behavioral test: a
+`checks[title]` assertion or an `expect ERR` step that names it. It also fails if
+any public or private function is missing `search_path`, if a foreign key in those
+schemas has no covering index, or if `authenticated`/`anon` EXECUTE grants on
+private functions drift from `supabase/advisor-allowlist.json`. Triggers, scoring
+helpers, and views that exist only as sources for an already-tested RPC are listed
+in coverage.mjs with a reason; they are intentionally not tested directly. PGlite
+does not increment `pg_stat_user_functions`, so the check uses the live catalog plus
+the cases file rather than Postgres call counts.
 
 To look at UI without a phone, see "Rendering screens" below.
 

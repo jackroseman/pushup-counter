@@ -69,6 +69,10 @@ jobs:
       - name: Staging sync tests (supabase/staging/sync-from-prod.mjs)
         run: node --test supabase/tests/sync-staging.test.mjs
 
+      # Advisor allowlist comparison (fixtures only; no hosted project).
+      - name: Advisor allowlist tests (supabase/tests/advisor-check.mjs)
+        run: node --test supabase/tests/advisor-check.test.mjs
+
       - name: Type check (tsc)
         run: npx tsc --noEmit
 

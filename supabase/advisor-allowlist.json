@@ -4,7 +4,7 @@
   "allow": [
     {
       "name": "auth_leaked_password_protection",
-      "reason": "Pending Sunny's OK: disable the Email (email/password) provider in Auth on staging and production, then turn leaked-password protection on as a backstop or drop this allowlist entry once the warning is gone. This PR does not change Auth settings."
+      "reason": "Email (email/password) is already disabled on staging and production. The auth_leaked_password_protection WARN is still present on both projects. Keep this entry until leaked-password protection is turned on or the warning clears. This PR does not change Auth settings."
     },
     {
       "name": "anon_security_definer_function_executable",

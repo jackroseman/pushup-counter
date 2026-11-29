@@ -184,3 +184,4 @@ Follow the testing philosophy in [docs/developer-guide.md](../developer-guide.md
 | 2026-11-29 | The live counter's layout must not shift between 1, 2, and 3 digits. Use a fixed-width container or tabular numbers, centered, so 9 to 10 does not move the layout. | Sunny |
 | 2026-11-29 | Allow xSmall, Small, and Medium to still shrink the type. Use `maxFontSizeMultiplier={1}` only; do not also disable scaling in both directions. | Sunny |
 | 2026-11-29 | Accepted by merging [PR #109](https://github.com/jackroseman/pushup-counter/pull/109) into `dev`. | Sunny |
+| 2026-11-29 | Implemented in [PR #110](https://github.com/jackroseman/pushup-counter/pull/110). | |

@@ -23,7 +23,7 @@ This is an over-the-air app change. It does not need a new native build, and it 
 
 [#100](https://github.com/jackroseman/pushup-counter/issues/100) logs feedback from multiple users, relayed by Sunny:
 
-> Also create a ticket “users report confusion on how to make an account when joining”. Something about the onboarding flow is not clear to users
+> Also create a ticket "users report confusion on how to make an account when joining". Something about the onboarding flow is not clear to users
 
 Sunny later decided:
 
@@ -213,7 +213,7 @@ Keep it plain. Proposed strings:
 
 The current official text of [guideline 5.1.1(v) Account Sign-In](https://developer.apple.com/app-store/review/guidelines/#data-collection-and-storage), last updated October 16, 2026, is:
 
-> Account Sign-In: If your app doesn’t include significant account-based features, let people use it without a login. If your app supports account creation, you must also offer account deletion within the app. Apps may not require users to enter personal information to function, except when directly relevant to the core functionality of the app or required by law. If your core app functionality is not related to a specific social network (such as Facebook, WeChat, Weibo, X, etc.), you must provide access without a login or via another mechanism. Pulling basic profile information, sharing to the social network, or inviting friends to use the app are not considered core app functionality. […]
+> Account Sign-In: If your app doesn't include significant account-based features, let people use it without a login. If your app supports account creation, you must also offer account deletion within the app. Apps may not require users to enter personal information to function, except when directly relevant to the core functionality of the app or required by law. If your core app functionality is not related to a specific social network (such as Facebook, WeChat, Weibo, X, etc.), you must provide access without a login or via another mechanism. Pulling basic profile information, sharing to the social network, or inviting friends to use the app are not considered core app functionality. […]
 
 The risk is real: counting push-ups already works on the phone with no account, and Apple may treat that as the core feature. The justification to put in App Review notes is that Rep Royale's core product is account-based competition, not a standalone counter:
 

@@ -37,7 +37,7 @@ iOS typography is Dynamic Type. The default is Large (body text is 17 pt). The s
 
 On iPhone, UIKit scales each text style with its own curve. React Native applies one multiplier, `PixelRatio.getFontScale()`, to every `Text` font size. At xxxLarge that multiplier is 23/17 (about 1.35). At AX5 it is about 3.12, so the 180 pt live counter becomes about 560 pt.
 
-The design tokens in `src/ui/tokens.ts` are the default-size values. The shared `Text` component does not cap scaling, and neither do the raw React Native `Text` views in `Button`, `Pill`, and `Avatar`. So on a real iPhone the type already grows — and shrinks — with the system setting. The containers often do not grow with it.
+The design tokens in `src/ui/tokens.ts` are the default-size values. The shared `Text` component does not cap scaling, and neither do the raw React Native `Text` views in `Button`, `Pill`, and `Avatar`. So on a real iPhone the type already grows and shrinks with the system setting. The containers often do not grow with it.
 
 React Native has no `minFontSizeMultiplier`. `maxFontSizeMultiplier={1}` stops growth at Large but still lets the scale fall below 1.0. To stop shrinking as well, the app would have to set `allowFontScaling={false}` app-wide.
 

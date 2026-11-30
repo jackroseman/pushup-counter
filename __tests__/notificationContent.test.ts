@@ -88,10 +88,10 @@ describe('notification text', () => {
     expect(buildNotification(row('daily_nudge', { nudge: { target: 0, reps: 0, rest: true } }, null))).toBeNull();
 
     const pass = buildNotification(row('pass_ping', { actor: { displayName: 'Alex' }, pass: { board: 'total', theirs: 240, mine: 230 } }, null))!;
-    expect(pass.body).toBe('Alex passed you this week — 240 to your 230.');
+    expect(pass.body).toBe('Alex passed you this week, 240 to your 230.');
     expect(pass.data).toEqual({ type: 'pass_ping', url: 'pushupcounter://league' });
     const improvement = buildNotification(row('pass_ping', { actor: { displayName: 'Alex' }, pass: { board: 'improvement', theirs: 80, mine: 40 } }, null))!;
-    expect(improvement.body).toBe('Alex passed you this week on improvement — 80 to your 40.');
+    expect(improvement.body).toBe('Alex passed you this week on improvement, 80 to your 40.');
     expect(buildNotification(row('pass_ping', { actor: { displayName: 'Alex' }, pass: { board: 'total', theirs: 10, mine: 10 } }, null))).toBeNull();
 
     const recap = buildNotification(row('weekly_recap', {

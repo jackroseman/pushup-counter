@@ -17,7 +17,7 @@ friends. Icons are **SF Symbols** on iOS (`expo-symbols`, medium weight) with th
 as the fallback on web and Android. Buttons, the daily ring, the rep count and the
 3-2-1 countdown animate; with Reduce Motion on, those become simple crossfades.
 
-Minimum iOS is **26**. Because of a custom native module, **Expo Go will not work** — use
+Minimum iOS is **26**. Because of a custom native module, **Expo Go will not work.** Use
 the **Pushup Dev** development build or the TestFlight app.
 
 > **Developers.** Start with [docs/developer-guide.md](docs/developer-guide.md) for the
@@ -86,7 +86,7 @@ history list.
 ### Settings
 
 * **Daily goal**
-* **Count out loud** — on by default; when it is on, the app speaks the rep count during
+* **Count out loud:** on by default; when it is on, the app speaks the rep count during
   a set
 * **Notifications**, plus **Daily reminder** and **Quiet hours** when a goal is set (or
   "Set a daily goal to get reminders")
@@ -244,7 +244,7 @@ and on every push to `dev` or `main`. Work branches are checked through their PR
 
 | job                      | what it does | required |
 |--------------------------|--------------|----------|
-| `checks`                 | `npm ci`, `expo lint` (0 errors, `--max-warnings 16`), `jest --ci`, `npm run test:db`, `tsc --noEmit`, `expo export --platform ios` | **yes** — a red run blocks the PR |
+| `checks`                 | `npm ci`, `expo lint` (0 errors, `--max-warnings 16`), `jest --ci`, `npm run test:db`, `tsc --noEmit`, `expo export --platform ios` | **yes:** a red run blocks the PR |
 | `expo-doctor (advisory)` | `npx expo-doctor` | no |
 | `should-ship`            | On a push to `dev` or `main` only: whether the commit has app changes. Ignores markdown, `docs/`, `supabase/`, `__tests__/`, `tools/` and `.github/`. Not required to merge. | no |
 | `ship`                   | On a push to `dev` or `main`, starts `eas-ship.yml` as a reusable workflow for **that exact SHA**, only if `checks` passed and `should-ship` said yes | no |

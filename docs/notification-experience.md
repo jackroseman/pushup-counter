@@ -10,7 +10,7 @@ Pushes are queued in the outbox and sent through Expo. Title and body are built 
 
 | Rule | Behavior |
 | --- | --- |
-| Quiet hours | Default 21:00–08:00 in the recipient’s time zone. Only daily nudge, weekly recap, pass ping, and challenge reminders wait. Social and challenge events go out when they happen. |
+| Quiet hours | Default 21:00–08:00 in the recipient's time zone. Only daily nudge, weekly recap, pass ping, and challenge reminders wait. Social and challenge events go out when they happen. |
 | Expiry | If the recipient has no active push token, an unsent row fails after 2 hours so a late permission grant does not deliver a stale event. Other unsent rows fail after 1 day. Rows older than 30 days are deleted. |
 | Local reminder | The on-device daily reminder is skipped when the person is signed in and a push token is already registered, so the server daily nudge is the one they get. It uses the same Today copy and destination, and it does not show the system permission prompt itself. |
 
@@ -114,7 +114,7 @@ This is the per-set push. It must not fire on every set, and it must only name a
 
 ## Daily nudge
 
-- **Trigger:** It is the person’s reminder time, they have a goal greater than 0, and they have no counted reps today. Not sent on a rest day.
+- **Trigger:** It is the person's reminder time, they have a goal greater than 0, and they have no counted reps today. Not sent on a rest day.
 - **Recipient:** A signed-in person with the daily nudge on, a goal, and (for the server push) a registered token. The on-device copy is not scheduled when a token is already registered.
 - **Copy:** Today. `No push-ups yet today. Your goal is {n}.`
 - **Tap:** Today.
@@ -124,13 +124,13 @@ This is the per-set push. It must not fire on every set, and it must only name a
 
 - **Trigger:** A friend passes you this week on total or on improvement. If they pass on both in the same event, only the total ping is sent; improvement is its own ping when it happens alone.
 - **Recipient:** The person who was passed, if pass pings are on. Not sent for a historical lead from before prefs existed.
-- **Copy:** League. `{name} passed you this week — {theirs} to your {yours}.` On the improvement board: `{name} passed you this week on improvement — {theirs} to your {yours}.`
+- **Copy:** League. `{name} passed you this week, {theirs} to your {yours}.` On the improvement board: `{name} passed you this week on improvement, {theirs} to your {yours}.`
 - **Tap:** League.
 - **Frequency:** Once per pass on a given board. Waits for quiet hours.
 
 ## Weekly recap
 
-- **Trigger:** Sunday at the person’s recap time, if weekly recap is on and they had reps that week.
+- **Trigger:** Sunday at the person's recap time, if weekly recap is on and they had reps that week.
 - **Recipient:** That person.
 - **Copy:** Your week. `{n} push-ups`, plus goal days and ranks when they have friends and a scheduled goal. If they took the total crown, that is appended.
 - **Tap:** League.
@@ -139,7 +139,7 @@ This is the per-set push. It must not fire on every set, and it must only name a
 ## Test push
 
 - **Trigger:** The signed-in person sends a test notification from settings.
-- **Recipient:** That person’s registered devices only.
+- **Recipient:** That person's registered devices only.
 - **Copy:** Rep Royale. `Notifications are working. You will hear from us when a friend challenges you.`
 - **Tap:** Today.
 - **Frequency:** Each time they send one. Goes out even during quiet hours.
@@ -195,7 +195,7 @@ What happened: Lizzy logged a 4-rep solo set. The old window trigger attached th
 - [x] Quiet hours delay only nudges and reminders. Friend requests and other social events no longer wait until morning.
 - [x] Sent title, body, and data are stored on the outbox. The two-argument settle call still works.
 - [x] Unsent rows with no token expire after 2 hours. Other unsent rows still expire after 1 day.
-- [x] Test push opens Today; cancelled copy prefers the creator’s display name.
+- [x] Test push opens Today; cancelled copy prefers the creator's display name.
 - [x] Window reminders still send if the person already has reps that window, and they are queued for those people (not only rendered if a row exists). Best-set reminders still skip people who already played. Halfway through a window is measured from the window start.
 - [x] Accept and decline notify every other invited or accepted participant, not only the creator.
 - [x] An expired challenge tells invited and accepted people, including invitees whose invite expired in the same finalize pass. Finalize now sets `responded_at` so unanswered invites can leave invited without violating the participant check.

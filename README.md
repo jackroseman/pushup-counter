@@ -42,9 +42,6 @@ the **Pushup Dev** development build or the TestFlight app.
 * Expo SDK 58 · React Native 0.88 · TypeScript (strict) · Node 22 in CI
 * Custom native code lives in a local Expo Module (`modules/pushup-sensors`, Swift + Kotlin)
 
-The version in this repo is **1.3.0**. That version is on `dev`; the `dev` → `main`
-production release and TestFlight build of 1.3.0 are a separate, explicit step.
-
 ---
 
 ## 1. What you see in the app
@@ -230,8 +227,7 @@ push-ups and canned data. Scripted flows save screenshots and `.mp4` recordings 
   **`checks`** job, squash-merge.
 * **Releases:** `scripts/release.sh` opens (or refreshes) a PR **`dev` → `main`**. It
   never merges. Wait for `checks`, then merge with a **merge commit** (not squash). See
-  [docs/RELEASING.md](docs/RELEASING.md). The 1.3.0 production release is a separate,
-  explicit go.
+  [docs/RELEASING.md](docs/RELEASING.md).
 * **Hotfixes:** branch from `main`, PR into `main`, then merge `main` back into `dev`.
 * Never force-push `main` or `dev`, and don't commit directly to them.
 

@@ -7,7 +7,7 @@ import type { ProgramId } from './programs';
 export const OLDER_SETS_NOTE = 'Older sets are in your charts.';
 export const REFRESH_FAILED = "Couldn't refresh.";
 export const SYNCED_LATE = 'Synced late. It counts in your totals, not in your streak.';
-export const OLD_SETS_NOTE = "Sets older than 60 days still count toward your records. They don't rebuild a streak.";
+export const OLD_SETS_NOTE = "Older sets still count toward your records. They don't rebuild a streak.";
 export const GOAL_SYNC_KEY = 'pushupcounter.goalSync.v1';
 
 export interface ServerSet {

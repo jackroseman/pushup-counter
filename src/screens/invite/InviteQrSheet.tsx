@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Text, color, gutter, space } from '../../ui';
+import { Button, Text, color, gutter, space, type, radius } from '../../ui';
 import { inviteUrl } from '../../invites/links';
 import { SheetHeader } from './SheetHeader';
 import { shareInviteLink } from './InviteSheet';
@@ -24,7 +24,7 @@ export function InviteQrSheet({
     <View style={[styles.root, { paddingBottom: Math.max(bottom, space.md) + space.xs }]}>
       <SheetHeader title="Your QR code" onClose={onClose} />
       <View style={styles.tile} accessible accessibilityRole="image" accessibilityLabel="QR code of your invite link">
-        <QRCode value={inviteUrl(code)} size={214} color="#000000" backgroundColor="#FFFFFF" quietZone={0} ecl="M" />
+        <QRCode value={inviteUrl(code)} size={214} color={color.bg} backgroundColor={color.label} quietZone={0} ecl="M" />
       </View>
       <Text variant="title2" align="center" style={styles.name}>
         {name}
@@ -43,17 +43,17 @@ export function InviteQrSheet({
 const styles = StyleSheet.create({
   root: { backgroundColor: color.surface, paddingHorizontal: gutter },
   tile: {
-    marginTop: 26,
+    marginTop: space.mid,
     alignSelf: 'center',
     width: 262,
     height: 262,
-    borderRadius: 28,
-    backgroundColor: '#FFFFFF',
+    borderRadius: radius.avatar,
+    backgroundColor: color.label,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  name: { marginTop: 22 },
-  handle: { marginTop: 2 },
-  hint: { marginTop: 18, lineHeight: 21 },
-  share: { marginTop: 26 },
+  name: { marginTop: space.cozy },
+  handle: { marginTop: space.hair },
+  hint: { marginTop: space.loose, lineHeight: type.calloutList.lineHeight },
+  share: { marginTop: space.mid },
 });

@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, Text } from '../../ui';
+import { Button, Text, space } from '../../ui';
 import { CUSTOM_GOAL } from '../../progress';
 
 export function CustomGoal({ value, onChange }: { value: number; onChange: (n: number) => void }) {
@@ -36,7 +36,7 @@ export function CustomGoal({ value, onChange }: { value: number; onChange: (n: n
 }
 
 const styles = StyleSheet.create({
-  wrap: { alignItems: 'center', gap: 8, marginTop: 24 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 24 },
+  wrap: { alignItems: 'center', gap: space.xs, marginTop: space.xl },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.xl },
   value: { minWidth: 140 },
 });

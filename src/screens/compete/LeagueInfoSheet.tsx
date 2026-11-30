@@ -26,7 +26,7 @@ export function LeagueInfoSheet({ onClose }: { onClose: () => void }) {
 
 const styles = StyleSheet.create({
   root: { backgroundColor: color.surface, paddingHorizontal: gutter },
-  header: { height: 44, marginTop: 18, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  header: { height: 44, marginTop: space.loose, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   title: { flex: 1 },
   line: { marginTop: space.md },
 });

@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG, DetectorConfig, Rep, RepQuality } from './types';
+import { DEFAULT_CONFIG, DetectorConfig, DetectorGrade, CountedQuality, parseRepNumber, Rep, RepNumber, RepQuality } from './types';
 import type { TracePoint } from './trace';
 
 /**
@@ -44,14 +44,23 @@ export interface StoredSet {
   config: CountingConfig | null;
 }
 
-export interface RepVerdict {
-  index: number;
-  quality: RepQuality | null;
-  depthRatio: number | null;
-  reason: NotCountedReason | null;
-  completedMs: number;
-  counts: boolean;
-}
+export type RepVerdict =
+  | {
+      index: RepNumber;
+      quality: CountedQuality;
+      depthRatio: number | null;
+      reason: null;
+      completedMs: number;
+      counts: true;
+    }
+  | {
+      index: RepNumber;
+      quality: DetectorGrade | null;
+      depthRatio: number | null;
+      reason: NotCountedReason | null;
+      completedMs: number;
+      counts: false;
+    };
 
 export interface RecordedSet {
   startedAt: number;
@@ -167,7 +176,7 @@ export function judgeSet(set: StoredSet): RepVerdict[] {
   const reps = [...set.reps].sort((a, b) => a.index - b.index);
   const points = set.trace?.points ?? [];
   const window = Math.max(300, 2 * (set.trace?.resolutionMs ?? 0));
-  return reps.map((rep, i) => {
+  return reps.flatMap((rep, i): RepVerdict[] => {
     const prev = i > 0 ? reps[i - 1] : null;
     const interval = prev ? rep.completedMs - prev.completedMs : null;
     // Depth is measured against the set's calibrated top, as in rep_metrics.
@@ -199,8 +208,12 @@ export function judgeSet(set: StoredSet): RepVerdict[] {
     )
       reason = 'not_in_trace';
 
-    const counts = reason === null && (quality === 'good' || quality === 'full');
-    return { index: rep.index, quality, depthRatio: ratio, reason, completedMs: rep.completedMs, counts };
+    const index = parseRepNumber(rep.index);
+    if (index === null) return [];
+    if (reason === null && (quality === 'good' || quality === 'full')) {
+      return [{ index, quality, depthRatio: ratio, reason: null, completedMs: rep.completedMs, counts: true }];
+    }
+    return [{ index, quality, depthRatio: ratio, reason, completedMs: rep.completedMs, counts: false }];
   });
 }
 

@@ -1,12 +1,38 @@
 import bundled from './detectorConfig.json';
 
-export type RepQuality = 'full' | 'good' | 'shallow';
+/** 1-based position of a rep in a set. Never 0-based. */
+export type RepNumber = number & { readonly __brand: 'RepNumber' };
+
+export function isRepNumber(n: unknown): n is RepNumber {
+  return typeof n === 'number' && Number.isInteger(n) && n >= 1;
+}
+
+export function parseRepNumber(n: unknown): RepNumber | null {
+  return isRepNumber(n) ? n : null;
+}
+
+export function repNumber(n: unknown): RepNumber {
+  const parsed = parseRepNumber(n);
+  if (parsed === null) {
+    throw new Error(`expected a 1-based rep number, got ${String(n)}`);
+  }
+  return parsed;
+}
+
+/** Depth grade from the detector (or the same scale recomputed in judgeSet). */
+export type DetectorGrade = 'full' | 'good' | 'shallow';
+
+/** Grades that can count when no plausibility check fails. */
+export type CountedQuality = 'full' | 'good';
+
+/** Alias for DetectorGrade, kept for existing imports. */
+export type RepQuality = DetectorGrade;
 
 export interface Rep {
-  index: number;
+  index: RepNumber;
   timestamp: number;
-  /** The detector's grade from depth alone. Whether the rep counts is judgeReps' call (counting.ts). */
-  quality: RepQuality;
+  /** The detector's grade from depth alone. Whether the rep counts is judgeSet's call (counting.ts). */
+  quality: DetectorGrade;
   bottomDistance: number | null;
   topDistance: number | null;
   rangeOfMotion: number | null;

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 
 import { useBackend } from '../../backend/BackendProvider';
-import { useIdentity } from '../../backend/IdentityProvider';
+import { useIdentity, isReadyProfile } from '../../backend/IdentityProvider';
 import { supabase } from '../../backend/supabase';
 import { api } from '../../battles/api';
 import { friendlyError, personName } from '../../battles/model';
@@ -29,8 +29,8 @@ export function InviteLinkRoute({ navigation }: Props<'InviteLink'>) {
     [userId],
   );
 
-  const gateError = !supabase || !userId ? 'Sign in first.' : profile === null ? 'Pick a username first.' : null;
-  const ready = !gateError && !!profile;
+  const gateError = !supabase || !userId ? 'Sign in first.' : profile.kind === 'needsUsername' ? 'Pick a username first.' : null;
+  const ready = !gateError && isReadyProfile(profile);
   useEffect(() => {
     if (!supabase || !ready) return undefined;
     let alive = true;
@@ -64,12 +64,12 @@ export function InviteLinkRoute({ navigation }: Props<'InviteLink'>) {
 
 export function InviteQrRoute({ navigation, route }: Props<'InviteQr'>) {
   const { profile } = useIdentity();
-  if (!profile) return null;
+  if (!isReadyProfile(profile)) return null;
   return (
     <InviteQrSheet
       code={route.params.code}
-      name={personName({ username: profile.username, displayName: profile.displayName })}
-      username={profile.username}
+      name={personName({ username: profile.profile.username, displayName: profile.profile.displayName })}
+      username={profile.profile.username}
       onClose={() => navigation.goBack()}
     />
   );
@@ -98,7 +98,7 @@ export function FriendInviteRoute({ navigation, route }: Props<'FriendInvite'>) 
       navigation.replace('Welcome');
       return;
     }
-    if (profile === null) navigation.replace('ProfileSetup');
+    if (profile.kind === 'needsUsername') navigation.replace('ProfileSetup');
   }, [userId, profile, navigation]);
 
   useEffect(() => {
@@ -127,8 +127,8 @@ export function FriendInviteRoute({ navigation, route }: Props<'FriendInvite'>) 
     if (!preview) return { kind: 'loading' };
     if (preview.status === 'invalid' || !inviter) return { kind: 'invalid' };
     if (outcome === 'added') return { kind: 'added', name };
-    if (!userId || profile === undefined || profile === null) return { kind: 'loading' };
-    if (preview.status === 'own') return { kind: 'own', name: personName(profile) };
+    if (!userId || profile.kind !== 'ready') return { kind: 'loading' };
+    if (preview.status === 'own') return { kind: 'own', name: personName(profile.profile) };
     if (preview.status === 'friends') return { kind: 'already', name };
     return { kind: 'add', name, username: inviter.username, busy, error: actionError };
   })();

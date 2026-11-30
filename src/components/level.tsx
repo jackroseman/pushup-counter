@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
 import { TiltSnapshot } from '../core';
-import { Text, color, motionSpec, useReduceMotion, useTween } from '../ui';
+import { Text, color, motionSpec, useReduceMotion, useTween, hit } from '../ui';
 
 const SIZE = 240;
 // At the 8° ready tilt the bubble sits about 33 pt from center, inside the target ring.
@@ -65,5 +65,5 @@ export function LevelView({ level }: { level: TiltSnapshot | null }) {
 
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center' },
-  title: { marginTop: 44 },
+  title: { marginTop: hit },
 });

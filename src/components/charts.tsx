@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { LayoutChangeEvent, View } from 'react-native';
 import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { DEFAULT_CONFIG, RepQuality, distanceForRatio } from '../core';
-import { color } from '../ui/tokens';
+import { color, type } from '../ui/tokens';
 
 const LINE = color.label;
 
@@ -87,9 +87,9 @@ export function DistanceChart({
     const k = (fullY - topY) / Math.max(1e-6, top - full);
     y = (d: number) => Math.max(2, Math.min(height - 2, topY + (top - d) * k));
     lines = [
-      { label: 'Top', y: y(top), stroke: 'rgba(255,255,255,0.12)', text: 'rgba(235,235,245,0.4)' },
-      { label: 'Good', y: y(good), stroke: color.separator, text: 'rgba(235,235,245,0.4)' },
-      { label: 'Full', y: fullY, stroke: 'rgba(48,209,88,0.45)', text: color.signal, bold: true },
+      { label: 'Top', y: y(top), stroke: color.fill.ringTrack, text: color.fill.chartLabel },
+      { label: 'Good', y: y(good), stroke: color.separator, text: color.fill.chartLabel },
+      { label: 'Full', y: fullY, stroke: color.fill.signalLine, text: color.signal, bold: true },
     ];
   } else {
     let hi = vals.length ? Math.max(...vals) + 0.01 : 0.6;
@@ -111,11 +111,11 @@ export function DistanceChart({
   return (
     <View onLayout={onLayout} style={{ width: '100%', height }}>
       <Svg width={width} height={height}>
-        {top !== null ? <Rect x={0} y={fullY} width={plotW} height={bandH} rx={4} fill="rgba(48,209,88,0.10)" /> : null}
+        {top !== null ? <Rect x={0} y={fullY} width={plotW} height={bandH} rx={4} fill={color.fill.signalBand} /> : null}
         {lines.map((l) => (
           <G key={l.label}>
             <Line x1={0} x2={plotW} y1={l.y} y2={l.y} stroke={l.stroke} strokeWidth={1} strokeDasharray="3,3" />
-            <SvgText x={plotW + 6} y={l.y + 4} fill={l.text} fontSize={10} fontWeight={l.bold ? '600' : '400'}>
+            <SvgText x={plotW + 6} y={l.y + 4} fill={l.text} fontSize={type.chartTick.fontSize} fontWeight={l.bold ? '600' : '400'}>
               {l.label}
             </SvgText>
           </G>

@@ -1,4 +1,4 @@
-import { Calibrator, depthRatio, median, qualityForRatio, qualityLabel, summarize, DEFAULT_CONFIG, Rep } from '../src/core';
+import { repNumber, Calibrator, depthRatio, median, qualityForRatio, qualityLabel, summarize, DEFAULT_CONFIG, Rep } from '../src/core';
 
 describe('scoring', () => {
   it('depthRatio uses floor distance and clamps to 0..1', () => {
@@ -57,7 +57,7 @@ describe('Calibrator', () => {
 
 describe('summarize', () => {
   const rep = (quality: Rep['quality'], rom: number | null): Rep => ({
-    index: 0,
+    index: repNumber(1),
     timestamp: 0,
     quality,
     bottomDistance: null,

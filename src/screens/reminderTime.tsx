@@ -2,7 +2,7 @@ import React from 'react';
 import { Platform, Pressable, StyleSheet } from 'react-native';
 import DateTimePicker, { DateTimePickerAndroid, type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 
-import { Card, Text, color, radius } from '../ui';
+import { Card, Text, color, radius, space, type } from '../ui';
 import { clockLabel, clockToDate, dateToClock } from '../progress/settingsView';
 
 export function TimeWheel({ value, onChange, accessibilityLabel }: { value: string; onChange: (hhmm: string) => void; accessibilityLabel: string }) {
@@ -68,11 +68,11 @@ export function TimePill({
 }
 
 const styles = StyleSheet.create({
-  wheel: { marginTop: 10, overflow: 'hidden', alignItems: 'center' },
+  wheel: { marginTop: space.compact, overflow: 'hidden', alignItems: 'center' },
   picker: { height: 216, alignSelf: 'stretch' },
-  pill: { height: 32, paddingHorizontal: 12, borderRadius: radius.capsule, justifyContent: 'center' },
+  pill: { height: 32, paddingHorizontal: space.sm, borderRadius: radius.capsule, justifyContent: 'center' },
   pillOn: { backgroundColor: color.graphite },
   pillOff: { backgroundColor: color.fill.pill },
-  pillText: { fontSize: 16 },
+  pillText: { fontSize: type.calloutList.fontSize },
 });
 

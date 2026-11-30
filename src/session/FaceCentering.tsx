@@ -5,7 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 import { FaceMeshView } from '../../modules/pushup-sensors';
 import type { GuideSnapshot } from '../core';
 import { faceMeshVariantSupported } from '../sensors';
-import { Pill, ProgressBar, Text, color, radius } from '../ui';
+import { Pill, ProgressBar, Text, color, radius, type, space } from '../ui';
 import { faceCenteringView } from './sessionView';
 
 function Brackets({ ok }: { ok: boolean }) {
@@ -74,7 +74,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     borderWidth: 1,
     borderColor: color.separator,
-    backgroundColor: '#0A0A0C',
+    backgroundColor: color.faceBg,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
   brackets: { position: 'absolute' },
   pillLeft: { position: 'absolute', top: 14, left: 14 },
   pillRight: { position: 'absolute', top: 14, right: 14 },
-  text: { alignItems: 'center', marginTop: 28 },
-  line: { marginTop: 8, fontSize: 17, lineHeight: 24, maxWidth: 300 },
-  bar: { width: 200, marginTop: 18 },
+  text: { alignItems: 'center', marginTop: space.section },
+  line: { marginTop: space.xs, fontSize: type.body.fontSize, lineHeight: type.bodyTall.lineHeight, maxWidth: 300 },
+  bar: { width: 200, marginTop: space.loose },
 });

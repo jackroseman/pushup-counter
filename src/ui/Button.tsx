@@ -3,7 +3,7 @@ import { ActivityIndicator, Animated, Pressable, StyleProp, StyleSheet, Text, Vi
 
 import { Icon, IconName } from './Icon';
 import { motionSpec, useReduceMotion } from './motion';
-import { color, motion, radius, MAX_FONT_SIZE_MULTIPLIER } from './tokens';
+import { color, motion, radius, MAX_FONT_SIZE_MULTIPLIER, space, type } from './tokens';
 
 export type ButtonKind = 'primary' | 'gray' | 'tinted' | 'plain' | 'destructive';
 
@@ -97,10 +97,10 @@ export function Button({
 const styles = StyleSheet.create({
   wrap: { alignSelf: 'stretch' },
   wrapSmall: { alignSelf: 'flex-start' },
-  base: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: radius.capsule },
+  base: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs, borderRadius: radius.capsule },
   large: { height: 56 },
   text: { height: 48 },
-  small: { height: 34, paddingHorizontal: 16 },
-  title: { fontSize: 17, fontWeight: '600' },
-  titleSmall: { fontSize: 15 },
+  small: { height: 34, paddingHorizontal: space.md },
+  title: { fontSize: type.body.fontSize, fontWeight: '600' },
+  titleSmall: { fontSize: type.subhead.fontSize },
 });

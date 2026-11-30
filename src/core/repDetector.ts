@@ -1,5 +1,5 @@
 import { depthRatio, median, qualityForRatio } from './scoring';
-import { Calibration, DEFAULT_CONFIG, DetectorConfig, Rep, RepQuality } from './types';
+import { Calibration, DEFAULT_CONFIG, DetectorConfig, Rep, RepQuality, repNumber } from './types';
 
 const DESCENT_MIN_M = 0.005;
 /** After a bridged gap, going this much deeper than where the face came back is a new descent. */
@@ -245,7 +245,7 @@ export class RepDetector {
     const prev = this._reps[this._reps.length - 1];
 
     const rep: Rep = {
-      index: this._reps.length + 1,
+      index: repNumber(this._reps.length + 1),
       timestamp,
       quality,
       bottomDistance: bottom,

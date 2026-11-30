@@ -4,7 +4,7 @@ import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { Button } from './Button';
 import { Icon, IconName } from './Icon';
 import { Text } from './Text';
-import { color } from './tokens';
+import { color, space, type, radius } from './tokens';
 
 export function EmptyState({
   icon,
@@ -48,9 +48,9 @@ export function EmptyState({
 }
 
 const styles = StyleSheet.create({
-  wrap: { alignItems: 'center', paddingHorizontal: 16 },
-  circle: { width: 72, height: 72, borderRadius: 36, backgroundColor: color.elevated, alignItems: 'center', justifyContent: 'center' },
-  title: { marginTop: 20 },
-  message: { marginTop: 8, lineHeight: 24 },
-  action: { marginTop: 28 },
+  wrap: { alignItems: 'center', paddingHorizontal: space.md },
+  circle: { width: 72, height: 72, borderRadius: radius.badge, backgroundColor: color.elevated, alignItems: 'center', justifyContent: 'center' },
+  title: { marginTop: space.lg },
+  message: { marginTop: space.xs, lineHeight: type.bodyTall.lineHeight },
+  action: { marginTop: space.section },
 });

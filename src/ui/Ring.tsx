@@ -6,7 +6,7 @@ import { FadeIn } from './FadeIn';
 import { Icon } from './Icon';
 import { motionSpec, useReduceMotion, useTween } from './motion';
 import { clamp01 } from './ProgressBar';
-import { color } from './tokens';
+import { color, space } from './tokens';
 
 export function ringGeometry(size: number, strokeWidth: number, progress: number) {
   const r = (size - strokeWidth) / 2 - 1;
@@ -103,5 +103,5 @@ function useCrossfade(key: number, on: boolean): Animated.Value {
 
 const styles = StyleSheet.create({
   center: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
-  check: { marginBottom: 4 },
+  check: { marginBottom: space.xxs },
 });

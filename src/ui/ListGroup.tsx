@@ -157,7 +157,7 @@ const styles = StyleSheet.create({
   elevated: { backgroundColor: color.elevated },
   separator: { height: 1, backgroundColor: color.separator },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', marginTop: space.xl, marginBottom: space.xs, marginHorizontal: space.xxs },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingVertical: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.compact },
   pressed: { backgroundColor: color.fill.pressed },
   tile: { width: 30, height: 30, borderRadius: radius.tile, alignItems: 'center', justifyContent: 'center', backgroundColor: color.graphite },
   grow: { flex: 1, minWidth: 0 },

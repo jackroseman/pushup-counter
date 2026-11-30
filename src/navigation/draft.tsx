@@ -1,8 +1,8 @@
-import React, { useEffect, useLayoutEffect, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet } from 'react-native';
 import { usePreventRemove, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 
-import { Text } from '../ui';
+import { Text, space } from '../ui';
 
 type Nav = Pick<NavigationProp<ParamListBase>, 'goBack' | 'setOptions' | 'dispatch'>;
 
@@ -17,7 +17,7 @@ export function useDiscardGuard(navigation: Nav, dirty: boolean): () => void {
   useEffect(() => {
     if (leaving) navigation.goBack();
   }, [leaving, navigation]);
-  return () => setLeaving(true);
+  return useCallback(() => setLeaving(true), []);
 }
 
 export function useSaveHeader(navigation: Nav, { canSave, saving, onSave }: { canSave: boolean; saving?: boolean; onSave: () => void }): void {
@@ -45,4 +45,4 @@ export function useSaveHeader(navigation: Nav, { canSave, saving, onSave }: { ca
   }, [navigation, canSave, saving, onSave]);
 }
 
-const styles = StyleSheet.create({ save: { paddingHorizontal: 4 } });
+const styles = StyleSheet.create({ save: { paddingHorizontal: space.xxs } });

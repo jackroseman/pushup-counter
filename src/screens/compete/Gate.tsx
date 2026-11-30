@@ -3,17 +3,17 @@ import { ActivityIndicator, StyleSheet } from 'react-native';
 
 import { useBackend } from '../../backend/BackendProvider';
 import { useIdentity } from '../../backend/IdentityProvider';
-import { EmptyState, color } from '../../ui';
+import { EmptyState, color, space } from '../../ui';
 
 export function CompeteGate({ children, onProfile }: { children: React.ReactNode; onProfile: () => void }) {
   const { session } = useBackend();
   const { profile, profileError } = useIdentity();
   if (!session) return <ActivityIndicator style={styles.loading} color={color.secondary} />;
-  if (profile === undefined) {
+  if (profile.kind === 'unknown') {
     if (profileError) return <EmptyState icon="info" title="Couldn't load your account" message={profileError} />;
     return <ActivityIndicator style={styles.loading} color={color.secondary} />;
   }
-  if (profile === null) {
+  if (profile.kind === 'needsUsername') {
     return (
       <EmptyState
         icon="person"
@@ -27,4 +27,4 @@ export function CompeteGate({ children, onProfile }: { children: React.ReactNode
   return <>{children}</>;
 }
 
-const styles = StyleSheet.create({ loading: { marginTop: 48 } });
+const styles = StyleSheet.create({ loading: { marginTop: space.block } });

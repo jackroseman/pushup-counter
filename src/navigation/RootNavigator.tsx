@@ -7,7 +7,7 @@ import * as Linking from 'expo-linking';
 import * as Notifications from 'expo-notifications';
 
 import { useBackend } from '../backend/BackendProvider';
-import { useIdentity } from '../backend/IdentityProvider';
+import { useIdentity, isReadyProfile, readyProfile } from '../backend/IdentityProvider';
 import { DEFAULT_SETTINGS, Settings, loadSettings, saveSettings } from '../storage/settings';
 import { historyStore } from '../session/useSession';
 import { color } from '../ui/tokens';
@@ -164,7 +164,7 @@ export function RootNavigator() {
   webBaseUrl = appSettings.inviteLinks.webBaseUrl;
 
   // An invite held while signing in or picking a username opens again once there is one.
-  const hasProfile = !!session && !!profile;
+  const hasProfile = !!session && isReadyProfile(profile);
   const resumeInvite = useCallback(() => {
     const invite = pendingInvite.get();
     if (!invite || !hasProfile || !navigationRef.isReady()) return;
@@ -241,7 +241,7 @@ export function RootNavigator() {
     setNudges(prefs);
     saveNudges(AsyncStorage, prefs).catch(() => {});
     const userId = sessionRef.current?.user.id;
-    if (!userId || !profileRef.current || !supabase) return;
+    if (!userId || !readyProfile(profileRef.current) || !supabase) return;
     const settled = { userId, settled: true };
     nudgeSyncRef.current = settled;
     AsyncStorage.setItem(NUDGE_SYNC_KEY, JSON.stringify(settled)).catch(() => {});
@@ -250,7 +250,7 @@ export function RootNavigator() {
 
   useEffect(() => {
     const userId = session?.user.id;
-    if (!nudgesReady || !userId || !profile || !supabase) return undefined;
+    if (!nudgesReady || !userId || !isReadyProfile(profile) || !supabase) return undefined;
     const gen = nudgeGen.current;
     const client = supabase;
     let alive = true;

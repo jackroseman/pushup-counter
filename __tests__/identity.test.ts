@@ -1,5 +1,5 @@
 import { KeyValueStore, SessionRecord } from '../src/storage/history';
-import { summarize } from '../src/core';
+import { repNumber, summarize } from '../src/core';
 import {
   displayNameError,
   normalizeUsername,
@@ -47,7 +47,7 @@ class MemoryKV implements KeyValueStore {
 const T0 = 1_700_000_000_000;
 const record = (id: string, startedAt: number, reps = 3, extra: Partial<SessionRecord> = {}): SessionRecord => {
   const r = Array.from({ length: reps }, (_, i) => ({
-    index: i + 1,
+    index: repNumber(i + 1),
     timestamp: startedAt + 1000 * (i + 1),
     startedAt: startedAt + 1000 * i + 100,
     bottomAt: startedAt + 1000 * i + 500,

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { LiveDistanceChart } from '../components/charts';
 import { LevelView } from '../components/level';
@@ -8,7 +8,7 @@ import { BattleSessionOptions, COUNTDOWN_SECONDS, LIVE_WINDOW_MS, setVoiceOn, us
 import { rememberedBattle } from '../battles/battleCache';
 import { SessionRecord } from '../storage/history';
 import { Settings } from '../storage/settings';
-import { Button, Card, Countdown, IconButton, QualityPill, RollingNumber, Text, color, gutter, heroLineHeight, heroTrim, type } from '../ui';
+import { Button, Card, Countdown, IconButton, QualityPill, RollingNumber, Text, color, gutter, heroLineHeight, heroTrim, type, hit, space } from '../ui';
 
 function SetBar({ title, onClose, right }: { title: string; onClose: () => void; right?: React.ReactNode }) {
   return (
@@ -42,15 +42,15 @@ export function SessionScreen({
   const [elapsedMs, setElapsedMs] = useState(0);
   const lastQuality = state.lastQuality;
   const done = useRef(false);
-  const end = async () => {
+  const end = useCallback(async () => {
     const record = await finish();
     if (done.current) return;
     done.current = true;
     onFinished(record);
-  };
+  }, [finish, onFinished]);
   useEffect(() => {
-    if (state.autoEnd || state.endedByTilt) end();
-  }, [state.autoEnd, state.endedByTilt]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (state.autoEnd || state.endedByTilt) void end();
+  }, [state.autoEnd, state.endedByTilt, end]);
 
   const active = state.phase === 'active';
   useEffect(() => {
@@ -191,16 +191,16 @@ export function SessionScreen({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, paddingHorizontal: gutter, paddingBottom: 20, backgroundColor: color.bg },
+  container: { flex: 1, paddingHorizontal: gutter, paddingBottom: space.lg, backgroundColor: color.bg },
   bar: { height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   barTitle: { position: 'absolute', left: 56, right: 56, textAlign: 'center' },
   barSpacer: { width: 36 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  sub: { marginTop: 8, fontSize: 17, lineHeight: 24, maxWidth: 300 },
-  levelWrap: { flex: 1, paddingTop: 90 },
-  faceWrap: { flex: 1, paddingTop: 18 },
-  readyWrap: { flex: 1, alignItems: 'center', paddingTop: 120 },
-  readyTitle: { marginTop: 44 },
+  sub: { marginTop: space.xs, fontSize: type.body.fontSize, lineHeight: type.bodyTall.lineHeight, maxWidth: 300 },
+  levelWrap: { flex: 1, paddingTop: space[90] },
+  faceWrap: { flex: 1, paddingTop: space.loose },
+  readyWrap: { flex: 1, alignItems: 'center', paddingTop: space[120] },
+  readyTitle: { marginTop: hit },
   // Full line height (a smaller lineHeight clips the top of the digits on iOS), tight box via margins.
   count: {
     ...type.counter,
@@ -208,9 +208,9 @@ const styles = StyleSheet.create({
     lineHeight: heroLineHeight(type.counter.fontSize),
     marginVertical: -heroTrim(type.counter.fontSize),
   },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
-  chartCard: { alignSelf: 'stretch', marginTop: 26, paddingTop: 14, paddingBottom: 14 },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: space.compact, marginTop: space.compact },
+  chartCard: { alignSelf: 'stretch', marginTop: space.mid, paddingTop: space.inset, paddingBottom: space.inset },
   chartHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  chart: { marginTop: 8 },
+  chart: { marginTop: space.xs },
   muted: { opacity: 0.4 },
 });

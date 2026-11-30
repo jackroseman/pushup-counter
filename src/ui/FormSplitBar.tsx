@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleProp, StyleSheet, Text as RNText, View, ViewStyle } from 'react-native';
 
 import { Text } from './Text';
-import { color, MAX_FONT_SIZE_MULTIPLIER } from './tokens';
+import { color, MAX_FONT_SIZE_MULTIPLIER, space, radius } from './tokens';
 
 export type FormSplit = { full: number; good: number; shallow: number };
 
@@ -43,7 +43,7 @@ export function FormSplitBar({ split, style }: { split: FormSplit; style?: Style
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', gap: 2 },
-  legend: { flexDirection: 'row', gap: 16, marginTop: 10 },
+  bar: { flexDirection: 'row', height: 8, borderRadius: radius.chip, overflow: 'hidden', gap: space.hair },
+  legend: { flexDirection: 'row', gap: space.md, marginTop: space.compact },
   n: { color: color.label, fontWeight: '700' },
 });

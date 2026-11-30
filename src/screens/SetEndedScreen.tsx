@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, FadeIn, Icon, Text, color, gutter } from '../ui';
+import { Button, FadeIn, Icon, Text, color, gutter, type, space, radius } from '../ui';
 
 export const PHONE_MOVED = 'Your phone moved.';
 
@@ -32,19 +32,19 @@ export function SetEndedScreen({ reps, onAgain, onDone }: { reps: number; onAgai
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, paddingHorizontal: gutter + 4, paddingBottom: 14, backgroundColor: color.bg },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', marginTop: -20 },
+  container: { flex: 1, paddingHorizontal: gutter + 4, paddingBottom: space.inset, backgroundColor: color.bg },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', marginTop: -space.lg },
   icon: {
     width: 68,
     height: 68,
-    borderRadius: 34,
+    borderRadius: radius.sheet,
     borderWidth: 1.5,
     borderColor: color.tertiary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  title: { marginTop: 24 },
-  sub: { marginTop: 8, fontSize: 17, lineHeight: 22 },
-  count: { marginTop: 40 },
-  reps: { marginTop: 8 },
+  title: { marginTop: space.xl },
+  sub: { marginTop: space.xs, fontSize: type.body.fontSize, lineHeight: type.body.lineHeight },
+  count: { marginTop: space.display },
+  reps: { marginTop: space.xs },
 });

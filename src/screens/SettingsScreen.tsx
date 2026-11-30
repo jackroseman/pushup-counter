@@ -2,7 +2,7 @@ import React from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 
 import { NOTIFICATION_PROMPT_COPY } from '../notifications/prompt';
-import { Button, ICON_ROW_INSET, ListGroup, ListRow, SectionHeader, Text, color, gutter } from '../ui';
+import { Button, ICON_ROW_INSET, ListGroup, ListRow, SectionHeader, Text, color, gutter, space } from '../ui';
 
 export interface SettingsPings {
   passPing: boolean;
@@ -140,8 +140,8 @@ export function SettingsScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.bg },
-  content: { paddingHorizontal: gutter, paddingBottom: 32 },
-  actions: { marginTop: 20 },
-  message: { marginTop: 12, marginHorizontal: 4 },
-  version: { marginTop: 24 },
+  content: { paddingHorizontal: gutter, paddingBottom: space.xxl },
+  actions: { marginTop: space.lg },
+  message: { marginTop: space.sm, marginHorizontal: space.xxs },
+  version: { marginTop: space.xl },
 });

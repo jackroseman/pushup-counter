@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Avatar } from './Avatar';
 import { Text } from './Text';
-import { color, space } from './tokens';
+import { color, space, type } from './tokens';
 
 export function LeaderRow({
   rank,
@@ -52,5 +52,5 @@ const styles = StyleSheet.create({
   pressed: { backgroundColor: color.fill.pressed },
   rank: { width: 16 },
   name: { flex: 1, minWidth: 0 },
-  score: { fontSize: 18, lineHeight: 22 },
+  score: { fontSize: type.score.fontSize, lineHeight: type.body.lineHeight },
 });

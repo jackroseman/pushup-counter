@@ -7,7 +7,7 @@ import { WelcomeScreen } from '../../screens/onboarding/WelcomeScreen';
 import { GoalPickScreen } from '../../screens/onboarding/GoalPickScreen';
 import { HowItWorksScreen } from '../../screens/onboarding/HowItWorksScreen';
 import { useBackend } from '../../backend/BackendProvider';
-import { useIdentity } from '../../backend/IdentityProvider';
+import { useIdentity, isReadyProfile } from '../../backend/IdentityProvider';
 import { signInWithApple } from '../../backend/auth';
 import { historyStore } from '../../session/useSession';
 import { faceTrackingSupported } from '../../sensors';
@@ -95,12 +95,12 @@ export function useAccountGate(navigation: StackNav): boolean {
   const run = useCallback(() => {
     let alive = true;
     const signedIn = !!session;
-    if (session && profile === undefined) {
+    if (session && profile.kind === 'unknown') {
       return () => {
         alive = false;
       };
     }
-    const hasProfile = !!profile;
+    const hasProfile = isReadyProfile(profile);
     resolveAccountScreen({ signedIn, hasProfile }).then((screen) => {
       if (!alive) return;
       const route = currentRouteName(navigation);
@@ -123,11 +123,11 @@ export function useAccountGate(navigation: StackNav): boolean {
   }, [navigation, session, profile]);
 
   useEffect(() => {
-    if (settled && session && profile) return undefined;
+    if (settled && session && isReadyProfile(profile)) return undefined;
     return run();
   }, [run, session, profile]);
 
-  return session && profile === undefined ? false : ready;
+  return session && profile.kind === 'unknown' ? false : ready;
 }
 
 function targetRoute(screen: AccountScreen): keyof RootStackParamList {
@@ -149,14 +149,14 @@ function targetRoute(screen: AccountScreen): keyof RootStackParamList {
 export function useOnboardingGate(): boolean {
   const { session } = useBackend();
   const { profile } = useIdentity();
-  const knownReady = !!(settled && session && profile);
-  const profileLoading = !!(session && profile === undefined);
+  const knownReady = !!(settled && session && isReadyProfile(profile));
+  const profileLoading = !!(session && profile.kind === 'unknown');
   const [ready, setReady] = useState(settled);
 
   useEffect(() => {
     if (knownReady || profileLoading) return undefined;
     let alive = true;
-    void resolveAccountScreen({ signedIn: !!session, hasProfile: !!profile }).then((screen) => {
+    void resolveAccountScreen({ signedIn: !!session, hasProfile: isReadyProfile(profile) }).then((screen) => {
       if (!alive) return;
       if (screen === 'ready') {
         settled = true;
@@ -206,8 +206,8 @@ export function WelcomeRoute({ navigation, route }: Props<'Welcome'>) {
 
   useEffect(() => {
     if (!session || signingIn) return;
-    if (profile === undefined) return;
-    if (profile === null) {
+    if (profile.kind === 'unknown') return;
+    if (profile.kind === 'needsUsername') {
       navigation.reset({ index: 0, routes: [{ name: 'ProfileSetup' }] });
       return;
     }

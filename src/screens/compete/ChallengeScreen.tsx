@@ -6,7 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { supabase } from '../../backend/supabase';
 import { useBackend } from '../../backend/BackendProvider';
-import { useIdentity } from '../../backend/IdentityProvider';
+import { useIdentity, isReadyProfile, readyProfile } from '../../backend/IdentityProvider';
 import { didntCount } from '../../progress/counted';
 import { api } from '../../battles/api';
 import type { OpenChallenge } from '../../battles/openChallenges';
@@ -36,22 +36,7 @@ import { flushBattleUploads, onBattleUploads } from '../../battles/uploader';
 import { loadBattleQueue } from '../../battles/uploadQueue';
 import { ChallengeNotifications, NotificationOptInBanner } from '../../components/NotificationPrompt';
 import { formatCount, formatDeadline } from '../../progress';
-import {
-  Avatar,
-  Button,
-  Card,
-  EmptyState,
-  Icon,
-  ListGroup,
-  ListRow,
-  ProgressBar,
-  SectionHeader,
-  Text,
-  color,
-  gutter,
-  hero,
-  space,
-} from '../../ui';
+import { Avatar, Button, Card, EmptyState, Icon, ListGroup, ListRow, ProgressBar, SectionHeader, Text, color, gutter, hero, space } from '../../ui';
 
 export type ChallengeMenuItem = { label: string; destructive?: boolean; onPress: () => void };
 
@@ -185,22 +170,23 @@ export function ChallengeScreen({
         load();
       }
       const url = inviteUrl(token, appSettings.inviteLinks);
-      const from = profile?.displayName?.trim() || (profile ? `@${profile.username}` : 'A friend');
+      const me = readyProfile(profile);
+      const from = me?.displayName?.trim() || (me ? `@${me.username}` : 'A friend');
       await Share.share({ message: inviteShareMessage(battle, from, url) }).catch(() => {});
     },
     [appSettings.inviteLinks, profile, load],
   );
 
   useEffect(() => {
-    if (share && b && !shared.current && b.createdBy === profile?.id && isOpen(b)) {
+    if (share && b && !shared.current && b.createdBy === readyProfile(profile)?.id && isOpen(b)) {
       shared.current = true;
       shareLink(b);
     }
-  }, [share, b, profile?.id, shareLink]);
+  }, [share, b, profile, shareLink]);
 
   const invited = !!b && (openRow?.needsResponse ?? b.needsResponse) === true;
   const over = !!b && !isOpen(b);
-  const isCreator = !!b && b.createdBy === profile?.id;
+  const isCreator = !!b && b.createdBy === readyProfile(profile)?.id;
   useLayoutEffect(() => {
     if (!b) return onHeader({ title: '', menu: [] });
     const menu: ChallengeMenuItem[] = [];
@@ -282,9 +268,9 @@ export function ChallengeScreen({
     ];
     const needsGoal = b.kind === 'streak' && !hasGoal;
     const respond = (accept: boolean) => {
-      if (busy || !profile) return;
+      if (busy || !isReadyProfile(profile)) return;
       if (accept && needsGoal) return onNeedGoal();
-      void run(() => api.respond(supabase!, b.id, profile.id, accept)).then((ok) => {
+      void run(() => api.respond(supabase!, b.id, profile.profile.id, accept)).then((ok) => {
         if (ok && accept) setJustActed(true);
       });
     };
@@ -553,32 +539,32 @@ function Note({ title, text }: { title: string; text?: string }) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.bg },
   content: { paddingHorizontal: gutter, paddingBottom: space.xxl },
-  loading: { marginTop: 48 },
+  loading: { marginTop: space.block },
   error: { marginTop: space.sm },
-  note: { marginTop: 10, marginHorizontal: space.xxs },
+  note: { marginTop: space.compact, marginHorizontal: space.xxs },
   noteCard: { marginTop: space.md },
   flex: { flex: 1 },
   grow: { flex: 1, minWidth: 0 },
   footer: { paddingHorizontal: gutter, paddingTop: space.xs, paddingBottom: space.md },
-  footerRow: { flexDirection: 'row', gap: 10, paddingHorizontal: gutter, paddingTop: space.xs, paddingBottom: space.md },
-  inviteHead: { alignItems: 'center', marginTop: 40 },
+  footerRow: { flexDirection: 'row', gap: space.compact, paddingHorizontal: gutter, paddingTop: space.xs, paddingBottom: space.md },
+  inviteHead: { alignItems: 'center', marginTop: space.display },
   inviteTitle: { marginTop: space.md },
-  inviteSub: { marginTop: 6 },
-  inviteGroup: { marginTop: 28 },
-  resultHead: { alignItems: 'center', marginTop: 34 },
+  inviteSub: { marginTop: space.tight },
+  inviteGroup: { marginTop: space.section },
+  resultHead: { alignItems: 'center', marginTop: space.sheet },
   crownSpace: { height: 22 },
   resultAvatar: { marginTop: space.xs },
   resultTitle: { marginTop: space.md },
   resultSub: { marginTop: space.xxs },
-  resultGroup: { marginTop: 28 },
+  resultGroup: { marginTop: space.section },
   top: { marginTop: space.md },
-  duel: { paddingVertical: 22, paddingHorizontal: space.md },
+  duel: { paddingVertical: space.cozy, paddingHorizontal: space.md },
   duelRow: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' },
   duelLine: { marginTop: space.md },
   player: { alignItems: 'center', minWidth: 96 },
   playerName: { marginTop: space.xs },
   playerScore: { marginTop: space.xs, ...hero(52) },
-  teamCard: { alignItems: 'center', paddingVertical: 22, paddingHorizontal: space.md },
+  teamCard: { alignItems: 'center', paddingVertical: space.cozy, paddingHorizontal: space.md },
   teamBar: { alignSelf: 'stretch', marginTop: space.sm },
   info: { marginTop: space.sm },
   standing: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, minHeight: 52 },

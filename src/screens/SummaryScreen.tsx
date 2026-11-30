@@ -6,7 +6,7 @@ import { formSplit, setClock, setSeconds, summaryBadge } from '../progress/summa
 import { phoneCount, repVerdicts } from '../progress/counted';
 import type { Celebration } from '../progress';
 import { SessionRecord } from '../storage/history';
-import { Button, Card, FadeIn, FormSplitBar, IconButton, Pill, ProgressBar, Text, color, gutter, motion } from '../ui';
+import { Button, Card, FadeIn, FormSplitBar, IconButton, Pill, ProgressBar, Text, color, gutter, motion, type, space } from '../ui';
 
 function TodayProgress({ card }: { card: TodayCard }) {
   return (
@@ -92,16 +92,16 @@ export function SummaryScreen({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, paddingHorizontal: gutter, paddingBottom: 14, backgroundColor: color.bg },
+  container: { flex: 1, paddingHorizontal: gutter, paddingBottom: space.inset, backgroundColor: color.bg },
   bar44: { height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
-  scroll: { flexGrow: 1, paddingBottom: 16 },
-  hero: { alignItems: 'center', marginTop: 26 },
-  badge: { marginBottom: 22 },
+  scroll: { flexGrow: 1, paddingBottom: space.md },
+  hero: { alignItems: 'center', marginTop: space.mid },
+  badge: { marginBottom: space.cozy },
   count: {},
-  meta: { marginTop: 6, fontSize: 17, lineHeight: 22 },
-  card: { marginTop: 34 },
+  meta: { marginTop: space.tight, fontSize: type.body.fontSize, lineHeight: type.body.lineHeight },
+  card: { marginTop: space.sheet },
   cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  bar: { marginTop: 12 },
-  line: { marginTop: 8 },
-  split: { marginTop: 10, paddingVertical: 14 },
+  bar: { marginTop: space.sm },
+  line: { marginTop: space.xs },
+  split: { marginTop: space.compact, paddingVertical: space.inset },
 });

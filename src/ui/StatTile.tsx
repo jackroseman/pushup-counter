@@ -3,6 +3,7 @@ import { StyleProp, ViewStyle } from 'react-native';
 
 import { Card } from './Card';
 import { Text } from './Text';
+import { space } from './tokens';
 
 export function StatTile({
   label,
@@ -33,7 +34,7 @@ export function StatTile({
         {value}
       </Text>
       {caption ? (
-        <Text variant="caption" weight="400" style={{ marginTop: 4 }}>
+        <Text variant="caption" weight="400" style={{ marginTop: space.xxs }}>
           {caption}
         </Text>
       ) : null}

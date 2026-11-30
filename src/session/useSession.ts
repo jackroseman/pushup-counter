@@ -14,6 +14,7 @@ import {
   HINT_MESSAGES,
   Rep,
   RepDetector,
+  RepNumber,
   RepQuality,
   GRAVITY_HZ,
   TiltMonitor,
@@ -73,7 +74,7 @@ export interface BattleSessionOptions extends BattleRules {
 export interface LiveData {
   /** Smoothed face distance samples (meters, null = face not tracked) within LIVE_WINDOW_MS. */
   samples: { t: number; d: number | null }[];
-  reps: { t: number; quality: RepQuality; index: number }[];
+  reps: { t: number; quality: RepQuality; index: RepNumber }[];
   top: number | null;
 }
 
@@ -433,48 +434,47 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions) {
   }, [onRep, onLocked, startCalibration, startPlacing, patch]);
 
   const finish = useCallback((): Promise<SessionRecord> => {
-    // Idempotent: the auto-end and the End button can race.
-    if (!finishing.current) finishing.current = doFinish();
+    if (!finishing.current) {
+      finishing.current = (async (): Promise<SessionRecord> => {
+        cancelled.current = true;
+        active.current = false;
+        guide.current = null;
+        clearCountdown();
+        await PushupSensors.stopFaceDistance().catch(() => {});
+        motionOn.current = false;
+        await stopGravity();
+        phaseRef.current = 'finished';
+        const endedAt = Date.now();
+        const reps = [...detector.current.reps];
+        const faceSampleHz = trace.current?.sampleHz(endedAt) ?? null;
+        const record: SessionRecord = {
+          id: `${startedAt.current}`,
+          startedAt: startedAt.current,
+          endedAt,
+          reps,
+          summary: summarize(reps, startedAt.current, endedAt),
+          calibratedTopDistance: calibratedTop.current,
+          depthTracking: true,
+          version: RECORD_VERSION,
+          trace: trace.current?.finish() ?? [],
+          timeZone: deviceTimeZone(),
+          endReason: endReason.current,
+          ...(faceSampleHz !== null ? { faceSampleHz } : {}),
+          ...(battleRef.current ? { challengeId: battleRef.current.battleId } : {}),
+          ...(battleRef.current?.format === 'timed' && battleRef.current.durationS
+            ? { timerDurationS: battleRef.current.durationS }
+            : {}),
+        };
+        patch({ phase: 'finished' });
+        const counted = phoneCount(record);
+        say(`Done. ${counted} ${counted === 1 ? 'pushup' : 'pushups'}`);
+        await historyStore.add(record).catch(() => {});
+        notifyHistoryChanged();
+        return record;
+      })();
+    }
     return finishing.current;
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const doFinish = async (): Promise<SessionRecord> => {
-    cancelled.current = true;
-    active.current = false;
-    guide.current = null;
-    clearCountdown();
-    await PushupSensors.stopFaceDistance().catch(() => {});
-    motionOn.current = false;
-    await stopGravity();
-    phaseRef.current = 'finished';
-    const endedAt = Date.now();
-    const reps = [...detector.current.reps];
-    const faceSampleHz = trace.current?.sampleHz(endedAt) ?? null;
-    const record: SessionRecord = {
-      id: `${startedAt.current}`,
-      startedAt: startedAt.current,
-      endedAt,
-      reps,
-      summary: summarize(reps, startedAt.current, endedAt),
-      calibratedTopDistance: calibratedTop.current,
-      depthTracking: true,
-      version: RECORD_VERSION,
-      trace: trace.current?.finish() ?? [],
-      timeZone: deviceTimeZone(),
-      endReason: endReason.current,
-      ...(faceSampleHz !== null ? { faceSampleHz } : {}),
-      ...(battleRef.current ? { challengeId: battleRef.current.battleId } : {}),
-      ...(battleRef.current?.format === 'timed' && battleRef.current.durationS
-        ? { timerDurationS: battleRef.current.durationS }
-        : {}),
-    };
-    patch({ phase: 'finished' });
-    const counted = phoneCount(record);
-    say(`Done. ${counted} ${counted === 1 ? 'pushup' : 'pushups'}`);
-    await historyStore.add(record).catch(() => {});
-    notifyHistoryChanged();
-    return record;
-  };
+  }, [patch]);
 
   return { state, finish, live, recalibrate, faceViewShown };
 }

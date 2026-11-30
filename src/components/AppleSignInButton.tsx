@@ -3,7 +3,7 @@ import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import * as AppleAuthentication from 'expo-apple-authentication';
 
 import { isAppleSignInAvailable } from '../backend/auth';
-import { Text } from '../ui';
+import { Text, space } from '../ui';
 
 export function AppleSignInButton({
   onPress,
@@ -37,5 +37,5 @@ export function AppleSignInButton({
 
 const styles = StyleSheet.create({
   apple: { height: 56, alignSelf: 'stretch' },
-  unavailable: { marginTop: 8 },
+  unavailable: { marginTop: space.xs },
 });

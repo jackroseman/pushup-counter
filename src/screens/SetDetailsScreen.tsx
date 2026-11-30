@@ -4,7 +4,7 @@ import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { PaceCurve } from '../components/charts';
 import { setDetails } from '../progress/summaryModel';
 import { SessionRecord } from '../storage/history';
-import { Card, FormSplitBar, IconButton, ListGroup, ListRow, SectionHeader, StatTile, Text, color, gutter } from '../ui';
+import { Card, FormSplitBar, IconButton, ListGroup, ListRow, SectionHeader, StatTile, Text, color, gutter, space } from '../ui';
 
 export function SetDetailsScreen({
   record,
@@ -79,12 +79,12 @@ const styles = StyleSheet.create({
   container: { flex: 1, paddingHorizontal: gutter, backgroundColor: color.bg },
   bar: { height: 44, flexDirection: 'row', alignItems: 'center' },
   title: { position: 'absolute', left: 56, right: 56, textAlign: 'center' },
-  scroll: { paddingBottom: 32 },
-  date: { marginTop: 10 },
-  tiles: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  missed: { marginTop: 8 },
+  scroll: { paddingBottom: space.xxl },
+  date: { marginTop: space.compact },
+  tiles: { flexDirection: 'row', gap: space.xs, marginTop: space.sm },
+  missed: { marginTop: space.xs },
   depthHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  split: { marginTop: 14 },
-  paceLine: { marginTop: 6 },
-  delete: { marginTop: 20 },
+  split: { marginTop: space.inset },
+  paceLine: { marginTop: space.tight },
+  delete: { marginTop: space.lg },
 });

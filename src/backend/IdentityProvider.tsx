@@ -7,6 +7,7 @@ import { useBackend } from './BackendProvider';
 import { PENDING_DISPLAY_NAME_KEY } from './auth';
 import { supabase } from './supabase';
 import { fetchProfile, Profile, syncProfileTimeZone } from './profile';
+import { profileStatus, unknownProfile, type ProfileStatus } from './profileStatus';
 import {
   deleteAccount as deleteAccountApi,
   getPushPermission,
@@ -33,7 +34,7 @@ Notifications.setNotificationHandler({
 const SYNC_MIN_INTERVAL_MS = 60_000;
 
 export interface IdentityState {
-  profile: Profile | null | undefined;
+  profile: ProfileStatus;
   profileError: string | null;
   setProfile: (p: Profile) => void;
   refreshProfile: () => void;
@@ -53,7 +54,7 @@ export interface IdentityState {
 
 const noop = async () => {};
 const IdentityContext = createContext<IdentityState>({
-  profile: undefined,
+  profile: unknownProfile,
   profileError: null,
   setProfile: () => {},
   refreshProfile: () => {},
@@ -280,7 +281,7 @@ export function IdentityProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<IdentityState>(
     () => ({
-      profile: userId ? profile : undefined,
+      profile: profileStatus(userId, profile),
       profileError,
       setProfile: (p) => setProfile(p),
       refreshProfile: () => setProfileNonce((n) => n + 1),
@@ -334,3 +335,5 @@ export function IdentityProvider({ children }: { children: React.ReactNode }) {
 }
 
 export const useIdentity = () => useContext(IdentityContext);
+
+export { isReadyProfile, profileStatus, readyProfile, unknownProfile, type ProfileStatus } from './profileStatus';

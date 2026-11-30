@@ -3,7 +3,7 @@ import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 
 import type { RepQuality } from '../core';
 import { Icon, IconName } from './Icon';
-import { color, radius, MAX_FONT_SIZE_MULTIPLIER } from './tokens';
+import { color, radius, MAX_FONT_SIZE_MULTIPLIER, space, type } from './tokens';
 
 export type PillTone = 'neutral' | 'signal' | 'inverse' | 'graphite';
 
@@ -15,10 +15,10 @@ const TONE: Record<PillTone, { bg: string; fg: string }> = {
 };
 
 const SIZE = {
-  small: { height: 22, fontSize: 11, icon: 10 },
-  regular: { height: 26, fontSize: 13, icon: 12 },
-  large: { height: 30, fontSize: 14, icon: 13 },
-  chip: { height: 32, fontSize: 15, icon: 15 },
+  small: { height: 22, fontSize: type.micro.fontSize, icon: 10 },
+  regular: { height: 26, fontSize: type.footnote.fontSize, icon: 12 },
+  large: { height: 30, fontSize: type.callout.fontSize, icon: 13 },
+  chip: { height: 32, fontSize: type.subhead.fontSize, icon: 15 },
 } as const;
 
 export type PillSize = keyof typeof SIZE;
@@ -68,7 +68,7 @@ export function StreakChip({ days, style }: { days: number; style?: StyleProp<Vi
 }
 
 const styles = StyleSheet.create({
-  pill: { flexDirection: 'row', alignItems: 'center', alignSelf: 'center', gap: 5, paddingHorizontal: 10, borderRadius: radius.capsule },
+  pill: { flexDirection: 'row', alignItems: 'center', alignSelf: 'center', gap: space[5], paddingHorizontal: space.compact, borderRadius: radius.capsule },
   text: { fontWeight: '600', fontVariant: ['tabular-nums'] },
   quality: { height: 28 },
 });

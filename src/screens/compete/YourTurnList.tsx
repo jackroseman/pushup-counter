@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { avatarName, formatStatusLine, waitingRows, type OpenChallenge } from '../../battles/openChallenges';
-import { Avatar, Button, Card, ListGroup, ProgressBar, SectionHeader, Text, color, space } from '../../ui';
+import { Avatar, Button, Card, ListGroup, ProgressBar, SectionHeader, Text, color, space, type } from '../../ui';
 
 export function YourTurnList({
   rows,
@@ -150,15 +150,15 @@ function formatTimeLeftOnly(row: OpenChallenge): string {
 
 const styles = StyleSheet.create({
   nextCard: { marginTop: space.xs },
-  cardInner: { paddingVertical: space.sm, paddingHorizontal: 14 },
+  cardInner: { paddingVertical: space.sm, paddingHorizontal: space.inset },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   grow: { flex: 1, minWidth: 0 },
-  title: { fontSize: 15, lineHeight: 20 },
+  title: { fontSize: type.subhead.fontSize, lineHeight: type.subhead.lineHeight },
   answer: { flexDirection: 'row', gap: space.xs, marginTop: space.sm },
   flex: { flex: 1 },
   bar: { marginTop: space.xs },
   waitRow: { paddingVertical: space.sm, paddingHorizontal: space.md },
   spread: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  sub: { marginTop: 2 },
+  sub: { marginTop: space.hair },
   pressed: { backgroundColor: color.fill.pressed },
 });

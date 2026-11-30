@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { color } from '../../ui/tokens';
+import { color, space, radius } from '../../ui/tokens';
 import type { GoalBar } from '../../ui/models/goal';
 
 export function GoalBars({ bars, lit, height = 44, width = 8 }: { bars: readonly GoalBar[]; lit?: boolean; height?: number; width?: number }) {
@@ -18,6 +18,6 @@ export function GoalBars({ bars, lit, height = 44, width = 8 }: { bars: readonly
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
-  bar: { borderRadius: 2 },
+  row: { flexDirection: 'row', alignItems: 'flex-end', gap: space.xxs },
+  bar: { borderRadius: radius.hair },
 });

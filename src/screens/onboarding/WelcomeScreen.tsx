@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppleSignInButton } from '../../components/AppleSignInButton';
-import { Avatar, Text, color } from '../../ui';
+import { Avatar, Text, color, hit, type, space } from '../../ui';
 import { gutter, radius } from '../../ui/tokens';
 import { BrandMark } from '../today/BrandMark';
 
@@ -59,25 +59,25 @@ export function WelcomeScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1, paddingHorizontal: gutter + 8 },
-  hero: { alignItems: 'center', marginTop: 150 },
-  name: { marginTop: 34, fontSize: 40, lineHeight: 48, fontWeight: '800', letterSpacing: -1.6 },
-  lead: { marginTop: 12, fontSize: 19, lineHeight: 27 },
-  actions: { marginTop: 'auto', marginBottom: 22 },
-  reason: { marginBottom: 20, fontSize: 17, lineHeight: 23 },
+  hero: { alignItems: 'center', marginTop: space[150] },
+  name: { marginTop: space.sheet, fontSize: type.welcomeMark.fontSize, lineHeight: type.welcomeMark.lineHeight, fontWeight: '800', letterSpacing: type.welcomeMark.letterSpacing },
+  lead: { marginTop: space.sm, fontSize: type.lead.fontSize, lineHeight: type.lead.lineHeight },
+  actions: { marginTop: 'auto', marginBottom: space.cozy },
+  reason: { marginBottom: space.lg, fontSize: type.body.fontSize, lineHeight: type.bodyLoose.lineHeight },
   apple: { marginTop: 0 },
   invite: {
-    marginTop: 44,
+    marginTop: hit,
     alignSelf: 'stretch',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
+    gap: space.sm,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.inset,
     borderRadius: radius.card,
     backgroundColor: color.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: color.separator,
   },
   inviteText: { flex: 1 },
-  error: { marginBottom: 12 },
+  error: { marginBottom: space.sm },
 });

@@ -5,7 +5,7 @@ import { supabase } from '../../backend/supabase';
 import { api } from '../../battles/api';
 import type { ChallengeRecordPeriod, MyChallengeRecord } from '../../battles/openChallenges';
 import { useBackend } from '../../backend/BackendProvider';
-import { useIdentity } from '../../backend/IdentityProvider';
+import { useIdentity, isReadyProfile } from '../../backend/IdentityProvider';
 import { historyStore } from '../../session/useSession';
 import { deviceTimeZone } from '../../backend/profile';
 import { REFRESH_FAILED, buildProgress, goalForDate, localDate, mergeWorkouts, serverCounts, setCount, signedInViews, workoutFromRecord } from '../../progress';
@@ -73,13 +73,13 @@ export function YouRoute({ navigation, route }: TabProps<'You'>) {
   });
 
   const since = session?.user.created_at ? ` · ${formatSinceMonth(session.user.created_at, nowMs, zone)}` : '';
-  const identity = session && profile ? { name: profile.displayName || profile.username, line: `@${profile.username}${since}` } : null;
+  const identity = session && isReadyProfile(profile) ? { name: profile.profile.displayName || profile.profile.username, line: `@${profile.profile.username}${since}` } : null;
   return (
     <Frame kind="tab">
       <YouScreen
         model={model}
         identity={identity}
-        pickUsername={session && profile === null ? () => navigation.navigate('ProfileSetup') : null}
+        pickUsername={session && profile.kind === 'needsUsername' ? () => navigation.navigate('ProfileSetup') : null}
         banner={session && remote.status === 'error' ? REFRESH_FAILED : null}
         timeZone={zone}
         nowMs={nowMs}

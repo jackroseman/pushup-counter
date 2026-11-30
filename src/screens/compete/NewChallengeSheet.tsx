@@ -23,21 +23,7 @@ import {
 import { submitBattleAttempt } from '../../battles/uploader';
 import { formatCount } from '../../progress';
 import type { SessionRecord } from '../../storage/history';
-import {
-  Avatar,
-  Button,
-  Card,
-  Icon,
-  ListGroup,
-  ListRow,
-  SectionHeader,
-  Segmented,
-  Text,
-  color,
-  gutter,
-  space,
-  type IconName,
-} from '../../ui';
+import { Avatar, Button, Card, Icon, ListGroup, ListRow, SectionHeader, Segmented, Text, color, gutter, space, type IconName, type, radius } from '../../ui';
 
 const KIND_ICON: Record<ChallengeKind, IconName> = { best_set: 'bolt', total: 'chart', streak: 'flame', team: 'team' };
 
@@ -185,7 +171,7 @@ export function NewChallengeSheet({
               key={t.kind}
               elevated
               selected={form.kind === t.kind}
-              padding={14}
+              padding={space.inset}
               style={styles.tile}
               onPress={() => setForm((f) => withKind(f, t.kind, settings.team))}
               accessibilityLabel={`${t.title}, ${t.line}`}
@@ -313,15 +299,15 @@ export function NewChallengeSheet({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.surface },
-  header: { height: 44, marginTop: 18, paddingHorizontal: gutter, flexDirection: 'row', alignItems: 'center' },
+  header: { height: 44, marginTop: space.loose, paddingHorizontal: gutter, flexDirection: 'row', alignItems: 'center' },
   cancel: { width: 72 },
-  title: { flex: 1, fontSize: 18 },
+  title: { flex: 1, fontSize: type.score.fontSize },
   content: { paddingHorizontal: gutter, paddingBottom: space.xxl },
   firstSection: { marginTop: space.xs },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
   tile: { flexBasis: '47%', flexGrow: 1 },
-  tileTitle: { fontSize: 15, marginTop: 10 },
-  friends: { gap: 14, paddingHorizontal: space.xxs },
+  tileTitle: { fontSize: type.subhead.fontSize, marginTop: space.compact },
+  friends: { gap: space.inset, paddingHorizontal: space.xxs },
   friend: { alignItems: 'center', width: 56 },
   check: {
     position: 'absolute',
@@ -329,18 +315,18 @@ const styles = StyleSheet.create({
     top: 34,
     width: 20,
     height: 20,
-    borderRadius: 10,
+    borderRadius: radius.tight,
     backgroundColor: color.label,
     borderWidth: 2,
     borderColor: color.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  friendName: { marginTop: 6 },
+  friendName: { marginTop: space.tight },
   elevated: { backgroundColor: color.elevated },
   after: { marginTop: space.sm },
-  note: { marginTop: 10, marginHorizontal: space.xxs },
-  sendOff: { height: 56, borderRadius: 999, backgroundColor: color.elevated, alignItems: 'center', justifyContent: 'center' },
+  note: { marginTop: space.compact, marginHorizontal: space.xxs },
+  sendOff: { height: 56, borderRadius: radius.capsule, backgroundColor: color.elevated, alignItems: 'center', justifyContent: 'center' },
   footer: { paddingHorizontal: gutter, paddingTop: space.xs, paddingBottom: space.md },
   loading: { flex: 1, marginTop: space.xl },
 });

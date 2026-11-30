@@ -79,6 +79,15 @@ describe('the counted-rep rule (decisions)', () => {
     const s = storedSet({ ...recordOf(rule), reps: [{ ...rule.set.reps[0], bottomDistance: 0.1 } as unknown as Rep] });
     expect(s.reps[0].bottomDistance).toBe(Math.fround(0.1));
   });
+
+  it('a counted verdict always has a good or full grade and no reason', () => {
+    for (const v of judgeRecord(recordOf(rule), { challenge: true })) {
+      if (v.counts) {
+        expect(v.reason).toBeNull();
+        expect(v.quality === 'full' || v.quality === 'good').toBe(true);
+      }
+    }
+  });
 });
 
 describe('bundled counting settings', () => {

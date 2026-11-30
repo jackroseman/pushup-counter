@@ -24,11 +24,17 @@ import { pathToFileURL } from 'node:url';
 
 const USABLE_BUILD = new Set(['FINISHED', 'IN_QUEUE', 'IN_PROGRESS', 'NEW']);
 
-export function nextPatch(version) {
-  const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(String(version ?? '').trim());
-  if (!m) {
+export function assertValidVersion(version) {
+  const trimmed = String(version ?? '').trim();
+  if (!/^\d+\.\d+\.\d+$/.test(trimmed)) {
     throw new Error(`version ${JSON.stringify(version)} is not a dotted patch version (for example 1.3.1)`);
   }
+  return trimmed;
+}
+
+export function nextPatch(version) {
+  const v = assertValidVersion(version);
+  const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(v);
   return `${m[1]}.${m[2]}.${Number(m[3]) + 1}`;
 }
 
@@ -68,7 +74,7 @@ export function readCurrentVersion(root = '.') {
 
 export function applyBump(root, version) {
   const next = version ?? nextPatch(readCurrentVersion(root));
-  nextPatch(next);
+  assertValidVersion(next);
 
   const appPath = join(root, 'app.json');
   const app = JSON.parse(readFileSync(appPath, 'utf8'));

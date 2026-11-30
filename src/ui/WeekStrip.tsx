@@ -4,7 +4,7 @@ import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { Card } from './Card';
 import { Icon } from './Icon';
 import { Text } from './Text';
-import { color } from './tokens';
+import { color, space, type, radius } from './tokens';
 
 export type WeekDayState = 'done' | 'partial' | 'rest' | 'empty';
 
@@ -59,8 +59,8 @@ function dotStyle(d: WeekDay): ViewStyle {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 12, paddingHorizontal: 14 },
-  day: { width: 36, alignItems: 'center', gap: 6 },
-  dot: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  count: { fontSize: 11, lineHeight: 13, fontWeight: '700' },
+  row: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: space.sm, paddingHorizontal: space.inset },
+  day: { width: 36, alignItems: 'center', gap: space.tight },
+  dot: { width: 30, height: 30, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  count: { fontSize: type.micro.fontSize, lineHeight: type.micro.lineHeight, fontWeight: '700' },
 });

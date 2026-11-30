@@ -113,7 +113,7 @@ export function InviteSheet({ code, error, onClose, onShowQr, onReset }: InviteS
 const styles = StyleSheet.create({
   root: { backgroundColor: color.surface, paddingHorizontal: gutter },
   card: {
-    marginTop: 14,
+    marginTop: space.inset,
     padding: space.md,
     borderRadius: radius.card,
     backgroundColor: color.elevated,
@@ -123,10 +123,10 @@ const styles = StyleSheet.create({
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   grow: { flex: 1 },
   link: { opacity: 0.85 },
-  spinner: { alignSelf: 'flex-start', marginTop: 2 },
+  spinner: { alignSelf: 'flex-start', marginTop: space.hair },
   cardSub: { marginTop: space.sm },
-  share: { marginTop: 18 },
+  share: { marginTop: space.loose },
   group: { marginTop: space.sm },
-  reset: { alignSelf: 'center', marginTop: 18, paddingVertical: 2 },
+  reset: { alignSelf: 'center', marginTop: space.loose, paddingVertical: space.hair },
   pressed: { opacity: 0.5 },
 });

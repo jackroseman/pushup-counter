@@ -6,7 +6,7 @@ import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { NotificationOptInBanner } from '../../components/NotificationPrompt';
 import { TodayScreen } from '../../screens/TodayScreen';
 import { useBackend } from '../../backend/BackendProvider';
-import { useIdentity } from '../../backend/IdentityProvider';
+import { useIdentity, isReadyProfile } from '../../backend/IdentityProvider';
 import { fetchMyLeague, loadLeagueCache, saveLeagueCache, type LeagueBoard } from '../../backend/leagueClient';
 import { historyStore } from '../../session/useSession';
 import { faceTrackingSupported } from '../../sensors';
@@ -60,7 +60,7 @@ export function TodayRoute({ navigation }: TabProps<'Today'>) {
   }, [userId]);
 
   const reloadCompete = useCallback(() => {
-    if (!supabase || !userId || !profile) return;
+    if (!supabase || !userId || !isReadyProfile(profile)) return;
     fetchMyLeague(supabase)
       .then((doc) => {
         setBoardFor({ userId, board: doc });
@@ -95,7 +95,7 @@ export function TodayRoute({ navigation }: TabProps<'Today'>) {
   }, []);
 
   useEffect(() => {
-    if (userId && profile === null && askedFor.current !== userId && navigation.isFocused()) {
+    if (userId && profile.kind === 'needsUsername' && askedFor.current !== userId && navigation.isFocused()) {
       askedFor.current = userId;
       navigation.navigate('ProfileSetup');
     }

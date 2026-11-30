@@ -3,7 +3,7 @@ import { ScrollView, StyleProp, StyleSheet, View, ViewStyle } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from './Text';
-import { color, gutter } from './tokens';
+import { color, gutter, space } from './tokens';
 
 export function Screen({
   title,
@@ -75,8 +75,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { paddingHorizontal: gutter },
   navbar: { height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  side: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  side: { flexDirection: 'row', alignItems: 'center', gap: space.compact },
   right: { justifyContent: 'flex-end' },
-  subtitle: { marginTop: 2 },
-  footer: { paddingHorizontal: gutter, paddingTop: 8 },
+  subtitle: { marginTop: space.hair },
+  footer: { paddingHorizontal: gutter, paddingTop: space.xs },
 });

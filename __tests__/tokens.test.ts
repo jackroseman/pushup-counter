@@ -82,8 +82,10 @@ describe('tokens: values match the plan (§1)', () => {
   });
 
   it('space and radius', () => {
-    expect(Object.values(space)).toEqual([4, 8, 12, 16, 20, 24, 32]);
-    expect(radius).toEqual({ tile: 8, segmented: 9, list: 14, card: 16, sheet: 34, capsule: 999 });
+    expect([space.xxs, space.xs, space.sm, space.md, space.lg, space.xl, space.xxl]).toEqual([
+      4, 8, 12, 16, 20, 24, 32,
+    ]);
+    expect(radius).toMatchObject({ tile: 8, segmented: 9, list: 14, card: 16, sheet: 34, capsule: 999, grabber: 3 });
   });
 });
 

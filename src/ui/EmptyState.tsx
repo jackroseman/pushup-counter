@@ -6,10 +6,6 @@ import { Icon, IconName } from './Icon';
 import { Text } from './Text';
 import { color } from './tokens';
 
-/**
- * Centered empty state (E7, E10–E14, frame 19): a 72 pt icon circle, a title, one plain line
- * and at most one action.
- */
 export function EmptyState({
   icon,
   title,
@@ -28,7 +24,6 @@ export function EmptyState({
   actionIcon?: IconName;
   onAction?: () => void;
   actionKind?: 'primary' | 'gray';
-  /** Space above the icon (pt). */
   top?: number;
   style?: StyleProp<ViewStyle>;
 }) {

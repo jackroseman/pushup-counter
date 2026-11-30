@@ -4,7 +4,6 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { avatarName, formatStatusLine, waitingRows, type OpenChallenge } from '../../battles/openChallenges';
 import { Avatar, Button, Card, ListGroup, ProgressBar, SectionHeader, Text, color, space } from '../../ui';
 
-/** Shared Your turn / Waiting list used on Today and Compete. Layout only; section membership comes from the RPC. */
 export function YourTurnList({
   rows,
   cap,
@@ -17,7 +16,6 @@ export function YourTurnList({
   busyId,
 }: {
   rows: readonly OpenChallenge[];
-  /** When set, only the first N action rows are shown (Today). */
   cap?: number;
   seeAll?: boolean;
   showWaiting?: boolean;

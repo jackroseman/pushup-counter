@@ -16,7 +16,6 @@ export interface FriendsScreenHandle {
   focusSearch: () => void;
 }
 
-/** Friends (frame 26, E13): search, requests, friends with this week's reps, invite with a link. */
 export const FriendsScreen = forwardRef<FriendsScreenHandle, { onOpenFriend: (f: Friend) => void; onInvite: () => void }>(
   function FriendsScreen({ onOpenFriend, onInvite }, ref) {
     const [rows, setRows] = useState<Friend[] | null>(null);

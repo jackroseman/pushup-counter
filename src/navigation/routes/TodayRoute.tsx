@@ -52,7 +52,6 @@ export function TodayRoute({ navigation }: TabProps<'Today'>) {
   const openRows = userId && openFor?.userId === userId ? openFor.rows : null;
   const [now, setNow] = useState(() => Date.now());
 
-  // Last board for this account first, so the card paints before the refresh.
   useEffect(() => {
     if (!userId) return;
     loadLeagueCache(AsyncStorage, userId).then((cached) => {
@@ -60,7 +59,6 @@ export function TodayRoute({ navigation }: TabProps<'Today'>) {
     });
   }, [userId]);
 
-  // League and challenges need a signed-in account with a username.
   const reloadCompete = useCallback(() => {
     if (!supabase || !userId || !profile) return;
     fetchMyLeague(supabase)
@@ -80,8 +78,6 @@ export function TodayRoute({ navigation }: TabProps<'Today'>) {
       setOpenFor({ userId, rows: r.data ?? [] });
     });
   }, [userId, profile]);
-  // One my_progress, one my_league and one my_challenges call per focus. The league and
-  // challenges also load when sign-in or the username finishes while Today is open.
   useFocusEffect(
     useCallback(() => {
       setNow(Date.now());
@@ -91,7 +87,6 @@ export function TodayRoute({ navigation }: TabProps<'Today'>) {
   );
   useFocusEffect(reloadCompete);
   const focused = useIsFocused();
-  // Back from the background: today's date and the time left on challenges move on.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {
       if (next === 'active') setNow(Date.now());

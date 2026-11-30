@@ -20,7 +20,6 @@ export function DailyReminderScreen({
 }: {
   enabled: boolean;
   onEnabled: (value: boolean) => void;
-  /** `HH:MM`. */
   time: string;
   onTime: (hhmm: string) => void;
   preview: { title: string; body: string } | null;

@@ -8,7 +8,6 @@ import { inviteUrl } from '../../invites/links';
 import { SheetHeader } from './SheetHeader';
 import { shareInviteLink } from './InviteSheet';
 
-/** Your QR code (invite frame a6): the same link as a big code, with your name under it. */
 export function InviteQrSheet({
   code,
   name,

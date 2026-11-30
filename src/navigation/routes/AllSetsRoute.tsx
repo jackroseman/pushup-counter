@@ -10,7 +10,6 @@ import type { SessionRecord } from '../../storage/history';
 import { Frame } from '../frame';
 import type { Props } from '../types';
 
-/** Was the History screen. Reloads on focus so a deleted set disappears. */
 export function AllSetsRoute({ navigation }: Props<'AllSets'>) {
   const { remote } = useAppState();
   const { session } = useBackend();

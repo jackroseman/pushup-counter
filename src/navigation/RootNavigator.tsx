@@ -68,10 +68,8 @@ export type { RootStackParamList, TabParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
-/** Web invite links (https://<domain>/b/<token>, once a domain exists) are mapped to the scheme form. */
 let webBaseUrl: string | null = null;
 
-/** Frame 5: the goal sheet, a native form sheet (grabber, 34 pt corners). */
 const GOAL_SHEET: NativeStackNavigationOptions = {
   presentation: 'formSheet',
   sheetAllowedDetents: [0.62, 1],
@@ -80,7 +78,6 @@ const GOAL_SHEET: NativeStackNavigationOptions = {
   contentStyle: { backgroundColor: color.surface },
 };
 
-/** Frame 21: New challenge, a full-height native form sheet with its own Cancel / title row. */
 const NEW_CHALLENGE_SHEET: NativeStackNavigationOptions = {
   presentation: 'formSheet',
   sheetAllowedDetents: [1],
@@ -89,7 +86,6 @@ const NEW_CHALLENGE_SHEET: NativeStackNavigationOptions = {
   contentStyle: { backgroundColor: color.surface },
 };
 
-/** The league's (i): how the two boards work, a short native sheet. */
 const LEAGUE_INFO_SHEET: NativeStackNavigationOptions = {
   presentation: 'formSheet',
   sheetAllowedDetents: 'fitToContents',
@@ -98,7 +94,6 @@ const LEAGUE_INFO_SHEET: NativeStackNavigationOptions = {
   contentStyle: { backgroundColor: color.surface },
 };
 
-/** Invite sheets (invite frames a3, a6, b1–b6): native form sheets sized to their content. */
 const INVITE_SHEET: NativeStackNavigationOptions = {
   presentation: 'formSheet',
   sheetAllowedDetents: 'fitToContents',
@@ -118,7 +113,6 @@ const normalizeUrl = (url: string | null | undefined): string | null => {
 
 const navigationRef = createNavigationContainerRef<RootStackParamList>();
 
-/** Screens where a held invite waits instead of opening its sheet on top. */
 const HOLD_INVITE_ON: ReadonlySet<string> = new Set(['FriendInvite', 'Welcome', 'GoalPick', 'HowItWorks', 'ProfileSetup', 'Session', 'GoalSetup']);
 const pushUrl = (r: Notifications.NotificationResponse | null | undefined) =>
   r ? notificationLink(r.notification.request.content.data, webBaseUrl) : null;

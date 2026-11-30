@@ -6,7 +6,6 @@ import { setDetails } from '../progress/summaryModel';
 import { SessionRecord } from '../storage/history';
 import { Card, FormSplitBar, IconButton, ListGroup, ListRow, SectionHeader, StatTile, Text, color, gutter } from '../ui';
 
-/** Set details (frame 12): overall reps, time, pace and depth for one set. No rep-by-rep table. */
 export function SetDetailsScreen({
   record,
   serverCount = null,
@@ -14,7 +13,6 @@ export function SetDetailsScreen({
   onDelete,
 }: {
   record: SessionRecord;
-  /** The server's counted reps for this set, once it has the set. */
   serverCount?: number | null;
   onBack: () => void;
   onDelete: () => void;

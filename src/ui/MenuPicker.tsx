@@ -7,7 +7,6 @@ import { maxDynamicTypeSize } from './dynamicType';
 
 export type MenuPickerOption<K extends string> = { key: K; label: string };
 
-/** Native pull-down menu (SwiftUI `Picker` with menu style — a `UIMenu` on iOS). */
 export function MenuPicker<K extends string>({
   options,
   value,

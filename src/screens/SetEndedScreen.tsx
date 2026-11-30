@@ -3,10 +3,8 @@ import { StyleSheet, View } from 'react-native';
 
 import { Button, FadeIn, Icon, Text, color, gutter } from '../ui';
 
-/** Plain line shown when the phone moved and ended the set. */
 export const PHONE_MOVED = 'Your phone moved.';
 
-/** "Set ended" (frame 10): the phone moved, so the set stopped. Reps so far, then go again. */
 export function SetEndedScreen({ reps, onAgain, onDone }: { reps: number; onAgain: () => void; onDone: () => void }) {
   return (
     <View style={styles.container}>

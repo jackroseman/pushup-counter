@@ -5,11 +5,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from './Text';
 import { color, gutter } from './tokens';
 
-/**
- * Screen frame for screens that don't use the native header: safe area, 20 pt side margins,
- * a 44 pt nav bar row (left / right accessories), a large title with an optional subtitle,
- * and a scroll view. Pass `scroll={false}` for fixed layouts (set flow, sheets).
- */
 export function Screen({
   title,
   subtitle,
@@ -29,7 +24,6 @@ export function Screen({
   /** Pinned below the content (primary button). */
   footer?: React.ReactNode;
   scroll?: boolean;
-  /** Pad for the top safe area (false when a parent already does, e.g. today's root SafeAreaView). */
   safeTop?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
 }) {

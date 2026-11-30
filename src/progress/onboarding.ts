@@ -1,9 +1,7 @@
 import { HOWTO_KEY } from './howto';
 
-/** Set once the first-run screens are done or skipped. */
 export const ONBOARDED_KEY = 'pushupcounter.onboarded.v1';
 
-/** Set when the first-run goal screen is finished (Continue) so How it works can resume. */
 export const GOAL_SEEN_KEY = 'pushupcounter.onboarding.goal.v1';
 
 interface KeyValue {
@@ -22,15 +20,10 @@ export interface AccountGateInput {
   hasProfile: boolean;
 }
 
-/** This phone has already been through first-run (or an older install that skipped it). */
 export function hasUsedApp(input: { onboarded: boolean; howToSeen: boolean; setCount: number }): boolean {
   return input.onboarded || input.howToSeen || input.setCount > 0;
 }
 
-/**
- * Next screen the account gate should show. A session and a username are required
- * before Today. Goal and How it works still run once on a brand-new phone.
- */
 export function nextAccountScreen(input: AccountGateInput): AccountScreen {
   if (!input.signedIn) return hasUsedApp(input) ? 'continue' : 'welcome';
   if (!input.hasProfile) return 'username';

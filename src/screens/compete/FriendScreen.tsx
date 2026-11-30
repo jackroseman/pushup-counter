@@ -15,7 +15,6 @@ export type FriendMenuItem = { label: string; destructive?: boolean; onPress: ()
 
 const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
-/** A friend's page (frame 27, E14): this week, best set, your record together, challenges, Challenge X. */
 export function FriendScreen({
   friend,
   onChallenge,
@@ -26,7 +25,6 @@ export function FriendScreen({
   friend: Friend;
   onChallenge: (f: Friend) => void;
   onOpenBattle: (id: string) => void;
-  /** After Remove or Block: leave the page. */
   onRemoved: () => void;
   onHeader: (menu: FriendMenuItem[]) => void;
 }) {

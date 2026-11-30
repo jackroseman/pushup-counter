@@ -57,7 +57,6 @@ export function createReduceMotionStore(info: Info = AccessibilityInfo) {
     listeners.forEach((l) => l());
   };
   return {
-    /** Read the system setting once and listen for changes. Safe to call again. */
     start() {
       if (started) return;
       started = true;
@@ -77,7 +76,6 @@ export function createReduceMotionStore(info: Info = AccessibilityInfo) {
 }
 
 const store = createReduceMotionStore();
-// Read at import so the value is known before the first animated screen mounts.
 store.start();
 
 /** True while the system Reduce Motion setting is on; updates live. */
@@ -87,10 +85,6 @@ export function useReduceMotion(): boolean {
 
 // ---- Tweened number (for SVG, which can't use the native driver) -----------------------------
 
-/**
- * A number that eases toward `target` (JS driven, so only for small SVG pieces: the rings and
- * the level). `from` is where it starts on mount. With a zero duration it just follows `target`.
- */
 export function useTween(target: number, kind: MotionKind, reduced: boolean, from = target): number {
   const spec = motionSpec(kind, reduced);
   const [value] = useState(() => new Animated.Value(from));
@@ -111,15 +105,12 @@ export function useTween(target: number, kind: MotionKind, reduced: boolean, fro
   return spec.duration === 0 ? target : shown;
 }
 
-/** Sweep helpers kept pure so they are easy to test. */
 
-/** Where one 3-2-1 step's sweep ends: the share of the countdown left after this second. */
 export function sweepTarget(value: number, total: number): number {
   if (total <= 0) return 0;
   return Math.max(0, Math.min(1, (value - 1) / total));
 }
 
-/** Direction of a count roll: 1 slides up (count went up), -1 slides down. */
 export function rollDirection(from: number, to: number): 1 | -1 {
   return to >= from ? 1 : -1;
 }

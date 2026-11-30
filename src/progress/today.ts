@@ -123,7 +123,6 @@ export function buildToday(input: {
   });
 }
 
-/** The ring, caption, and streak line. The phone and `my_progress` both end here. */
 export function presentToday(input: {
   reps: number;
   target: number | null;

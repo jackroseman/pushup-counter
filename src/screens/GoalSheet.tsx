@@ -14,7 +14,6 @@ import { GoalPicker } from './goal/GoalPicker';
 
 type Mode = 'summary' | 'pick' | 'custom';
 
-/** Frame 5: the daily goal sheet. With no goal it opens on the program picker. */
 export function GoalSheet({
   enrollments,
   today,
@@ -33,7 +32,6 @@ export function GoalSheet({
   const [custom, setCustom] = useState(open?.customDailyReps ?? summary?.dailyTarget ?? CUSTOM_GOAL.suggested);
   const [saving, setSaving] = useState(false);
   const draft: GoalChoice = mode === 'custom' ? { customDailyReps: custom } : { programId };
-  // A draft only exists while picking; going back to the summary drops it.
   const gd: GoalDraft = 'customDailyReps' in draft ? { kind: 'custom', customDailyReps: draft.customDailyReps } : { kind: 'program', programId: draft.programId };
   const canSave = mode !== 'summary' && goalDirty(open, gd);
   const leave = useDiscardGuard(useNavigation(), mode !== 'summary' && goalEdited(open, gd, DEFAULT_PROGRAM));

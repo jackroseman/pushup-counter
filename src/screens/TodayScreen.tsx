@@ -7,7 +7,6 @@ import { todayActionRows, type OpenChallenge } from '../battles/openChallenges';
 import { YourTurnList } from './compete/YourTurnList';
 import { heroLabel, type TodayChallengeCard, type TodayHero, type TodayView } from '../ui/models/today';
 
-/** A ring at 0 still shows its start as a dot (E1, E3). */
 const RING_START = 0.0001;
 
 export function TodayScreen({
@@ -32,7 +31,6 @@ export function TodayScreen({
   /** "Wednesday, November 25". */
   date: string;
   banner?: string | null;
-  /** Rare one-line note under the ring (time-zone change). */
   note?: string | null;
   /** False on iPhones without a Face ID camera: no Start button. */
   depth: boolean;
@@ -45,9 +43,7 @@ export function TodayScreen({
   onHowItWorks: () => void;
   onSeeAll?: () => void;
   openRows?: OpenChallenge[] | null;
-  /** Soft-nudge to turn on notifications, after Not now or an iOS denial. */
   optInBanner?: React.ReactNode;
-  /** False while Today is behind another screen: the ring and count wait to animate until it is back. */
   active?: boolean;
 }) {
   // Keep showing the last hero while Today is hidden, so the fill and roll play once it is visible.

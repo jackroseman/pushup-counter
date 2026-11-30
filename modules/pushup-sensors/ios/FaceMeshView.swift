@@ -9,12 +9,9 @@ private let backgroundColorDark = UIColor(red: 0.043, green: 0.059, blue: 0.102,
 private let okColor = UIColor(red: 0.17, green: 0.84, blue: 0.48, alpha: 1.0)
 private let badColor = UIColor(red: 1.0, green: 0.35, blue: 0.37, alpha: 1.0)
 private let mutedColor = UIColor(red: 0.54, green: 0.58, blue: 0.66, alpha: 1.0)
-/// `variant: "minimal"` (face-centering frame): white 35 % wireframe on pure black, no overlays.
 private let minimalMeshColor = UIColor(white: 1.0, alpha: 0.35)
 private let minimalBackground = UIColor.black
 
-/// Look of the face view. `full` is the original measurement view; `minimal` hides every label
-/// and the closest-point marker so JS can draw its own overlay on top.
 enum FaceMeshVariant: String {
   case full
   case minimal
@@ -25,9 +22,7 @@ struct FaceMeshSnapshot {
   enum State { case waiting, tracked, lost }
   var state: State
   var metrics: FaceMetrics?
-  /// Distance (m) from the camera to the closest face-mesh vertex (the "lowest point").
   var closestDistance: Float?
-  /// Where that vertex is on screen (view points).
   var closestPoint: CGPoint?
 }
 
@@ -44,10 +39,8 @@ final class FaceMeshRenderer: NSObject, ARSCNViewDelegate {
   private var lastPush: CFTimeInterval = 0
   private var lastFrameTimestamp: TimeInterval = -1
   private var lastFrameChange: CFTimeInterval = 0
-  // Render-thread state from the latest anchor update.
   private var closestDistance: Float?
   private var closestWorld: simd_float3?
-  // Variant styling, read on the render thread.
   private var meshTint: UIColor = meshColor
   private var sceneBackground: UIColor = backgroundColorDark
   private var faceNode: SCNNode?
@@ -64,7 +57,6 @@ final class FaceMeshRenderer: NSObject, ARSCNViewDelegate {
     super.init()
   }
 
-  /// Mesh colour, background and marker visibility for a variant. Safe from the main thread.
   func setVariant(_ variant: FaceMeshVariant) {
     lock.lock()
     meshTint = variant == .minimal ? minimalMeshColor : meshColor
@@ -88,7 +80,6 @@ final class FaceMeshRenderer: NSObject, ARSCNViewDelegate {
     lock.unlock()
   }
 
-  // MARK: ARSCNViewDelegate
 
   func renderer(_ renderer: SCNSceneRenderer, nodeFor anchor: ARAnchor) -> SCNNode? {
     guard anchor is ARFaceAnchor, let device = renderer.device,
@@ -120,7 +111,6 @@ final class FaceMeshRenderer: NSObject, ARSCNViewDelegate {
       closestWorld = nil
       return
     }
-    // Closest mesh vertex to the camera (~1.2k vertices, cheap).
     let camera = pov.simdWorldPosition
     let transform = face.transform
     var best = Float.greatestFiniteMagnitude
@@ -311,7 +301,6 @@ final class FaceMeshView: ExpoView {
     FaceSessionHub.shared.reassertDelegate()
   }
 
-  // MARK: Layout
 
   override func layoutSubviews() {
     super.layoutSubviews()
@@ -327,7 +316,6 @@ final class FaceMeshView: ExpoView {
     messageLabel.frame = CGRect(x: pad * 2, y: b.height * 0.3, width: b.width - pad * 4, height: b.height * 0.4)
   }
 
-  // MARK: Overlays
 
   private func setUpLabels() {
     distanceLabel.font = UIFont.monospacedDigitSystemFont(ofSize: 44, weight: .heavy)
@@ -446,7 +434,6 @@ final class FaceMeshView: ExpoView {
   }
 }
 
-/// UILabel with padding (for pill badges).
 final class PaddedLabel: UILabel {
   var insets = UIEdgeInsets.zero
 

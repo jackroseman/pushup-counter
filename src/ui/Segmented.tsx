@@ -13,7 +13,6 @@ import { color } from './tokens';
 
 export type SegmentedOption<K extends string> = { key: K; label: string };
 
-/** Native segmented control (SwiftUI `Picker` with segmented style on iOS). */
 export function Segmented<K extends string>({
   options,
   value,

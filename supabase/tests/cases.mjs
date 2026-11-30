@@ -107,7 +107,6 @@ steps.push(
 );
 checks['hardening: helpers are not in the public schema'] = (r) => ok(r[0][0].count === 0, 'helpers still public');
 
-// ---- Phase 2b: identity ----
 const D='dddddddd-dddd-4ddd-8ddd-dddddddddddd', E='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 const TOKEN='ExponentPushToken[abc123]';
 steps.push(
@@ -155,7 +154,6 @@ Object.assign(checks, {
   'identity: D account and sets untouched': (r) => ok(r[0][0].count === 3, 'D sets'),
 });
 
-// ---- Phase 3: friends, async challenges, invite links, notifications ----
 const F='f0f0f0f0-f0f0-4f0f-8f0f-f0f0f0f0f0f0', G='a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', H='b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2';
 // Generated ids (challenges, tokens) are kept in a scratch table between steps.
 const ctx = (k) => `(select v from test_ctx where k='${k}')`;
@@ -304,7 +302,6 @@ Object.assign(checks, {
   'p3: service role registers the notify url': (r) => ok(r[r.length - 1][0].value === 'https://example.supabase.co/functions/v1/notify', 'url'),
 });
 
-// Finished-set claims: a recent solo set becomes the creator's attempt.
 const link = (id, n, k, user, opts = {}) =>
   `select set_config('request.jwt.claim.sub','',false); set role service_role; select public.submit_set(${q(rec(id, n, opts.period ?? 1500, opts.bottoms ?? [0.15], opts))} || jsonb_build_object('challengeId', ${ctx(k)}, 'userId', '${user}', 'linkFinishedSet', true)) is not null; reset role;`;
 const solo = (id, n, user, opts = {}) =>
@@ -386,7 +383,6 @@ Object.assign(checks, {
   'claim: restore the default window': (r) => ok(r[r.length - 1][0].age === '1800', 'age not restored'),
 });
 
-// ---- Slice 3: zone, goals, my_progress. Battle views stay; user_stats is gone. ----
 const P = 'abababab-abab-4aba-8aba-abababababab';
 const Q = 'cdcdcdcd-cdcd-4cdc-8cdc-cdcdcdcdcdcd';
 const isoDate = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
@@ -479,7 +475,6 @@ Object.assign(checks, {
   },
 });
 
-// ---- Slice 4: the weekly league. Aggregates are computed at call time. Crowns are last week. ----
 const LA = 'd1d1d1d1-d1d1-41d1-81d1-d1d1d1d1d1d1';
 const LB = 'd2d2d2d2-d2d2-42d2-82d2-d2d2d2d2d2d2';
 const LC = 'd3d3d3d3-d3d3-43d3-83d3-d3d3d3d3d3d3';
@@ -1438,9 +1433,6 @@ Object.assign(checks, {
   },
 });
 
-// -------------------------------------------------------------------------------------
-// Personal friend invite links (20261126170000_friend_invite_links.sql)
-// -------------------------------------------------------------------------------------
 const IA='1a1a1a1a-1a1a-4a1a-8a1a-1a1a1a1a1a1a', IB='2b2b2b2b-2b2b-4b2b-8b2b-2b2b2b2b2b2b', IC='3c3c3c3c-3c3c-4c3c-8c3c-3c3c3c3c3c3c', ID='4d4d4d4d-4d4d-4d4d-8d4d-4d4d4d4d4d4d', IE='5e5e5e5e-5e5e-4e5e-8e5e-5e5e5e5e5e5e';
 const keep = `select set_config('t.code', coalesce((select code from friend_invite_links where user_id='${IA}' and revoked_at is null), ''), false);`;
 const icode = () => `current_setting('t.code')`;

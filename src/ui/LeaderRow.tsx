@@ -5,7 +5,6 @@ import { Avatar } from './Avatar';
 import { Text } from './Text';
 import { color, space } from './tokens';
 
-/** One league row below the podium (rank 4+): rank, avatar, name, score. Use inside a ListGroup. */
 export function LeaderRow({
   rank,
   name,

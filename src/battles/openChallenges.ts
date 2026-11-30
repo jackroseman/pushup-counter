@@ -1,7 +1,3 @@
-/**
- * Open-challenge rows and period records as returned by the RPCs.
- * The back end has the opinions; these helpers only format and group for layout.
- */
 import { formatCount } from '../progress';
 import type { ChallengeKind, ChallengeWindow } from './model';
 
@@ -125,7 +121,6 @@ export interface FriendFinishedRow {
   sortRank: number;
 }
 
-/** Format the server's time-left amount and unit. */
 export function formatTimeLeft(row: Pick<OpenChallenge, 'timeLeftAmount' | 'timeLeftUnit' | 'timeLeftS' | 'awaitingResult'>): string {
   if (row.awaitingResult) return '';
   const n = row.timeLeftAmount;
@@ -139,7 +134,6 @@ export function formatTimeLeft(row: Pick<OpenChallenge, 'timeLeftAmount' | 'time
   return n === 1 ? '1 minute left' : `${n} minutes left`;
 }
 
-/** Status line under the title, with team counts formatted on the client. */
 export function formatStatusLine(row: OpenChallenge): string {
   let status = row.statusLabel;
   if ((row.statusKey === 'contribute' || row.statusKey === 'goal_done') && row.teamTarget != null) {
@@ -157,7 +151,6 @@ export function waitingRows(rows: readonly OpenChallenge[]): OpenChallenge[] {
   return rows.filter((r) => !r.isMyTurn);
 }
 
-/** Today shows the first three action rows, in the server's sort order. */
 export function todayActionRows(rows: readonly OpenChallenge[], cap = 3): { rows: OpenChallenge[]; seeAll: boolean } {
   const action = actionRows(rows);
   return { rows: action.slice(0, cap), seeAll: action.length > cap };

@@ -1,6 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-/** Last board for one account. A failed refresh keeps this. A different account does not. */
 export const LEAGUE_CACHE_KEY = 'pushupcounter.league.v1';
 
 export interface LeagueTotalRow {
@@ -64,7 +63,6 @@ function person(row: Record<string, unknown>): { userId: string; username: strin
   return { userId: row.userId, username: row.username, displayName: row.displayName ?? null };
 }
 
-/** Aggregates only. A missing field or a set id rejects the whole document. */
 export function parseLeague(raw: unknown): LeagueBoard | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const doc = raw as Record<string, unknown>;

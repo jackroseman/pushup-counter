@@ -5,7 +5,6 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import { isAppleSignInAvailable } from '../backend/auth';
 import { Text } from '../ui';
 
-/** Apple's native Sign in with Apple button, or a short unavailable line. */
 export function AppleSignInButton({
   onPress,
   style,

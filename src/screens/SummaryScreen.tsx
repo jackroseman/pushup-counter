@@ -8,7 +8,6 @@ import type { Celebration } from '../progress';
 import { SessionRecord } from '../storage/history';
 import { Button, Card, FadeIn, FormSplitBar, IconButton, Pill, ProgressBar, Text, color, gutter, motion } from '../ui';
 
-/** Today's progress under the count (frame 11 / E4). */
 function TodayProgress({ card }: { card: TodayCard }) {
   return (
     <Card style={styles.card}>
@@ -38,7 +37,6 @@ function TodayProgress({ card }: { card: TodayCard }) {
   );
 }
 
-/** Just-finished set (frame 11, E4): the count first, a quiet badge, today's progress and the depth split; Done, then quiet Challenge a friend and Set details. */
 export function SummaryScreen({
   record,
   today,
@@ -48,12 +46,10 @@ export function SummaryScreen({
   onChallenge,
 }: {
   record: SessionRecord;
-  /** Null until today's numbers are loaded. */
   today: TodayCard | null;
   celebration: Celebration | null;
   onDone: () => void;
   onDetails: () => void;
-  /** "Challenge a friend" under Done; omitted for a set with no reps. */
   onChallenge?: () => void;
 }) {
   const reps = phoneCount(record);

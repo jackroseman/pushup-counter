@@ -5,7 +5,6 @@ import { Icon, IconName } from './Icon';
 import { Text } from './Text';
 import { color, radius, space } from './tokens';
 
-/** Inset grouped list (iOS Settings style). Draws the separators between its rows. */
 export function ListGroup({
   children,
   inset = space.md,
@@ -13,7 +12,6 @@ export function ListGroup({
   style,
 }: {
   children: React.ReactNode;
-  /** Left inset of the separators: 16 for plain rows, 56 for rows with an icon tile. */
   inset?: number;
   elevated?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -31,10 +29,8 @@ export function ListGroup({
   );
 }
 
-/** Separator inset for groups whose rows have an icon tile (as in the Settings mockup). */
 export const ICON_ROW_INSET = 56;
 
-/** Section header above a group ("Recent sets", "Friends · 5"), with an optional action on the right. */
 export function SectionHeader({
   title,
   action,
@@ -42,7 +38,6 @@ export function SectionHeader({
   style,
 }: {
   title: string;
-  /** Right-side text (a link such as "See all", or a value). */
   action?: string;
   onAction?: () => void;
   style?: StyleProp<ViewStyle>;
@@ -87,15 +82,11 @@ export function ListRow({
 }: {
   title: string;
   subtitle?: string;
-  /** Defaults to 1. Pass 2 or 3 when the subtitle is a full sentence. */
   subtitleNumberOfLines?: number;
   /** Icon tile (30 pt graphite square, white glyph). */
   icon?: IconName;
-  /** Any leading element instead of the icon tile (avatar, rank). */
   leading?: React.ReactNode;
-  /** Secondary text on the right. */
   value?: string;
-  /** Any trailing element (pill, small button). */
   trailing?: React.ReactNode;
   chevron?: boolean;
   switchValue?: boolean;

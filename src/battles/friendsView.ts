@@ -2,13 +2,11 @@ import { formatCount, formatShortDate } from '../progress';
 import type { OpenChallenge } from './openChallenges';
 import type { FriendRecord } from './model';
 
-/** Friends row subtitle (plan §5 #12, v1): this week's reps from the league board. */
 export function friendRowSubtitle(reps: number | null | undefined): string {
   if (reps == null) return 'Not on your board yet';
   return reps === 0 ? 'No reps this week' : `${formatCount(reps)} ${reps === 1 ? 'rep' : 'reps'} this week`;
 }
 
-/** Their best single set in a best-set challenge with you, from the record RPC. */
 export function friendBestSet(rec: FriendRecord | null): number | null {
   if (!rec) return null;
   return rec.bestSet ?? null;
@@ -21,7 +19,6 @@ export interface FriendChallengeRow {
   section: 'open' | 'finished';
 }
 
-/** The Challenges list on a friend's page: open RPC rows first, then finished events from the record. */
 export function friendChallengeRows(
   friendId: string,
   rec: FriendRecord | null,

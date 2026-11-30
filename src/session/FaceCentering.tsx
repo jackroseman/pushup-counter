@@ -8,7 +8,6 @@ import { faceMeshVariantSupported } from '../sensors';
 import { Pill, ProgressBar, Text, color, radius } from '../ui';
 import { faceCenteringView } from './sessionView';
 
-/** Corner brackets around the face (frame 7): green once the pose is right. */
 function Brackets({ ok }: { ok: boolean }) {
   const stroke = ok ? color.signal : color.secondary;
   return (

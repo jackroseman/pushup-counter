@@ -8,7 +8,6 @@ import { motionSpec, useReduceMotion, useTween } from './motion';
 import { clamp01 } from './ProgressBar';
 import { color } from './tokens';
 
-/** Arc geometry shared by Ring and Countdown (round caps, starts at 12 o'clock). */
 export function ringGeometry(size: number, strokeWidth: number, progress: number) {
   const r = (size - strokeWidth) / 2 - 1;
   const circumference = 2 * Math.PI * r;
@@ -38,10 +37,8 @@ export function Ring({
   size?: number;
   strokeWidth?: number;
   done?: boolean;
-  /** Override the stroke color (defaults to white, or signal when done). */
   stroke?: string;
   kind?: 'ring' | 'sweep';
-  /** Progress the arc starts from the first time it is drawn. */
   from?: number;
   children?: React.ReactNode;
   style?: StyleProp<ViewStyle>;

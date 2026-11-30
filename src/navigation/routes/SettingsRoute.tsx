@@ -20,7 +20,6 @@ import { quietDirty, quietDraftOf, reminderDirty, reminderDraftOf } from '../../
 
 type Permission = 'granted' | 'denied' | 'undetermined';
 
-/** The phone's notification permission, read again whenever the screen comes back into view. */
 function useNotificationPermission(navigation: Props<'Settings'>['navigation']): [Permission | null, () => void] {
   const [permission, setPermission] = useState<Permission | null>(null);
   const read = useCallback(() => {
@@ -125,7 +124,6 @@ export function SettingsRoute({ navigation }: Props<'Settings'>) {
   );
 }
 
-/** Settings › Daily reminder (frame 30). Edits are a draft until Save; saves to the same prefs as before (`notification_prefs` when signed in). */
 export function DailyReminderRoute({ navigation }: Props<'DailyReminder'>) {
   const { nudges, updateNudges, enrollments } = useAppState();
   const today = localDate(useFocusNow(navigation), deviceTimeZone());

@@ -33,7 +33,6 @@ on conflict (id) do nothing;
 create or replace function testing.bot_id() returns uuid language sql immutable set search_path = '' as
 $$ select '00000000-0000-4000-8000-00000000b07a'::uuid $$;
 
--- Records one attempt for the bot on a best-set challenge: n reps, 1.5 s apart.
 create or replace function testing.bot_play(p_challenge uuid)
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare
@@ -64,7 +63,6 @@ begin
           now() - make_interval(secs => v_len / 1000.0), now(), v_top, true)
   returning id into v_set;
 
-  -- Depth ratio per rep: every 5th is Good, the 3rd and 7th are Shallow, the rest Full.
   insert into public.reps (set_id, rep_index, completed_ms, bottom_distance_m, top_distance_m, face_lost_at_bottom)
   select v_set, i, i * 1500,
          (v_top - (v_top - c.floor_distance_m) *
@@ -77,7 +75,6 @@ begin
   return v_set;
 end $$;
 
--- One tick: accept requests and best-set invites, then play every open best-set not played yet.
 create or replace function testing.bot_respond()
 returns integer language plpgsql security definer set search_path = '' as $$
 declare r record; n int := 0;
@@ -106,7 +103,6 @@ begin
   return n;
 end $$;
 
--- The bot challenges you (and becomes your friend first). Returns the challenge id.
 -- p_kind is 'best_set' (default) or 'total'. A best set with p_duration > 0 is timed.
 create or replace function testing.bot_challenge(p_username text, p_kind text default 'best_set', p_duration int default 60)
 returns uuid language plpgsql security definer set search_path = '' as $$

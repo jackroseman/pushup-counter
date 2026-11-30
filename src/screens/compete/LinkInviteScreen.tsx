@@ -23,7 +23,6 @@ const PROBLEM: Record<string, string> = {
 
 const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
-/** Someone opened a challenge link: what it is, and Join (frame 24 layout). Works signed out to preview. */
 export function LinkInviteScreen(props: {
   token: string;
   onJoined: (battleId: string, promptNotifications?: boolean) => void;

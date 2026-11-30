@@ -4,7 +4,6 @@ import Svg, { Path, Rect, Text as SvgText } from 'react-native-svg';
 
 import { color } from '../../ui/tokens';
 
-/** The RR monogram under a thin crown line (brand board, frame 1): 124 pt black tile with a hairline border and a white mark (Welcome). */
 export function BrandMark({ style, size = 124 }: { style?: StyleProp<ViewStyle>; size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 120 120" style={style} accessibilityLabel="Rep Royale">

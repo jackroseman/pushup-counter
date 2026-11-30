@@ -12,7 +12,6 @@ const STEPS: { icon: IconName; title: string; detail: string }[] = [
   { icon: 'speaker', title: 'Listen for the count', detail: 'Reps are counted out loud, so you never need to look.' },
 ];
 
-/** Frame 3: step 3 of 3 on first run; also opened from Today's "How it works" (no dots). */
 export function HowItWorksScreen({
   step,
   onBack,
@@ -24,7 +23,6 @@ export function HowItWorksScreen({
   onBack: () => void;
   onTry: () => void;
   onLater: () => void;
-  /** False on iPhones without a Face ID camera. */
   canTry: boolean;
 }) {
   return (

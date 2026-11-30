@@ -7,10 +7,6 @@ import { LEAGUE_MODE_LABEL, hasCrown, type LeagueMode, type LeaguePerson, type L
 
 const MODES: LeagueMode[] = ['total', 'improvement'];
 
-/**
- * League segment of Compete (frames 18, 19, E8, E9). Pure layout over `leagueView()`.
- * `view` is null while the first board loads.
- */
 export function LeagueView({
   view,
   mode,
@@ -28,7 +24,6 @@ export function LeagueView({
   onStart: () => void;
   onInvite: () => void;
   onOpenPerson: (person: LeaguePerson) => void;
-  /** The (i): how Total and Improvement work. */
   onInfo: () => void;
 }) {
   return (
@@ -171,7 +166,6 @@ export function LeagueView({
   );
 }
 
-/** "Total ⌄": a native pull-down menu to switch between the two boards. */
 function ModePicker({ mode, onMode }: { mode: LeagueMode; onMode: (mode: LeagueMode) => void }) {
   return (
     <MenuPicker
@@ -184,7 +178,6 @@ function ModePicker({ mode, onMode }: { mode: LeagueMode; onMode: (mode: LeagueM
   );
 }
 
-/** A board row for the new-week and not-started lists: optional rank, avatar, name (+ crown), score. */
 function PersonRow({ person, rank, dim, onPress }: { person: LeaguePerson; rank?: boolean; dim?: boolean; onPress?: () => void }) {
   const name = person.me ? 'You' : person.name;
   const score = formatCount(person.score);

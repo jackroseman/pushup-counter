@@ -33,7 +33,6 @@ Notifications.setNotificationHandler({
 const SYNC_MIN_INTERVAL_MS = 60_000;
 
 export interface IdentityState {
-  /** undefined = loading or unknown (offline); null = signed in but no username yet. */
   profile: Profile | null | undefined;
   profileError: string | null;
   setProfile: (p: Profile) => void;
@@ -42,7 +41,6 @@ export interface IdentityState {
   sync: { status: SyncStatus | null; running: boolean; error: string | null; syncNow: () => Promise<void> };
   push: {
     permission: PushPermission;
-    /** False until this launch has read the iOS permission. */
     checked: boolean;
     registered: boolean;
     enable: () => Promise<{ ok: boolean; message?: string }>;
@@ -50,7 +48,6 @@ export interface IdentityState {
   };
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<{ ok: boolean; message?: string }>;
-  /** Delete set (Set details): this phone now, the backup copy when online. Challenge sets stay. */
   deleteSet: (record: SessionRecord) => Promise<DeleteSetResult>;
 }
 
@@ -74,7 +71,6 @@ const IdentityContext = createContext<IdentityState>({
   deleteSet: async () => ({ ok: true }),
 });
 
-/** Signed-in account state: profile, this phone's device row + push token, and set backup. */
 export function IdentityProvider({ children }: { children: React.ReactNode }) {
   const { session } = useBackend();
   const userId = session?.user.id ?? null;
@@ -95,7 +91,6 @@ export function IdentityProvider({ children }: { children: React.ReactNode }) {
   const syncAgain = useRef(false);
   const lastSync = useRef(0);
 
-  // Profile for the signed-in user.
   useEffect(() => {
     setProfile(undefined);
     setProfileError(null);
@@ -149,7 +144,6 @@ export function IdentityProvider({ children }: { children: React.ReactNode }) {
     };
   }, [userId, hasProfile]);
 
-  // Device row + silent push registration once the profile exists.
   useEffect(() => {
     if (!supabase || !userId || !hasProfile) return;
     let alive = true;
@@ -271,7 +265,6 @@ export function IdentityProvider({ children }: { children: React.ReactNode }) {
     };
   }, [hasProfile, deviceId, runSync]);
 
-  // Show the current status even before the first sync finishes.
   useEffect(() => {
     if (!userId || !hasProfile) return;
     Promise.all([historyStore.load(), loadSyncState(AsyncStorage)]).then(([h, s]) => {

@@ -18,15 +18,10 @@ export const SYNC_STATE_KEY = 'sync.v1';
 const MAX_SET_MS = 2 * 60 * 60 * 1000;
 
 export interface SyncState {
-  /** Account the ids below belong to; a different account starts over. */
   userId: string | null;
-  /** SessionRecord ids known to be on the server. */
   uploaded: string[];
-  /** Ids the server refused for good (bad data); never retried. */
   rejected: string[];
-  /** Whether the server's list of sets has been merged in for this account. */
   reconciled: boolean;
-  /** SessionRecord ids deleted on this phone whose backup copy still has to be deleted. */
   deleting: string[];
 }
 
@@ -56,7 +51,6 @@ export async function loadSyncState(kv: KeyValueStore): Promise<SyncState> {
 
 export const saveSyncState = (kv: KeyValueStore, s: SyncState) => kv.setItem(SYNC_STATE_KEY, JSON.stringify(s));
 
-/** Why a set is never uploaded (decided on the phone), or null if it should be. */
 export function skipReason(r: SessionRecord): string | null {
   if (r.challengeId || r.battleId) return 'challenge set (uploaded with the challenge)';
   if (!r.reps.length) return 'no reps';
@@ -120,19 +114,14 @@ export function isDeletedSetError(e: { code?: string; message?: string } | null 
 
 export interface SyncBackend {
   submitSet(payload: Record<string, unknown>): Promise<{ error: { code?: string; message: string } | null }>;
-  /** Delete the user's solo set with this SessionRecord id. No row (already gone, or in a challenge) is not an error. */
   deleteSet(userId: string, clientSetId: string): Promise<{ error: { code?: string; message: string } | null }>;
-  /** SessionRecord ids of the user's solo sets already on the server. */
   listUploadedIds(userId: string): Promise<string[]>;
-  /** SessionRecord ids this user has deleted (tombstones). Dropped locally on every sync. */
   listDeletedIds(userId: string): Promise<string[]>;
 }
 
 export interface SyncResult {
   uploaded: number;
-  /** Backup copies deleted in this round. */
   deleted: number;
-  /** Local sets dropped because the server has a tombstone. */
   dropped: number;
   rejected: number;
   pending: number;
@@ -141,9 +130,7 @@ export interface SyncResult {
 }
 
 export interface SyncStatus {
-  /** Sets that should be backed up. */
   eligible: number;
-  /** Of those, how many are on the server. */
   backedUp: number;
   rejected: number;
 }
@@ -166,7 +153,6 @@ export async function syncSets(opts: {
   userId: string;
   history: readonly SessionRecord[];
   ctx: PayloadContext;
-  /** Remove tombstoned sets from this phone's history. */
   dropLocal?: (ids: string[]) => Promise<void>;
 }): Promise<SyncResult> {
   const { backend, kv, userId, ctx } = opts;
@@ -188,7 +174,6 @@ export async function syncSets(opts: {
     }
   }
 
-  // Every sync: drop sets the server has marked deleted, before any upload.
   const gone = new Set<string>();
   try {
     const tombstoned = await backend.listDeletedIds(userId);

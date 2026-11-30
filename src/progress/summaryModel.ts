@@ -1,7 +1,3 @@
-/**
- * View models for the post-set summary (frame 11, E4) and Set details (frame 12).
- * Pure (no React), unit-tested in __tests__/summaryModel.test.ts.
- */
 import { analyzeSet, type RepQuality, type RepVerdict, type SetAnalysis } from '../core';
 import { didntCount, repVerdicts } from './counted';
 import type { SessionRecord } from '../storage/history';
@@ -10,18 +6,15 @@ import { formatSetDateTime } from './format';
 
 export type BadgeIcon = 'arrowUp' | 'check' | 'flame';
 
-/** m:ss for seconds. */
 export function setClock(totalSec: number): string {
   const s = Math.max(0, Math.round(totalSec));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-/** Set length in seconds: Go to End set. */
 export function setSeconds(record: Pick<SessionRecord, 'startedAt' | 'endedAt'>): number {
   return Math.max(0, (record.endedAt - record.startedAt) / 1000);
 }
 
-/** The one quiet badge over the count ("New best set", "First set"). Goal met shows in the Today card instead. */
 export function summaryBadge(c: Celebration | null): { label: string; icon: BadgeIcon } | null {
   if (!c) return null;
   switch (c.kind) {
@@ -46,7 +39,6 @@ export function summaryBadge(c: Celebration | null): { label: string; icon: Badg
   }
 }
 
-/** Current streak from the Today model's streak line ("13 day streak"), so the summary matches Today. */
 export function streakDays(view: Pick<TodayModel, 'streakLine'>): number {
   const m = /^(\d+) day streak/.exec(view.streakLine);
   return m ? Number(m[1]) : 0;
@@ -54,16 +46,12 @@ export function streakDays(view: Pick<TodayModel, 'streakLine'>): number {
 
 export interface TodayCard {
   reps: number;
-  /** "of 50"; null without a goal. */
   target: number | null;
-  /** Bar fill 0–1; null hides the bar (no goal, rest day). */
   progress: number | null;
   done: boolean;
-  /** "8 to go", "Goal done · 13-day streak", "Rest day"; null for none. */
   line: string | null;
 }
 
-/** "Today" card under the count: today's reps against the goal. */
 export function todayCard(view: TodayModel): TodayCard {
   if (view.target == null) return { reps: view.reps, target: null, progress: null, done: false, line: null };
   if (view.rest) return { reps: view.reps, target: null, progress: null, done: false, line: 'Rest day' };
@@ -78,7 +66,6 @@ export function todayCard(view: TodayModel): TodayCard {
   };
 }
 
-/** Full / Good / Shallow, as the server grades the reps (a rep with no depth reading has no grade). */
 export function formSplit(reps: readonly { quality: RepQuality | null }[]): { full: number; good: number; shallow: number } {
   const split = { full: 0, good: 0, shallow: 0 };
   for (const r of reps) if (r.quality) split[r.quality] += 1;
@@ -107,7 +94,6 @@ function why(v: RepVerdict): Why {
   }
 }
 
-/** "3 reps didn't count: 2 not deep enough, 1 too quick." Null when every rep counted. */
 export function notCountedLine(verdicts: readonly RepVerdict[]): string | null {
   const missed = verdicts.filter((v) => !v.counts);
   if (!missed.length) return null;
@@ -117,19 +103,16 @@ export function notCountedLine(verdicts: readonly RepVerdict[]): string | null {
   return `${didntCount(missed.length)}: ${parts.join(', ')}.`;
 }
 
-/** "2.1s" between reps; "–" when there aren't two reps. */
 export function paceText(a: Pick<SetAnalysis, 'avgIntervalSec'>): string {
   return a.avgIntervalSec === null ? '–' : `${a.avgIntervalSec.toFixed(1)}s`;
 }
 
-/** "Average depth · ±4% steady". */
 export function depthCaption(a: Pick<SetAnalysis, 'depthStdPct' | 'depthConsistency'>): string {
   if (a.depthStdPct === null || a.depthConsistency === null) return 'Average depth';
   const word = a.depthConsistency === 'variable' ? 'varied' : 'steady';
   return `Average depth · ±${Math.round(a.depthStdPct)}% ${word}`;
 }
 
-/** One plain line under the pace curve. */
 export function paceLine(a: Pick<SetAnalysis, 'tempo'>): string {
   if (!a.tempo) return 'Not enough reps to show pace.';
   if (a.tempo.trend === 'slowing') return 'Slower near the end.';
@@ -137,10 +120,6 @@ export function paceLine(a: Pick<SetAnalysis, 'tempo'>): string {
   return 'Steady through the set.';
 }
 
-/**
- * Pace over the set as reps per second (higher = quicker), one point per rep after the first.
- * Drawn as a smooth curve without axes; it is not a rep-by-rep table.
- */
 export function paceSeries(a: Pick<SetAnalysis, 'intervals'>): number[] {
   return a.intervals.filter((i) => i.value > 0).map((i) => 1 / i.value);
 }
@@ -153,15 +132,12 @@ export interface SetDetailsModel {
   depthPct: string;
   depthCaption: string;
   split: { full: number; good: number; shallow: number };
-  /** Reps the phone didn't count, and why; null when all counted. */
   notCounted: string | null;
-  /** The server counted fewer than the phone (for example after a review); null otherwise. */
   afterUpload: string | null;
   paceSeries: number[];
   paceLine: string;
 }
 
-/** serverCount: the server's counted reps for this set, when it has the set. */
 export function setDetails(record: SessionRecord, serverCount: number | null = null, nowMs: number = Date.now(), timeZone?: string): SetDetailsModel {
   const a = analyzeSet(record.reps, record.startedAt, record.endedAt);
   const verdicts = repVerdicts(record);

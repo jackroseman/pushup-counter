@@ -8,7 +8,6 @@ import { BrandMark } from '../today/BrandMark';
 
 export type WelcomeMode = 'firstRun' | 'continue';
 
-/** First-run Welcome or Sign in to continue, with Apple's native button as the only action. */
 export function WelcomeScreen({
   mode = 'firstRun',
   onSignIn,
@@ -18,7 +17,6 @@ export function WelcomeScreen({
   mode?: WelcomeMode;
   onSignIn: () => void;
   error?: string | null;
-  /** Name of the person whose invite link opened the app (invite frame b8). */
   invitedBy?: string | null;
 }) {
   const firstRun = mode === 'firstRun';

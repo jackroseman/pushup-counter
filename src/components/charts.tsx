@@ -6,7 +6,6 @@ import { color } from '../ui/tokens';
 
 const LINE = color.label;
 
-/** Measures its own width so charts fill the available space. */
 function useWidth(initial = 320): [number, (e: LayoutChangeEvent) => void] {
   const [w, setW] = useState(initial);
   return [w, (e) => setW(Math.max(100, Math.round(e.nativeEvent.layout.width)))];
@@ -22,7 +21,6 @@ export interface RepMarker {
   index: number;
 }
 
-/** Builds an SVG path, breaking the line where the face wasn't tracked. */
 function linePath(points: DistanceSample[], x: (t: number) => number, y: (d: number) => number): string {
   let p = '';
   let pen = false;
@@ -37,7 +35,6 @@ function linePath(points: DistanceSample[], x: (t: number) => number, y: (d: num
   return p;
 }
 
-/** Lowest point between the previous rep and this one: where the rep's dot sits on the line. */
 export function repBottoms(samples: DistanceSample[], reps: RepMarker[], lookbackMs = 2500): { rep: RepMarker; t: number; d: number }[] {
   const out: { rep: RepMarker; t: number; d: number }[] = [];
   let prev = -Infinity;
@@ -56,12 +53,6 @@ export function repBottoms(samples: DistanceSample[], reps: RepMarker[], lookbac
 
 const DOT: Record<RepQuality, string> = { full: color.quality.full, good: color.quality.good, shallow: color.quality.shallow };
 
-/**
- * Depth chart (frames 9 and 12): face distance over time, so the line dips as you go down.
- * Dashed Top / Good / Full lines from the calibration, a green band below Full, and a dot at
- * the bottom of each rep (green Full, white Good, graphite Too shallow). No background: it sits
- * inside a Card.
- */
 export function DistanceChart({
   samples,
   tStart,
@@ -173,7 +164,6 @@ export function LiveDistanceChart({
   );
 }
 
-/** Smooth path through points (Catmull-Rom as cubic Béziers). */
 function smoothPath(pts: { x: number; y: number }[]): string {
   if (pts.length === 0) return '';
   let d = `M${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)}`;
@@ -191,7 +181,6 @@ function smoothPath(pts: { x: number; y: number }[]): string {
   return d;
 }
 
-/** Moving average so the curve shows the trend, not every rep. */
 function smooth(values: readonly number[], window: number): number[] {
   const half = Math.floor(window / 2);
   return values.map((_, i) => {
@@ -200,10 +189,6 @@ function smooth(values: readonly number[], window: number): number[] {
   });
 }
 
-/**
- * Pace over the set (Set details, frame 12): one smooth white line, higher = quicker, no axes
- * or per-rep marks. Needs at least two points.
- */
 export function PaceCurve({ values, height = 64 }: { values: readonly number[]; height?: number }) {
   const [width, onLayout] = useWidth();
   if (values.length < 2) return null;

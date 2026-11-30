@@ -1,7 +1,6 @@
 import { depthRatio, median, qualityForRatio } from './scoring';
 import { Calibration, DEFAULT_CONFIG, DetectorConfig, Rep, RepQuality } from './types';
 
-/** Raw travel toward the camera over the last samples that counts as "heading down", meters. */
 const DESCENT_MIN_M = 0.005;
 /** After a bridged gap, going this much deeper than where the face came back is a new descent. */
 const BRIDGE_DEEPER_M = 0.02;
@@ -36,15 +35,12 @@ export class RepDetector {
   private _reps: Rep[] = [];
   private lastRepAt = -Infinity;
 
-  // smoothing
   private window: number[] = [];
   private lastSmoothed: number | null = null;
   private lastRatio: number | null = null;
-  /** Last few raw tracked distances, oldest first; cleared when tracking drops. */
   private raw: number[] = [];
   private lastRawAt: number | null = null;
 
-  // cycle
   private phase: 'top' | 'down' = 'top';
   private lastTopAt: number | null = null;
   private cycleStartAt: number | null = null;
@@ -56,9 +52,7 @@ export class RepDetector {
   private lostRatio: number | null = null;
   private lostSpan: [number, number] | null = null;
   private lostSpanRatio: number | null = null;
-  /** Tracking dropped while heading down from outside the top zone (a gap that may bridge). */
   private lostDescending = false;
-  /** A qualifying gap was bridged; the rep counts when the face reaches the top zone. */
   private bridged = false;
   /** First distance after a bridged gap; going deeper than this cancels the bridge. */
   private bridgedFrom: number | null = null;
@@ -80,7 +74,6 @@ export class RepDetector {
     return this.calibration !== null;
   }
 
-  /** Latest median-smoothed face distance (meters), null before the first tracked sample. */
   get smoothedDistance(): number | null {
     return this.lastSmoothed;
   }
@@ -165,7 +158,6 @@ export class RepDetector {
       this.cycleStartAt = this.lastTopAt ?? timestamp;
     }
 
-    // phase === 'down'
     if (d < this.cycleMin) {
       this.cycleMin = d;
       this.cycleMinAt = timestamp;
@@ -190,7 +182,6 @@ export class RepDetector {
     return rep;
   }
 
-  /** First untracked sample of a gap. Remembers where the face was heading. */
   private onLost(timestamp: number): void {
     this.lostAt = timestamp;
     const cal = this.calibration;

@@ -3,7 +3,6 @@ import { StyleSheet, View } from 'react-native';
 
 import { IconButton, Text } from '../../ui';
 
-/** A sheet's top row: centered title and a close button (invite frames a3 and a6). */
 export function SheetHeader({ title, onClose }: { title: string; onClose: () => void }) {
   return (
     <View style={styles.row}>

@@ -9,7 +9,6 @@ import { GoalBars } from './GoalBars';
 
 const CARDS = programCards();
 
-/** The three program cards and "Set my own number" (frame 2; also the goal sheet's Change program). */
 export function GoalPicker({
   selected,
   onSelect,
@@ -20,9 +19,7 @@ export function GoalPicker({
   selected: ProgramId | null;
   onSelect: (id: ProgramId) => void;
   onCustom: () => void;
-  /** Shown at the right of "Set my own number" when the goal is a custom number. */
   customValue?: number | null;
-  /** Cards inside a sheet use the elevated surface. */
   elevated?: boolean;
 }) {
   return (

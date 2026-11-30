@@ -5,7 +5,6 @@ import { motionSpec, rollDirection, useReduceMotion } from './motion';
 
 type Roll = { cur: number; prev: number | null; dir: 1 | -1; anim: Animated.Value | null };
 
-/** An n-digit number used only to size the box (8 is a typically wide tabular digit). */
 export function sizerValue(digits: number): number {
   return Number('8'.repeat(Math.max(1, digits)));
 }
@@ -28,11 +27,8 @@ export function RollingNumber({
   digits = 3,
 }: {
   value: number;
-  /** Draws one number with the caller's own Text style (the style is the same for both layers). */
   render: (value: number) => React.ReactNode;
-  /** Slide distance in pt (about 0.13 of the font size). */
   distance?: number;
-  /** How many tabular digits to reserve. The box stays this wide for 1-, 2-, or 3-digit values. */
   digits?: number;
 }) {
   const reduced = useReduceMotion();

@@ -9,16 +9,13 @@ import { copyText, lightHaptic } from '../../invites/native';
 import { SheetHeader } from './SheetHeader';
 
 export type InviteSheetProps = {
-  /** null while it loads. */
   code: string | null;
   error?: string | null;
   onClose: () => void;
   onShowQr: (code: string) => void;
-  /** Resolves when the new code is in. */
   onReset: () => Promise<void>;
 };
 
-/** Opens the share sheet with the link. Cancelling is not an error. */
 export async function shareInviteLink(code: string): Promise<void> {
   const url = inviteUrl(code);
   try {
@@ -28,7 +25,6 @@ export async function shareInviteLink(code: string): Promise<void> {
   }
 }
 
-/** Invite friends (invite frames a3, a4, a7): your link, Share link, Copy link, Show QR code, Reset link. */
 export function InviteSheet({ code, error, onClose, onShowQr, onReset }: InviteSheetProps) {
   const { bottom } = useSafeAreaInsets();
   const [copiedCode, setCopiedCode] = useState<string | null>(null);

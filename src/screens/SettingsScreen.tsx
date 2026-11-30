@@ -4,7 +4,6 @@ import { ScrollView, StyleSheet } from 'react-native';
 import { NOTIFICATION_PROMPT_COPY } from '../notifications/prompt';
 import { Button, ICON_ROW_INSET, ListGroup, ListRow, SectionHeader, Text, color, gutter } from '../ui';
 
-/** Friend pings, signed in only (no mockup spot; kept under Notifications). Toggles save at once. */
 export interface SettingsPings {
   passPing: boolean;
   onPassPing: (value: boolean) => void;
@@ -13,10 +12,8 @@ export interface SettingsPings {
 }
 
 export interface SettingsAccount {
-  /** `@sunny`, `Not set` while there is no username, or empty while it loads. */
   profileValue: string;
   onProfile: () => void;
-  /** Opens your invite link sheet; absent until there is a username. */
   onInviteLink?: () => void;
   backupValue: string;
   onBackup: () => void;
@@ -51,14 +48,11 @@ export function SettingsScreen({
   onCountOutLoud: (value: boolean) => void;
   notificationsValue: string;
   onNotifications: () => void;
-  /** `6:00 PM`, or `Off`. */
   reminderValue: string;
   onReminder: () => void;
   quietHoursValue: string;
   onQuietHours: () => void;
-  /** Signed in: Pass ping and Sunday recap. */
   pings: SettingsPings | null;
-  /** Signed in. */
   account: SettingsAccount | null;
   message: string | null;
   version: string | null;

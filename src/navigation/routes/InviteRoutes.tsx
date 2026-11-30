@@ -12,10 +12,8 @@ import { InviteQrSheet } from '../../screens/invite/InviteQrSheet';
 import { FriendInviteSheet, type FriendInviteState } from '../../screens/invite/FriendInviteSheet';
 import type { Props } from '../types';
 
-/** The last code we saw, per user, so reopening the sheet shows the link at once. */
 let cached: { userId: string; code: string } | null = null;
 
-/** Your invite link (invite frames a3, a4, a7). */
 export function InviteLinkRoute({ navigation }: Props<'InviteLink'>) {
   const { session } = useBackend();
   const { profile } = useIdentity();
@@ -64,7 +62,6 @@ export function InviteLinkRoute({ navigation }: Props<'InviteLink'>) {
   );
 }
 
-/** Your QR code (invite frame a6). */
 export function InviteQrRoute({ navigation, route }: Props<'InviteQr'>) {
   const { profile } = useIdentity();
   if (!profile) return null;
@@ -78,7 +75,6 @@ export function InviteQrRoute({ navigation, route }: Props<'InviteQr'>) {
   );
 }
 
-/** A friend's invite link opened in the app (invite frames b1–b6). */
 export function FriendInviteRoute({ navigation, route }: Props<'FriendInvite'>) {
   const code = route.params.code;
   const { session } = useBackend();
@@ -97,7 +93,6 @@ export function FriendInviteRoute({ navigation, route }: Props<'FriendInvite'>) 
     pendingInvite.set({ code, inviter: prev?.code === code ? prev.inviter : null });
   }, [code]);
 
-  // No session: Welcome (invite card). Session without a username: required username screen.
   useEffect(() => {
     if (!userId) {
       navigation.replace('Welcome');

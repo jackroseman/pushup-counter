@@ -5,10 +5,6 @@ import { useBackend } from '../../backend/BackendProvider';
 import { useIdentity } from '../../backend/IdentityProvider';
 import { EmptyState, color } from '../../ui';
 
-/**
- * Compete needs an account with a username. Without a session the account gate
- * sends the person to sign in; this shows a spinner until that happens.
- */
 export function CompeteGate({ children, onProfile }: { children: React.ReactNode; onProfile: () => void }) {
   const { session } = useBackend();
   const { profile, profileError } = useIdentity();

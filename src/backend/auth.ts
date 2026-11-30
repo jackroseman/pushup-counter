@@ -15,7 +15,6 @@ export async function isAppleSignInAvailable(): Promise<boolean> {
 
 export type SignInResult = { ok: true } | { ok: false; cancelled: boolean; message?: string };
 
-/** Sign in with Apple -> Supabase session (signInWithIdToken). */
 export async function signInWithApple(): Promise<SignInResult> {
   if (!supabase) return { ok: false, cancelled: false, message: 'Sign-in is not available in this build.' };
   try {

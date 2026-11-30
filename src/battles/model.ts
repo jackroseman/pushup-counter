@@ -1,7 +1,3 @@
-/**
- * Battle + friend data as returned by the phase-3 RPCs (my_battles, my_friends, ...), and the
- * pure helpers the screens use. No React or native imports, so it is unit-tested.
- */
 export type ChallengeKind = 'best_set' | 'total' | 'streak' | 'team';
 export type ChallengeWindow = 'day' | 'week' | 'month' | 'custom';
 export type BattleMetric = 'rep_count' | 'depth_consistency' | 'tempo' | 'form_score';
@@ -21,13 +17,9 @@ export interface Participant {
   tempoScore: number | null;
   rank: number | null;
   isWinner: boolean;
-  /** Frozen daily bar for a streak face-off. Null until they accept. */
   streakFloorReps?: number | null;
-  /** Closed days they hit before the first miss. */
   daysSurvived?: number | null;
-  /** Local date they went out. Null while they are still in. */
   eliminatedOn?: string | null;
-  /** Shared counted total on a team goal. */
   teamTotal?: number | null;
   teamTarget?: number | null;
 }
@@ -92,7 +84,6 @@ export interface FriendRecord {
   expired?: number;
   periodFrom?: string;
   periodTo?: string;
-  /** Their best counted set in a best-set challenge with you, in the period. */
   bestSet?: number | null;
   finished?: {
     challengeId: string;
@@ -193,7 +184,6 @@ export function isOpen(b: Battle) {
 }
 
 
-/** "3 h 20 m left", "12 m left", "ended". */
 export function timeLeft(iso: string | null | undefined, now: number = Date.now()): string {
   const ms = time(iso) - now;
   if (!Number.isFinite(ms)) return '';
@@ -213,7 +203,6 @@ export function scoreLabel(p: Pick<Participant, 'validReps' | 'metricValue' | 'a
   return p.metricValue == null ? '-' : `${Math.round(p.metricValue)}`;
 }
 
-/** The share link for an invite token: universal link once a web domain is configured, else the custom scheme. */
 export function inviteUrl(token: string, links: { scheme: string; webBaseUrl: string | null }): string {
   return links.webBaseUrl ? `${links.webBaseUrl}/b/${token}` : `${links.scheme}://invite/${token}`;
 }
@@ -245,13 +234,11 @@ export function creatorAttemptCue(input: {
   };
 }
 
-/** Friends grouped for the friends screen. */
 export function groupFriends(rows: readonly Friend[]) {
   const by = (r: FriendRelation) => rows.filter((f) => f.relation === r).sort((a, b) => a.username.localeCompare(b.username));
   return { incoming: by('incoming'), friends: by('friend'), outgoing: by('outgoing'), blocked: by('blocked') };
 }
 
-/** User-facing text for an RPC error message. */
 export function friendlyError(message: string | undefined | null): string {
   const m = (message ?? '').toLowerCase();
   if (m.includes('not signed in')) return 'Sign in first.';

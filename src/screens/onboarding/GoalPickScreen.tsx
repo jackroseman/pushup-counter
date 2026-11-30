@@ -9,7 +9,6 @@ import { CustomGoal } from '../goal/CustomGoal';
 import { GoalPicker } from '../goal/GoalPicker';
 import { OnboardingBar } from './OnboardingBar';
 
-/** Frame 2: step 2 of 3. The middle program is picked; Skip starts without a goal. */
 export function GoalPickScreen({
   onBack,
   onSkip,

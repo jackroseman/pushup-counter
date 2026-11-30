@@ -12,7 +12,6 @@ const KIND: Record<ButtonKind, { bg: string; fg: string }> = {
   gray: { bg: color.elevated, fg: color.label },
   tinted: { bg: color.fill.tinted, fg: color.label },
   plain: { bg: 'transparent', fg: color.secondary },
-  /** Destructive text button (no fill). */
   destructive: { bg: 'transparent', fg: color.destructive },
 };
 
@@ -34,10 +33,6 @@ export function usePressScale() {
   return { scale, opacity, onPressIn: () => to(true), onPressOut: () => to(false) };
 }
 
-/**
- * Capsule button. `size="large"` is the 56 pt full-width button; `size="small"` is the 34 pt
- * inline button (Play, Invite, Accept). `plain` and `destructive` are text-only (48 pt).
- */
 export function Button({
   title,
   onPress,

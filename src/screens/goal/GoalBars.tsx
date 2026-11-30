@@ -4,10 +4,6 @@ import { StyleSheet, View } from 'react-native';
 import { color } from '../../ui/tokens';
 import type { GoalBar } from '../../ui/models/goal';
 
-/**
- * Small chart of how the daily number grows, one bar per week (frames 2 and 5).
- * `lit`: every bar white (the picked card). Otherwise only the current week is white.
- */
 export function GoalBars({ bars, lit, height = 44, width = 8 }: { bars: readonly GoalBar[]; lit?: boolean; height?: number; width?: number }) {
   return (
     <View style={[styles.row, { height }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">

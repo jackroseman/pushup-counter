@@ -4,14 +4,12 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { IconButton, Text } from '../../ui';
 import { color } from '../../ui/tokens';
 
-/** Back button, step dots (the current one wide) and an optional Skip (frames 2 and 3). */
 export function OnboardingBar({
   step,
   steps = 3,
   onBack,
   onSkip,
 }: {
-  /** 1-based; null hides the dots (How it works opened from Today). */
   step: number | null;
   steps?: number;
   onBack?: () => void;

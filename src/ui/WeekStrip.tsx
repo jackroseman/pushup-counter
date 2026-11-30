@@ -6,21 +6,16 @@ import { Icon } from './Icon';
 import { Text } from './Text';
 import { color } from './tokens';
 
-/** done = goal hit; partial = some reps (count shown); rest = program rest day; empty = nothing yet. */
 export type WeekDayState = 'done' | 'partial' | 'rest' | 'empty';
 
 export type WeekDay = {
-  /** One-letter day label (M, T, W...). */
   label: string;
   state: WeekDayState;
-  /** Reps so far, shown inside a partial day. */
   count?: number;
   today?: boolean;
-  /** VoiceOver label, e.g. "Wednesday, 22 of 50". */
   accessibilityLabel?: string;
 };
 
-/** Seven-day strip under Today (frames 4, 13, E3). The caller hides it on day one (E1). */
 export function WeekStrip({ days, style }: { days: readonly WeekDay[]; style?: StyleProp<ViewStyle> }) {
   return (
     <Card padding={0} style={style}>

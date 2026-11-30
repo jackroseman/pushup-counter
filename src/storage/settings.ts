@@ -1,7 +1,6 @@
 import { KeyValueStore } from './history';
 
 export interface Settings {
-  /** Say each rep's number during a set (Settings › Count out loud). */
   countOutLoud: boolean;
 }
 

@@ -10,7 +10,6 @@ export type PillTone = 'neutral' | 'signal' | 'inverse' | 'graphite';
 const TONE: Record<PillTone, { bg: string; fg: string }> = {
   neutral: { bg: color.fill.pill, fg: color.label },
   signal: { bg: color.fill.signalSoft, fg: color.signal },
-  /** White pill with black text ("New best set"). */
   inverse: { bg: color.label, fg: color.bg },
   graphite: { bg: color.graphite, fg: color.label },
 };
@@ -19,13 +18,11 @@ const SIZE = {
   small: { height: 22, fontSize: 11, icon: 10 },
   regular: { height: 26, fontSize: 13, icon: 12 },
   large: { height: 30, fontSize: 14, icon: 13 },
-  /** Streak chip on Today. */
   chip: { height: 32, fontSize: 15, icon: 15 },
 } as const;
 
 export type PillSize = keyof typeof SIZE;
 
-/** Capsule label ("Best", "Flat", "Centered", "Full"). */
 export function Pill({
   label,
   tone = 'neutral',
@@ -58,12 +55,10 @@ export function Pill({
 export const QUALITY_LABEL: Record<RepQuality, string> = { full: 'Full', good: 'Good', shallow: 'Too shallow' };
 const QUALITY_TONE: Record<RepQuality, PillTone> = { full: 'signal', good: 'neutral', shallow: 'graphite' };
 
-/** The last rep's depth while counting: Full (green), Good (white), Too shallow (graphite). */
 export function QualityPill({ quality, style }: { quality: RepQuality; style?: StyleProp<ViewStyle> }) {
   return <Pill label={QUALITY_LABEL[quality]} tone={QUALITY_TONE[quality]} size="regular" style={[styles.quality, style]} />;
 }
 
-/** Streak count with a flame, top right of Today. Hidden by the caller when there's no streak. */
 export function StreakChip({ days, style }: { days: number; style?: StyleProp<ViewStyle> }) {
   return (
     <View accessible accessibilityLabel={`${days}-day streak`} style={style}>

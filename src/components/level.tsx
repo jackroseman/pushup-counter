@@ -4,18 +4,14 @@ import Svg, { Circle, Line } from 'react-native-svg';
 import { TiltSnapshot } from '../core';
 import { Text, color, motionSpec, useReduceMotion, useTween } from '../ui';
 
-/** Level size (frame 6): a 240 pt dial with a 100 pt target ring and a 32 pt bubble. */
 const SIZE = 240;
 // At the 8° ready tilt the bubble sits about 33 pt from center, inside the target ring.
 const R = SIZE / 2;
 const TARGET_R = 50;
 const BUBBLE_R = 16;
-/** Tilt (as sin of the angle) that puts the bubble on the outer ring. sin 30° = 0.5. */
 const FULL_SCALE = 0.5;
-/** Default radius for bubbleOffset (kept for the unit tests). */
 const DEFAULT_R = 82;
 
-/** Bubble position (px from center). A bubble floats to the high side, so it moves against gravity. */
 export function bubbleOffset(
   level: Pick<TiltSnapshot, 'bubbleX' | 'bubbleY' | 'screenUp'>,
   radius: number = DEFAULT_R,
@@ -34,7 +30,6 @@ export function bubbleOffset(
   return { dx, dy };
 }
 
-/** How far the green target ring starts outside its final size when the level locks (pt). */
 export const LOCK_SETTLE = 8;
 
 /**

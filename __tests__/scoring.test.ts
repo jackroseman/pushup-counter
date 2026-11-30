@@ -7,7 +7,7 @@ describe('scoring', () => {
     expect(depthRatio(0.5, 0.29, 0.08)).toBeCloseTo(0.5, 5);
     expect(depthRatio(0.5, 0.6, 0.08)).toBe(0);
     expect(depthRatio(0.5, 0.0, 0.08)).toBe(1);
-    expect(depthRatio(0.05, 0.03, 0.08)).toBe(0); // nonsense calibration
+    expect(depthRatio(0.05, 0.03, 0.08)).toBe(0);
   });
 
   it('maps ratio to quality bands (Full 0.90, Good 0.70)', () => {
@@ -30,7 +30,7 @@ describe('Calibrator', () => {
   it('returns the median top distance', () => {
     const c = new Calibrator();
     for (let i = 0; i < 30; i++) c.add(0.5 + (i % 3) * 0.005, true);
-    c.add(0, false); // untracked ignored
+    c.add(0, false);
     const r = c.finish();
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.calibration.topDistance).toBeCloseTo(0.505, 3);

@@ -1,4 +1,3 @@
-/** Rep Royale design system (Direction A). See docs/rebrand/IMPLEMENTATION_PLAN.md §1. */
 export * from './tokens';
 export { Text, toneColor } from './Text';
 export type { TextProps, TextTone } from './Text';

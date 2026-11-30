@@ -16,7 +16,6 @@ import { useAppState } from '../appState';
 import { openGoal } from './gate';
 import type { TabProps } from '../types';
 
-/** League segment of Compete (frames 16, 18, 19, E8, E9). */
 export function LeagueBody({ navigation }: Pick<TabProps<'Compete'>, 'navigation'>) {
   const { configured, session } = useBackend();
   const { profile } = useIdentity();
@@ -104,7 +103,6 @@ export function LeagueBody({ navigation }: Pick<TabProps<'Compete'>, 'navigation
   );
 }
 
-/** Challenges segment of Compete (frame 20, E10, E11). */
 export function ChallengesBody({ navigation }: Pick<TabProps<'Compete'>, 'navigation'>) {
   const { enrollments } = useAppState();
   return (

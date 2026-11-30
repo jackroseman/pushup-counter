@@ -4,7 +4,6 @@ import { StyleSheet, View } from 'react-native';
 import { Button, Text } from '../../ui';
 import { CUSTOM_GOAL } from '../../progress';
 
-/** "Set my own number": one daily number, in steps of 5. No mockup frame; built from the tokens. */
 export function CustomGoal({ value, onChange }: { value: number; onChange: (n: number) => void }) {
   return (
     <View style={styles.wrap}>

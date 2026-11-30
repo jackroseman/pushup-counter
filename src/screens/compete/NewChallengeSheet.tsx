@@ -41,7 +41,6 @@ import {
 
 const KIND_ICON: Record<ChallengeKind, IconName> = { best_set: 'bolt', total: 'chart', streak: 'flame', team: 'team' };
 
-/** Pick from a short list: native action sheet on iOS, an alert elsewhere. */
 function choose<T>(title: string, options: { label: string; value: T }[], onPick: (value: T) => void) {
   if (Platform.OS === 'ios') {
     ActionSheetIOS.showActionSheetWithOptions(
@@ -69,12 +68,9 @@ export function NewChallengeSheet({
   onCancel,
 }: {
   friendIds?: string[];
-  /** The set that just finished. A best set with the same timer uses it as the creator's try. */
   fromSet?: SessionRecord;
   offer?: ChallengeOffer;
-  /** Load prefilled settings from `rematch_defaults`. */
   rematchChallengeId?: string;
-  /** False until this phone has an open daily goal. A streak sends them to set one. */
   hasGoal: boolean;
   onNeedGoal: () => void;
   /** No friends yet (E12): share the app invite. */
@@ -84,7 +80,6 @@ export function NewChallengeSheet({
     share: boolean,
     extras?: { promptAttempt?: boolean; justPlayed?: { reps: number; counted: number } },
   ) => void;
-  /** Cancel in the sheet's header: close without sending. */
   onCancel: () => void;
 }) {
   const { appSettings } = useBackend();

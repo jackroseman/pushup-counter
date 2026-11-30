@@ -68,7 +68,7 @@ export function readCurrentVersion(root = '.') {
 
 export function applyBump(root, version) {
   const next = version ?? nextPatch(readCurrentVersion(root));
-  nextPatch(next); // validate
+  nextPatch(next);
 
   const appPath = join(root, 'app.json');
   const app = JSON.parse(readFileSync(appPath, 'utf8'));

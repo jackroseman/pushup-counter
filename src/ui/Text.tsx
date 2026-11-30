@@ -5,7 +5,6 @@ import { color as palette, hero, heroTrim, type, TypeVariant, MAX_FONT_SIZE_MULT
 
 export type TextTone = 'label' | 'secondary' | 'tertiary' | 'signal' | 'destructive';
 
-/** Default tone per variant, as in the mockups: subhead/footnote secondary, caption tertiary. */
 const DEFAULT_TONE: Partial<Record<TypeVariant, TextTone>> = {
   subhead: 'secondary',
   footnote: 'secondary',
@@ -14,9 +13,7 @@ const DEFAULT_TONE: Partial<Record<TypeVariant, TextTone>> = {
 
 export type TextProps = RNTextProps & {
   variant?: TypeVariant;
-  /** A palette tone, or any color string. */
   tone?: TextTone | (string & {});
-  /** Size for the `hero` variant (28–150 pt). */
   size?: number;
   weight?: TextStyle['fontWeight'];
   align?: TextStyle['textAlign'];
@@ -29,7 +26,6 @@ export function toneColor(tone: TextTone | (string & {})): string {
 
 const num = (v: unknown): number | undefined => (typeof v === 'number' ? v : undefined);
 
-/** Negative top/bottom margins that give a big number its tight box, added to the caller's margins. */
 export function trimMargins(fontSize: number, style: TextProps['style']): TextStyle {
   const f = (StyleSheet.flatten(style) ?? {}) as TextStyle;
   const t = heroTrim(fontSize);

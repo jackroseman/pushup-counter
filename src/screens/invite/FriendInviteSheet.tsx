@@ -19,11 +19,9 @@ export type FriendInviteActions = {
   onShare: () => void;
   onSearch: () => void;
   onRetry: () => void;
-  /** Not now / Done. */
   onClose: () => void;
 };
 
-/** A friend's invite link opened in the app (invite frames b1–b6). */
 export function FriendInviteSheet({ state, ...a }: { state: FriendInviteState } & FriendInviteActions) {
   const { bottom } = useSafeAreaInsets();
   return (

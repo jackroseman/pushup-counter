@@ -92,7 +92,6 @@ function useNotificationOptIn(justActed: boolean) {
   return { sheet, banner, action, answered, turnOnSheet, enable, dismissBanner };
 }
 
-/** The sheet after the first create, accept, or join, including an invite-link join (once). */
 export function ChallengeNotifications({ justActed, onConsumed }: { justActed: boolean; onConsumed: () => void }) {
   const insets = useSafeAreaInsets();
   const optIn = useNotificationOptIn(justActed);
@@ -131,7 +130,6 @@ export function ChallengeNotifications({ justActed, onConsumed }: { justActed: b
   );
 }
 
-/** Soft-nudge on Today and on the challenge screen after Not now or an iOS denial. */
 export function NotificationOptInBanner({ style }: { style?: StyleProp<ViewStyle> }) {
   const optIn = useNotificationOptIn(false);
   if (!optIn.banner) return null;

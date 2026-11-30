@@ -25,7 +25,6 @@ final class FaceSessionHub {
 /// Face pose numbers relative to the front (TrueDepth) camera, in the phone's portrait frame
 /// as the user sees the screen.
 struct FaceMetrics {
-  /// Face anchor -> camera distance in meters (same number rep counting uses).
   var distance: Float
   /// Offset from the camera axis in meters: +x toward the screen's right edge, +y toward its top edge.
   var offsetX: Float

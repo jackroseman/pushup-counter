@@ -24,17 +24,12 @@ export const FRIENDS_LEAGUE_COPY =
   "Friends are on your weekly league together. They can challenge each other and see battle results. They don't see each other's sets.";
 export const FRIEND_WEEK_SUBTITLE = "This week's league, and your battles together.";
 
-/**
- * Median of the completed weeks that count. Pass them newest first.
- * Fewer than baselineMinWeeks means the usual week is unused.
- */
 export function leagueUsual(completedWeekReps: readonly number[], weights: LeagueWeights = DEFAULT_LEAGUE_WEIGHTS): number | null {
   const samples = completedWeekReps.slice(0, weights.baselineWeeks);
   if (samples.length < weights.baselineMinWeeks) return null;
   return median(samples);
 }
 
-/** Section 7.3. Every term is an integer and none of them goes below zero. */
 export function leaguePoints(input: {
   weekReps: number;
   usual: number | null;
@@ -76,7 +71,6 @@ export function rankLeague<T>(rows: readonly T[], score: (row: T) => readonly nu
   });
 }
 
-/** Whole numbers stay whole. A half keeps one decimal. */
 export function formatLeagueNumber(n: number): string {
   if (!Number.isFinite(n)) return '0';
   const rounded = Math.round(n * 10) / 10;

@@ -65,7 +65,6 @@ describe('backend config', () => {
   });
 });
 
-/** Focused route chain of a linking state, e.g. `Main > Compete {"segment":"league"}`. */
 function landing(path: string): string | undefined {
   const state = getStateFromPath(path, linkingConfig);
   if (!state) return undefined;
@@ -80,7 +79,6 @@ function landing(path: string): string | undefined {
   return parts.join(' > ');
 }
 
-/** What Back lands on: the screen under the linked one (`Main` with its tab, if any). */
 function under(path: string) {
   const routes = getStateFromPath(path, linkingConfig)?.routes ?? [];
   return routes.length > 1 ? routes[0] : null;

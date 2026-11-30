@@ -2,7 +2,6 @@ import { registerWebModule, NativeModule } from 'expo';
 
 import { PushupSensorsModuleEvents } from './PushupSensors.types';
 
-// Sensors are not available on the web platform; everything resolves "unsupported".
 class PushupSensorsModule extends NativeModule<PushupSensorsModuleEvents> {
   isFaceTrackingSupported(): boolean {
     return false;

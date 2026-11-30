@@ -5,7 +5,6 @@ import DateTimePicker, { DateTimePickerAndroid, type DateTimePickerEvent } from 
 import { Card, Text, color, radius } from '../ui';
 import { clockLabel, clockToDate, dateToClock } from '../progress/settingsView';
 
-/** The native iOS wheel time picker in a card (frame 30). Android uses the system dialog from the time pill. */
 export function TimeWheel({ value, onChange, accessibilityLabel }: { value: string; onChange: (hhmm: string) => void; accessibilityLabel: string }) {
   if (Platform.OS !== 'ios') return null;
   return (
@@ -27,7 +26,6 @@ export function TimeWheel({ value, onChange, accessibilityLabel }: { value: stri
   );
 }
 
-/** Time capsule on the right of a row (`6:00 PM`). On Android it opens the system time dialog. */
 export function TimePill({
   value,
   onChange,

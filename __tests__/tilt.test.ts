@@ -1,9 +1,7 @@
 import { DEFAULT_TILT_OPTIONS, TiltMonitor, tiltDegrees } from '../src/core/tilt';
 
 const DEG = Math.PI / 180;
-/** Gravity for a phone tilted `deg` from flat, screen up (tilted about the x axis). */
 const g = (deg: number) => ({ x: 0, y: -Math.sin(deg * DEG), z: -Math.cos(deg * DEG) });
-/** Feed samples every `stepMs` from t0 for durationMs at a fixed tilt. Returns the last snapshot. */
 function feed(m: TiltMonitor, deg: number, t0: number, durationMs: number, stepMs = 20) {
   let snap = m.snapshot;
   for (let t = t0; t <= t0 + durationMs; t += stepMs) snap = m.add({ t, ...g(deg) });

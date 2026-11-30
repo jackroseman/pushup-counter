@@ -62,10 +62,6 @@ function seededBattle(battleId: string, initialBattle?: Battle): Battle | undefi
   return rememberedBattle(battleId);
 }
 
-/**
- * One challenge (frames 23, 24, 25): your move / in progress, an invite to answer, or the result.
- * The header title and the ••• menu are handed to the route through `onHeader`.
- */
 export function ChallengeScreen({
   battleId,
   initialBattle,
@@ -82,21 +78,16 @@ export function ChallengeScreen({
   onHeader,
 }: {
   battleId: string;
-  /** Challenge row already loaded by the list, so the screen can paint immediately. */
   initialBattle?: Battle;
   share?: boolean;
   justPlayed?: { reps: number; counted: number; phoneMoved?: boolean };
-  /** Plain create flow: the creator has not played yet. */
   promptAttempt?: boolean;
-  /** Just created this challenge or joined it from an invite link. */
   promptNotifications?: boolean;
-  /** Open daily goal on this phone. A streak invite without one goes to the goal sheet. */
   hasGoal: boolean;
   onNeedGoal: () => void;
   onPlay: (b: Battle) => void;
   onStartSet: () => void;
   onRematch: (challengeId: string) => void;
-  /** After cancelling: leave the screen. */
   onClosed: () => void;
   onHeader: (header: { title: string; menu: ChallengeMenuItem[] }) => void;
 }) {
@@ -207,7 +198,6 @@ export function ChallengeScreen({
     }
   }, [share, b, profile?.id, shareLink]);
 
-  // Header: "Invite" while answering, "Result" once over, else the kind. ••• for the creator's actions.
   const invited = !!b && (openRow?.needsResponse ?? b.needsResponse) === true;
   const over = !!b && !isOpen(b);
   const isCreator = !!b && b.createdBy === profile?.id;
@@ -282,7 +272,6 @@ export function ChallengeScreen({
     </Text>
   ) : null;
 
-  // ---- Invite (frame 24) -----------------------------------------------------------------
   if (invited) {
     const creator = b.participants.find((p) => p.userId === b.createdBy) ?? b.participants.find((p) => !p.isMe) ?? null;
     const who = creator ? personName(creator) : 'A friend';
@@ -343,7 +332,6 @@ export function ChallengeScreen({
     );
   }
 
-  // ---- Result (frame 25) -----------------------------------------------------------------
   if (over) {
     const completed = b.status === 'completed';
     const showcase =
@@ -402,7 +390,6 @@ export function ChallengeScreen({
     );
   }
 
-  // ---- Your move / in progress (frame 23) ------------------------------------------------
   const cue = creatorAttemptCue({
     promptAttempt,
     justPlayed: !!justPlayed,
@@ -574,19 +561,16 @@ const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
   footer: { paddingHorizontal: gutter, paddingTop: space.xs, paddingBottom: space.md },
   footerRow: { flexDirection: 'row', gap: 10, paddingHorizontal: gutter, paddingTop: space.xs, paddingBottom: space.md },
-  // Invite
   inviteHead: { alignItems: 'center', marginTop: 40 },
   inviteTitle: { marginTop: space.md },
   inviteSub: { marginTop: 6 },
   inviteGroup: { marginTop: 28 },
-  // Result
   resultHead: { alignItems: 'center', marginTop: 34 },
   crownSpace: { height: 22 },
   resultAvatar: { marginTop: space.xs },
   resultTitle: { marginTop: space.md },
   resultSub: { marginTop: space.xxs },
   resultGroup: { marginTop: 28 },
-  // Your move
   top: { marginTop: space.md },
   duel: { paddingVertical: 22, paddingHorizontal: space.md },
   duelRow: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' },

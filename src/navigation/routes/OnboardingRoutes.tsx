@@ -24,10 +24,8 @@ import { pendingInvite, usePendingInvite } from '../../invites/pending';
 import { Frame } from '../frame';
 import type { Props, RootStackParamList } from '../types';
 
-/** Once the gate has landed on Today, don't re-check until sign-out. */
 let settled = false;
 
-/** Challenge invite token to reopen after username and remaining onboarding. */
 let heldChallengeToken: string | null = null;
 
 export function holdChallengeInvite(token: string | null): void {
@@ -40,9 +38,7 @@ type Finisher = {
   reset: (state: { index: number; routes: { name: keyof RootStackParamList; params?: RootStackParamList[keyof RootStackParamList] }[] }) => void;
 };
 
-/** Routes a signed-out person may stay on (challenge preview). Friend invites go through Welcome. */
 const ALLOW_SIGNED_OUT = new Set(['Welcome', 'Invite']);
-/** Routes allowed while signed in with no username yet. */
 const ALLOW_NO_PROFILE = new Set(['ProfileSetup', 'Invite']);
 
 export function resetAccountGate(): void {
@@ -69,17 +65,12 @@ export function presentAccountScreen(navigation: Finisher, screen: AccountScreen
   else if (screen === 'howto') navigation.reset({ index: 0, routes: [{ name: 'HowItWorks', params: { onboarding: true } }] });
 }
 
-/** Send a signed-out person back to Welcome or Sign in to continue. */
 export async function resetToSignIn(navigation: Finisher): Promise<void> {
   resetAccountGate();
   const screen = await resolveAccountScreen({ signedIn: false, hasProfile: false });
   presentAccountScreen(navigation, screen);
 }
 
-/**
- * Mark first run done and land on Today (optionally with a set open on top). If an invite
- * link opened the app, its Add friend sheet opens over Today instead (invite frame b8).
- */
 export function finish(navigation: Finisher, thenSet = false): void {
   settled = true;
   markOnboarded(AsyncStorage).catch(() => {});
@@ -96,10 +87,6 @@ function currentRouteName(navigation: { getState?: () => { routes: { name: strin
   return state.routes[state.index]?.name;
 }
 
-/**
- * Session and username gate. Returns false while it's checking so Today stays blank instead
- * of flashing. Sign-out reopens the gate and returns to the sign-in screen.
- */
 export function useAccountGate(navigation: StackNav): boolean {
   const { session } = useBackend();
   const { profile } = useIdentity();
@@ -159,9 +146,6 @@ function targetRoute(screen: AccountScreen): keyof RootStackParamList {
   }
 }
 
-/**
- * Blank-until-ready flag for Today. The root AccountGateHost does the actual redirect.
- */
 export function useOnboardingGate(): boolean {
   const { session } = useBackend();
   const { profile } = useIdentity();
@@ -192,7 +176,6 @@ export function useOnboardingGate(): boolean {
   return ready;
 }
 
-/** Blank-screen host inside the navigation container so sign-out is caught on any tab. */
 export function AccountGateHost() {
   const navigation = useNavigation<StackNav>();
   useAccountGate(navigation);
@@ -247,7 +230,6 @@ export function WelcomeRoute({ navigation, route }: Props<'Welcome'>) {
           const r = await signInWithApple();
           setSigningIn(false);
           if (r.ok) {
-            // The session/profile effect advances to username, goal, or Today.
           } else if (!r.cancelled) setError(r.message ?? 'Sign-in failed.');
         }}
       />

@@ -190,9 +190,6 @@ public class PushupSensorsModule: Module {
   }
 }
 
-/// Runs the shared ARSession with ARFaceTrackingConfiguration and reports the distance between
-/// the tracked face anchor and the camera, plus the face pose (offsets, angles) for calibration
-/// guidance. The face mesh view renders this same session.
 final class FaceDistanceTracker: NSObject, ARSessionDelegate {
   private var session: ARSession { FaceSessionHub.shared.session }
   private let minInterval: TimeInterval
@@ -216,7 +213,6 @@ final class FaceDistanceTracker: NSObject, ARSessionDelegate {
     session.delegateQueue = delegateQueue
   }
 
-  /// Main thread.
   func start() {
     let configuration = ARFaceTrackingConfiguration()
     configuration.maximumNumberOfTrackedFaces = 1
@@ -233,7 +229,6 @@ final class FaceDistanceTracker: NSObject, ARSessionDelegate {
     }
   }
 
-  /// Main thread.
   func stop() {
     watchdog?.invalidate()
     watchdog = nil
@@ -260,7 +255,6 @@ final class FaceDistanceTracker: NSObject, ARSessionDelegate {
     }
   }
 
-  // MARK: ARSessionDelegate
 
   func session(_ session: ARSession, didUpdate frame: ARFrame) {
     markFrame()

@@ -16,7 +16,6 @@ import { REFRESH_FAILED } from '../../progress';
 import { EmptyState, Icon, Text, color, gutter, space } from '../../ui';
 import { YourTurnList } from './YourTurnList';
 
-/** Challenges segment of Compete (frame 20, E10, E11). Signed in with a username (the caller gates). */
 export function ChallengesView({
   onOpen,
   onNew,
@@ -29,7 +28,6 @@ export function ChallengesView({
   onNew: () => void;
   onInvite: () => void;
   onStats: () => void;
-  /** Open daily goal on this phone. A streak invite without one goes to the goal sheet. */
   hasGoal: boolean;
   onNeedGoal: () => void;
 }) {

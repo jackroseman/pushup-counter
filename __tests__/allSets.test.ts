@@ -2,7 +2,6 @@ import { bestSetId, groupByDay, rangeChart } from '../src/progress/allSets';
 
 const zone = 'America/New_York';
 const now = Date.parse('2026-11-25T16:30:00-05:00'); // Wednesday
-/** A saved set with `reps` Full reps (and `shallow` Shallow ones, which never count). */
 const set = (id: string, iso: string, reps: number, shallow = 0) => {
   const startedAt = Date.parse(iso);
   const rep = (i: number, quality: 'full' | 'shallow') => ({ index: i + 1, timestamp: startedAt + 1500 * (i + 1), quality, bottomDistance: null, topDistance: null, faceLostAtBottom: false });

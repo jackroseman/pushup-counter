@@ -63,7 +63,6 @@ function Day({ group, onOpen }: { group: DayGroup<SessionRecord>; onOpen: (r: Se
   );
 }
 
-/** All sets (frame 15, E7): Week / Month / Year totals and every set by day. */
 export function AllSetsScreen({
   records,
   now,
@@ -72,11 +71,9 @@ export function AllSetsScreen({
   onOpen,
   onStart,
 }: {
-  /** Null while loading. */
   records: SessionRecord[] | null;
   now: number;
   timeZone: string;
-  /** The server's counted reps for the sets it has; the rest use the phone's count. */
   server?: ServerCounts | null;
   onOpen: (r: SessionRecord) => void;
   onStart: () => void;

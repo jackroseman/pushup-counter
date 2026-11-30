@@ -10,11 +10,9 @@ import { PeriodPicker } from './PeriodPicker';
 
 export interface YouIdentity {
   name: string;
-  /** `@sunny · Since October`. */
   line: string;
 }
 
-/** The user's own space (frame 14): profile, records, milestone and recent sets. Empty states E5 and E6. */
 export function YouScreen({
   model,
   identity,
@@ -37,9 +35,7 @@ export function YouScreen({
   onRecordPeriod,
 }: {
   model: YouModel;
-  /** Signed in with a username. */
   identity: YouIdentity | null;
-  /** Signed in without a username yet. */
   pickUsername: (() => void) | null;
   banner?: string | null;
   timeZone: string;
@@ -177,7 +173,6 @@ function RecentRow({ row, timeZone, nowMs, onPress }: { row: YouRecentRow; timeZ
   );
 }
 
-/** Card row for E5 Sign in and E6 Set a daily goal. */
 function PromptCard({
   avatar,
   icon,
@@ -346,8 +341,6 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.8 },
   promptTile: { width: 30, height: 30, borderRadius: radius.tile, alignItems: 'center', justifyContent: 'center', backgroundColor: color.elevated },
   promptTitleSmall: { fontSize: 15 },
-  // 12 pt under the profile, same gap Compete uses between its title and segments.
-  // Content below (tiles, empty card, period picker) keeps its own top margin.
   segment: { marginTop: space.sm },
   period: { marginTop: 18 },
   wtlCard: { marginBottom: space.sm },

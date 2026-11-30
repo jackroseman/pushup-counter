@@ -65,7 +65,6 @@ jobs:
       - name: Release version bump tests (scripts/release-version-bump.mjs)
         run: node --test scripts/tests/release-version-bump-cases.mjs
 
-      # No database: the guards and SQL of supabase/staging/sync-from-prod.mjs.
       - name: Staging sync tests (supabase/staging/sync-from-prod.mjs)
         run: node --test supabase/tests/sync-staging.test.mjs
 

@@ -6,10 +6,6 @@ import { Text } from '../ui';
 
 type Nav = Pick<NavigationProp<ParamListBase>, 'goBack' | 'setOptions' | 'dispatch'>;
 
-/**
- * Leaving an edit screen with unsaved changes (back button, swipe back, sheet drag) asks
- * "Discard changes?". Returns `leave()`: call it after a successful save to go back without asking.
- */
 export function useDiscardGuard(navigation: Nav, dirty: boolean): () => void {
   const [leaving, setLeaving] = useState(false);
   usePreventRemove(dirty && !leaving, ({ data }) => {
@@ -24,7 +20,6 @@ export function useDiscardGuard(navigation: Nav, dirty: boolean): () => void {
   return () => setLeaving(true);
 }
 
-/** The iOS-standard Save button on the right of the native header: disabled until something changed. */
 export function useSaveHeader(navigation: Nav, { canSave, saving, onSave }: { canSave: boolean; saving?: boolean; onSave: () => void }): void {
   useLayoutEffect(() => {
     navigation.setOptions({

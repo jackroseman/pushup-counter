@@ -18,10 +18,6 @@ import { Avatar, Button, Card, Icon, SectionHeader, Text, color, gutter, radius,
 
 export type ProfileForm = ReturnType<typeof useProfileForm>;
 
-/**
- * State and save for the username screen. Editing an existing profile is a draft: `dirty` / `canSave`
- * drive the header Save button (see ProfileSetupRoute). First-time setup keeps its Continue button.
- */
 export function useProfileForm({ onDone }: { onDone: () => void }) {
   const { session } = useBackend();
   const { profile, setProfile } = useIdentity();
@@ -82,7 +78,6 @@ export function useProfileForm({ onDone }: { onDone: () => void }) {
   return { editing, username, setUsername, displayName, setDisplayName, availability, saving, message, formatError, nameError, save, ...draftState };
 }
 
-/** The line under the username field: format problem, checking, taken, or Available. */
 export function usernameStatus(formatError: string | null, availability: Availability): { text: string; tone: 'secondary' | 'signal' | 'destructive' } | null {
   if (formatError) return { text: formatError, tone: 'destructive' };
   if (availability === 'checking') return { text: 'Checking…', tone: 'secondary' };
@@ -91,16 +86,11 @@ export function usernameStatus(formatError: string | null, availability: Availab
   return null;
 }
 
-/**
- * Pick a username (frame 17): required right after signing in. There is no Back on first-time
- * setup. Editing later uses the same fields under a native header with Save.
- */
 export function ProfileSetupScreen({
   form,
   invitedBy,
 }: {
   form: ProfileForm;
-  /** Name of the person whose invite link brought them here (invite frame b7). */
   invitedBy?: string | null;
 }) {
   const { editing, username, setUsername, displayName, setDisplayName, availability, saving, message, formatError, nameError, save } = form;

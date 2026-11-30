@@ -10,7 +10,6 @@ import { SessionRecord } from '../storage/history';
 import { Settings } from '../storage/settings';
 import { Button, Card, Countdown, IconButton, QualityPill, RollingNumber, Text, color, gutter, heroLineHeight, heroTrim, type } from '../ui';
 
-/** Top bar of the set screens: close on the left, a small title, an optional action on the right. */
 function SetBar({ title, onClose, right }: { title: string; onClose: () => void; right?: React.ReactNode }) {
   return (
     <View style={styles.bar}>
@@ -33,11 +32,9 @@ export function SessionScreen({
 }: {
   settings: Settings;
   battle?: BattleSessionOptions;
-  /** Which set of the day this is ("Set 4"); null while unknown. */
   setNumber?: number | null;
   onFinished: (record: SessionRecord) => void;
   onCancel: () => void;
-  /** The (i) on "Get set": opens How it works (frame 3). No (i) when not given. */
   onHowItWorks?: () => void;
 }) {
   const { state, finish, live, recalibrate, faceViewShown } = useSession(settings, battle);
@@ -51,12 +48,10 @@ export function SessionScreen({
     done.current = true;
     onFinished(record);
   };
-  // Ends by itself: a challenge timer / pause, or the phone stopped lying flat (same path as End set).
   useEffect(() => {
     if (state.autoEnd || state.endedByTilt) end();
   }, [state.autoEnd, state.endedByTilt]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Set clock for the title ("Set 4 · 0:41"), from "Go".
   const active = state.phase === 'active';
   useEffect(() => {
     if (!active) return;

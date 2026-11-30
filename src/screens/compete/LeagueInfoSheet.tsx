@@ -5,7 +5,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconButton, Text, color, gutter, space } from '../../ui';
 import { LEAGUE_INFO } from '../../progress/leagueView';
 
-/** The league's (i) sheet: two plain lines. No formulas or thresholds. */
 export function LeagueInfoSheet({ onClose }: { onClose: () => void }) {
   const { bottom } = useSafeAreaInsets();
   return (

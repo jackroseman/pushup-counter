@@ -15,7 +15,7 @@ owner: "Sunny (Jack Roseman)"
 
 Show whether each person in a challenge has accepted, on every screen that lists that challenge. A 1-on-1 that nobody else accepts ends as Expired and never counts as a win or a loss.
 
-The standing mark is one pill-shaped tag that always reads **Not accepted**. It uses the destructive red token at low opacity, with white text. Invites expire after 3 days, or at the challenge end if that comes first. The two challenges already pending in production keep their current end dates.
+The standing mark is one pill-shaped tag that always reads **Not accepted**. It uses the destructive red token at low opacity, with white text. Every challenge row also shows the opponent's name. A 1-on-1 shows one name. A group or team shows names compactly, for example **Brett, Lizzy** or **Brett, Lizzy +2**. Invites expire after 3 days, or at the challenge end if that comes first. The two challenges already pending in production keep their current end dates.
 
 Pending-not-accepted challenges are never hidden from the owner. They sort below open challenges the user can act on, and above finished ones. That order comes from `my_open_challenges`, not from the client. Invites the user still needs to accept stay at the top. These rows stay out of win and loss records.
 
@@ -35,6 +35,12 @@ The production detail screen for that 30-day Most reps challenge looks like the 
 
 ![Current production detail: You 193 vs Jesse Gold with a dash, and the line You lead · 27 days left](assets/0008/current-detail.png)
 
+The Challenges tab in the same production app, captured 2026-11-30 at 9:18 PM ET, is the current list:
+
+![Current production Challenges list: Your turn rows titled Most reps · 1 day, Team · 14 days, and Most reps · 30 days, with single-letter avatars and no opponent names](assets/0008/current-challenges.png)
+
+The titles are **Most reps · 1 day**, **Team · 14 days**, and **Most reps · 30 days**. Each row has a single-letter avatar (B, B, J), a status line such as **You lead · 2 hours left** or **528 of 1,000 · 11 days left**, a **Start a set** button, and, on the team row, a progress bar. The Compete header has Friends and New challenge buttons. A **See challenge stats** row sits under the list. The tab bar is the native iOS bar. There are no opponent names on any row. The third row is the Jesse 30-day challenge, still under **Your turn** with **You lead · 27 days left**.
+
 A read-only check of production found the challenge still `pending`, the creator `accepted`, and Jesse `invited` with `responded_at` null. `invite_expires_at` equals `ends_at`: December 28, 2026, 12:00 AM ET. `finalize_challenges` will expire both the invite and the challenge at that time, write no `challenge_results`, and store the outcome as Expired, not a win. People can miss that rule, because the status line already says **You lead**.
 
 At the time of [#123](https://github.com/jackroseman/pushup-counter/issues/123) there were two pending most-reps challenges with an open invite, two active challenges with no pending invites, eight completed, five cancelled, and two expired. Both expired challenges have no result rows.
@@ -49,6 +55,23 @@ How the misleading line is produced:
 
 Invites already have an `invite_expires_at` column. `create_challenge` sets it to the challenge end. The migration comment says "Invites stay open until the challenge ends." There is no shorter unanswered-invite timeout.
 
+`my_open_challenges` already returns opponent names. `people[]` includes `displayName`, `username`, `status`, and `isMe`. `primaryOpponentDisplayName` feeds `avatarName`, which is why the row shows a **B** or a **J**. The client never renders those names as text on the Challenges, Today, or friend-profile rows. `private.challenge_title` is the kind and the duration only, for example **Most reps · 30 days**. The one exception is a 1-on-1 best-set, whose title is **Best set vs {name}**. Most-reps and team rows never include a name in the title.
+
+### Why earlier mockups in this RFC did not match the app
+
+The first Challenges and Today mockups were drawn in the style of the tokens, not traced from `YourTurnList`, `ChallengesView`, `CompeteRoute`, or `MainTabs`. They invented chrome and copy that the production list does not have:
+
+- A title **Best set vs Aaron**, which put a name in the title and invented a best-set row that is not in the production list.
+- A **Play** button. The rows in the production screenshot use `ctaType` `start_set` and the label **Start a set**.
+- A Compete header with only the Friends button. The real `TabHeader` also has the New challenge (`plus`) button.
+- No **See challenge stats** row, which `ChallengesView` already renders.
+- A full-width JS tab bar (`backgroundColor: color.surface` and a top border). On the iPhone the app uses the native tab bar from `createNativeBottomTabNavigator` in `src/navigation/MainTabs.tsx`, which is a floating capsule.
+- Cards without the 1 px `color.separator` border that `Card` uses.
+- Avatars on `color.elevated` with an inset ring. `Avatar` uses `color.graphite` and no ring, except when `AvatarStack` adds a ring.
+- A small button height of 36 pt. `Button` size `small` is 34 pt tall. Today's primary **Start a set** button also has the play icon, which the earlier Today mockup omitted.
+
+The Jesse 30-day row, the **Not accepted** pill, and the move from **Your turn** to **Waiting** were proposed changes. The rest of that chrome was a restyle from memory. Later mockups in this file are traced from `YourTurnList` (`src/screens/compete/YourTurnList.tsx`), `ChallengesView`, `CompeteRoute`, `TabHeader`, `MainTabs`, `Avatar`, `Card`, `Button`, `private.challenge_title`, and `my_open_challenges` at `origin/dev` (`8df389cfbeec13952765218edba5975dd3971dd4`). The same row layout is on `origin/main` (`45f256f6a8023eecbe34c483b472f9126d429e49`). `YourTurnList` differs between those commits only in token names. The only differences from today's UI are the changes this RFC proposes, plus one illustrative 4-person row so the **Sam, Alex +2** format is visible. That group row is labeled as illustrative in the caption.
+
 ## Goals and non-goals
 
 **Goals**
@@ -61,6 +84,7 @@ Invites already have an `invite_expires_at` column. `create_challenge` sets it t
 - In a group, people who accepted can still finish and have a real result. People who never accepted are not winners or losers. The row still uses the same **Not accepted** pill. Per-person status lives on the detail screen.
 - Invites expire after 3 days, or at the challenge end if that comes first. The length can be tuned in `app_settings`. Do not cut short the two challenges already pending in production.
 - Pending-not-accepted challenges are never hidden from the owner. They sort below actionable open challenges and above finished ones. The order comes from the database RPC. Invites the user must accept stay first.
+- Every challenge row on Today, Challenges, and the friend profile shows the opponent names. A 1-on-1 shows one name. A group or team shows names compactly. Those names come from the database RPC. The client only formats, truncates, and lays them out. `MAX_FONT_SIZE_MULTIPLIER` stays 1.
 - Copy stays plain and generic. Controls stay Apple-native.
 
 **Non-goals**
@@ -76,7 +100,7 @@ Invites already have an `invite_expires_at` column. `create_challenge` sets it t
 
 The copy, timings, badge, and sort below are the agreed defaults. See [Decisions](#decisions).
 
-All proposed frames are labeled MOCKUP. They use the tokens in `src/ui/tokens.ts` and the existing cards, list rows, avatars, and tab bar. The Today hero numbers, and the **Best set vs Aaron** row on Today and Challenges, are illustrative. They exist so the mockups can show actionable rows above a pending-not-accepted row. The current production screenshot is the before state. The Jesse Most reps frames still say **27 days left** as secondary text, because that already-pending production challenge keeps its invite open until the challenge ends, December 28, 2026, 12:00 AM ET. A new challenge would show time left until the invite expires, at most 3 days, while it is still waiting for acceptance. That time left never goes inside the pill.
+All proposed frames are labeled MOCKUP. They start from the current `YourTurnList` action card, the Compete header, and the native tab bar, as described above. The Today hero number is illustrative. The **Most reps · 7 days** row with **Sam, Alex +2** is an illustrative group, so the compact name format is visible. The other Challenges and Today rows use the production data from the 9:18 PM ET screenshot: Brett's 1-day most-reps, the team with Brett and Lizzy at 528 of 1,000, and Jesse's 30-day most-reps. The Jesse frames still say **27 days left** as secondary text, because that already-pending production challenge keeps its invite open until the challenge ends, December 28, 2026, 12:00 AM ET. A new challenge would show time left until the invite expires, at most 3 days, while it is still waiting for acceptance. That time left never goes inside the pill.
 
 ### 1. You open the challenge
 
@@ -90,25 +114,25 @@ The overflow menu still includes **Cancel challenge** while the challenge is `pe
 
 ### 2. You see it on Today and on the Challenges list, without opening the detail
 
-The row leaves **Your turn**. It appears under **Waiting**, with the **Not accepted** pill and **27 days left** under the title. Actionable challenges stay above it, under **Your turn**. Today, which currently hides every Waiting row, shows this pending-not-accepted row. It still hides other waiting rows, such as a best-set that is waiting on someone else's turn. You can still start an ordinary set from Today's primary button, and you can open the challenge to start a set that counts in the window.
+The Jesse 30-day row leaves **Your turn**. It appears under **Waiting**, with the **Not accepted** pill, the name **Jesse** on its own line, and **27 days left** under that. Actionable challenges stay above it, under **Your turn**. Those rows keep today's title, **Start a set** button, and status line, and they gain a name line: **Brett** on the 1-day most-reps, **Brett, Lizzy** on the team, and **Sam, Alex +2** on the illustrative group. Today, which currently hides every Waiting row, shows this pending-not-accepted row. It still hides other waiting rows, such as a best-set that is waiting on someone else's turn. You can still start an ordinary set from Today's primary button, which keeps the play icon, and you can open the challenge to start a set that counts in the window.
 
-![MOCKUP: Today with Your turn above Waiting, and a Not accepted pill on the Most reps row](assets/0008/mockup-today.png)
+![MOCKUP: Today with Your turn rows that show Brett and Brett, Lizzy, and a Waiting row for Jesse with the Not accepted pill](assets/0008/mockup-today.png)
 
-On Compete, Challenges uses the same order. The Waiting row has no **Start a set** button. Opening the row goes to the detail screen.
+On Compete, Challenges uses the same row component and the same order. The header still has Friends and New challenge. **See challenge stats** stays under the list. The Waiting row has no **Start a set** button. Opening the row goes to the detail screen.
 
-![MOCKUP: Challenges list with a Your turn card above a Waiting row that shows the Not accepted pill](assets/0008/mockup-challenges.png)
+![MOCKUP: Challenges list traced from the production rows, with names on their own line, Jesse under Waiting with the Not accepted pill, and one illustrative group row](assets/0008/mockup-challenges.png)
 
 ### 3. You open Jesse's profile
 
-The open row no longer says **Your turn**. The trailing mark is the **Not accepted** pill. **27 days left** sits under the title.
+The open row no longer says **Your turn**. The title is **Most reps · 30 days**, the same `challenge_title` as the list. The trailing mark is the **Not accepted** pill. **27 days left** sits under the title. On a 1-on-1 with this friend, the profile already is the opponent, so the row does not repeat the name. On a group or team that includes this friend, the row shows the other names on their own line, using the same compact format.
 
-![MOCKUP: friend profile In progress row with the Not accepted pill and 27 days left](assets/0008/mockup-friend.png)
+![MOCKUP: friend profile In progress row with Most reps · 30 days, 27 days left, and the Not accepted pill](assets/0008/mockup-friend.png)
 
 ### 4. You start a set from the challenge, and after the set
 
-The set bar keeps the existing **Challenge · 0:42** title. The **Not accepted** pill sits under that title. Counting, the depth chart, and **End set** are unchanged.
+The set bar keeps the existing **Challenge · 0:42** title. Under that title, the opponent name **Jesse** sits beside the **Not accepted** pill. A group uses the same compact name format. Counting, the depth chart, and **End set** are unchanged.
 
-![MOCKUP: set screen whose bar says Challenge · 0:42, with the Not accepted pill under the clock](assets/0008/mockup-session.png)
+![MOCKUP: set screen whose bar says Challenge · 0:42, with Jesse and the Not accepted pill under the clock](assets/0008/mockup-session.png)
 
 When the set ends, you land on the same detail screen. The usual **193 reps counted** note appears above the card, which still shows the **Not accepted** pill and **27 days left**.
 
@@ -124,9 +148,9 @@ If the invite expires with no second acceptance, the challenge is Expired. Both 
 
 ### 6. A group challenge
 
-If two of three people have accepted, the challenge is `active` and the usual lead or behind line can appear among those who joined. The row still uses the **Not accepted** pill, not a name list and not a count. On the detail screen, each person who has not joined gets the same pill next to their name or score.
+If two of three people have accepted, the challenge is `active` and the usual lead or behind line can appear among those who joined. The row uses the same compact name line, and it still uses the **Not accepted** pill if anyone has not joined. On the detail screen, each person who has not joined gets the same pill next to their name or score.
 
-If only the creator has accepted, the row never says **You lead**. It shows the **Not accepted** pill, and it sorts with other pending-not-accepted rows.
+If only the creator has accepted, the row never says **You lead**. It shows the name line, the **Not accepted** pill, and it sorts with other pending-not-accepted rows.
 
 The invitee preview (`LinkInviteScreen`) is not a challenge list. The invitee's action is still Accept or Decline. If that screen already lists participants, anyone who has not accepted can show the same pill.
 
@@ -159,6 +183,32 @@ Place the pill consistently: trailing on list rows (Today Waiting, Challenges Wa
 A token test should lock white on `destructiveSoft` over `bg`, `surface`, and `elevated` at 4.5:1 or higher. The RFC mockups, quantized to 256 colors, measure about 12.5:1 for white on the rendered pill fill, which is still AAA.
 
 **Alternatives considered.** A status line only, such as **Waiting for Jesse · 27 days left**, was the earlier copy in this RFC. Sunny asked for a highlighted tag instead. A solid `#FF453A` pill with white text is a hard color, which he ruled out, and it also fails AA. A neutral `color.fill.pill` capsule is the earlier mockup and does not read as a warning. The translucent destructive pill is the one that matches his GitHub-tag note, stays on the style guide, and keeps readable type.
+
+## Opponent names
+
+Sunny asked to always see the opponent's name on challenge rows, including when there is more than one opponent. The list already has the names in the RPC. It just does not show them.
+
+The title stays `private.challenge_title`. That string is the kind and the duration, for example **Most reps · 30 days**. Do not put names in the title. A long title already shares a row with **Start a set**, and a group of names would be the first part to truncate.
+
+**Chosen layout.** Give names their own line, under the title and above the status line. Format:
+
+- One opponent: **Brett**
+- Two: **Brett, Lizzy**
+- Three or more: **Brett, Lizzy +2**, showing the first two display names and the remaining count
+- A team uses the same format for teammates (everyone except you)
+- The whole line is one row of text, `numberOfLines={1}`, tail ellipsis, at `MAX_FONT_SIZE_MULTIPLIER` 1
+
+The **Not accepted** pill stays on the waiting row, next to the title. Time left stays out of the pill. The leading avatar stays a single initial, as it does today, taken from the first opponent. On a 1-on-1 friend profile, the profile already is that opponent, so the name line can be omitted. A group on that profile still shows the other names. The set bar keeps **Challenge · 0:42** and puts the compact name next to the pill under the clock.
+
+`my_open_challenges` already returns `people[]`. Add a first-class `opponents` array so the client does not have to guess who to include: non-you participants whose status is `invited` or `accepted`, in a stable order (display name, then username). Each item has `userId`, `displayName`, `username`, and `status`. The client formats that array. It does not invent names or change the order.
+
+**Alternatives considered.**
+
+- **Names in the title**, for example **Most reps vs Brett · 1 day** or **Brett, Lizzy +2 · 14 days**. The production title already carries kind and duration. Group names would truncate first, and the 1-on-1 best-set special case **Best set vs {name}** would collide with a second rule.
+- **Names prefixed on the status line**, for example **Brett, Lizzy · 528 of 1,000 · 11 days left**. That needs no extra height, but names and the status share one `numberOfLines={1}` run, so either the names or **11 days left** get cut. The production team row already fills that line.
+- **Overlapping `AvatarStack` initials plus a name line.** `AvatarStack` already exists. A two-person stack is wider than the current 38 pt avatar and, in the mockup, pushed **528 of 1,000 · 11 days left** into ellipsis. The name line already carries the identity, so the row keeps one leading avatar.
+
+The own-line layout is the one that keeps names visible without crowding the title or the status. The mockups use Inter, which is slightly wider than SF Pro. The team status line that fits in the production screenshot may ellipsize in the Inter mockup. The app should keep that status at one line. If it overflows at the Dynamic Type cap, ellipsize the status, not the name line.
 
 ## Visibility and sort
 
@@ -206,8 +256,9 @@ Inside a bucket, order by the relevant end (`invite_expires_at` for `waiting_to_
 **Copy, used everywhere from the database field.**
 
 - The only pending tag is the **Not accepted** pill specified above.
+- The opponent name line uses `opponents` from the RPC, formatted as **Brett**, **Brett, Lizzy**, or **Brett, Lizzy +2**. It sits under the title. Do not put those names in the title or inside the pill.
 - Status line while `statusKey` is `waiting_to_accept`: the time left until `invite_expires_at` (at most 3 days on a new challenge), not **You lead**, **Tied**, **[Name] leads**, or **Waiting for [name]**. After someone accepts, the line uses time left until the challenge ends, as it does today, and the pill comes off.
-- Group rows use the same pill. Do not put names or a count in the tag. Per-person pills live on the detail screen. An already-active group may still say **You lead** or **[Name] leads** among accepted people, and still show the pill for anyone who has not joined.
+- Group rows use the same name line and the same pill. Do not put names or a count in the tag. Per-person pills live on the detail screen. An already-active group may still say **You lead** or **[Name] leads** among accepted people, and still show the pill for anyone who has not joined.
 - Expired result subtitle: **[Name] didn't accept.** For more than one pending invitee, **Not enough people accepted.**
 
 **List placement.** `isMyTurn` is false when you are accepted and the challenge is still `pending` because someone else has not accepted. Those rows use `sortRank` 2 and land in Waiting. `canDoPushUps` can stay true so the detail screen still offers **Start a set**. Today shows Waiting only for `waiting_to_accept` rows. The three-card cap on Today applies only to **Your turn**. `friendChallengeRows` must not label a `waiting_to_accept` row **Your turn**. The client does not re-sort.
@@ -236,6 +287,7 @@ invite_expires_at = least(v_ends, now() + make_interval(days => v_days))
 
 - `pendingAcceptance` (boolean): at least one non-you participant is still `invited`, and the challenge is `pending` or `active`.
 - `pendingInvitees`: `{ userId, displayName }[]`.
+- `opponents`: `{ userId, displayName, username, status }[]`, everyone except you whose participant status is `invited` or `accepted`, in a stable order. The client formats this array for the name line. `people[]` can stay, but the row must not rebuild the opponent list from it.
 - `statusKey: 'waiting_to_accept'` when you are `accepted`, the challenge is still `pending`, and `pendingAcceptance` is true. In that case `statusLabel` is not **You lead**, **Tied**, or **[Name] leads**. The visible status line is the time left until `invite_expires_at`.
 - `isMyTurn` / `in_action` is false for `waiting_to_accept`, even if `canDoPushUps` is true.
 - `sortRank` is 0 for `needs_response`, 1 for other `isMyTurn` rows, 2 for `waiting_to_accept`, and 3 for other waiting rows. The `jsonb_agg` `ORDER BY` uses that `sortRank`, then the relevant end time, then `created_at`.
@@ -259,6 +311,7 @@ Database cases in `supabase/tests/cases.mjs`, next to the existing finalize and 
 - While `statusKey` is `waiting_to_accept`, the time-left fields are measured to `invite_expires_at`, not `ends_at`.
 - Existing rows are not rewritten. A pre-seeded pending challenge with `invite_expires_at = ends_at` still expires at that later time after the migration. It still appears in `my_open_challenges` for the owner, with `sortRank` 2.
 - In one `my_open_challenges` payload, the array order is: an invite the user must accept (`sortRank` 0), then another actionable challenge (`sortRank` 1), then a pending-not-accepted challenge the user created (`sortRank` 2), then a waiting-on-opponent row (`sortRank` 3). The client is not required to re-sort for that order to hold.
+- `opponents` on a 1-on-1 is one person, not you, with `displayName` set. On a team or group it includes every other `invited` or `accepted` participant and excludes you, declined, and expired people. The order is stable across calls.
 - A pending challenge does not appear in `my_challenge_record` wins, ties, losses, forfeits, friends, or `otherEvents`.
 - Group: two accepted, one still invited, the window ends. The challenge is `completed` with results only for the people who entered. The unanswered invite expires and is not a win or a loss. While it is open, `pendingAcceptance` is true and the lead line among accepted people may still appear.
 - The creator cancels while `pending`. The status is `cancelled`, not a win.
@@ -269,6 +322,7 @@ Database cases in `supabase/tests/cases.mjs`, next to the existing finalize and 
 Client tests for `formatStatusLine`, `friendChallengeRows`, `YourTurnList`, `todayActionRows`, the detail head-to-head card, `countingTitle`, and the pill tone:
 
 - The **Not accepted** pill renders from the RPC field on Today, Challenges (Your turn and Waiting), detail, the friend profile, the set bar, and the post-set detail. The label is exactly **Not accepted**. Time left is outside the pill.
+- The name line renders from `opponents`. One name stays as is. Two names join with a comma and a space. Four names become **{first}, {second} +2**. A missing display name falls back to username. The line truncates with a tail ellipsis and does not exceed `MAX_FONT_SIZE_MULTIPLIER` 1. The title remains `challenge_title` and does not include those names.
 - A pending 1-on-1 does not appear under **Your turn**.
 - Today shows a Waiting section for `waiting_to_accept` rows, and does not spend a Your turn cap slot on them. Other waiting rows stay hidden on Today.
 - `YourTurnList` and `friendChallengeRows` preserve the RPC order. They do not re-sort.
@@ -327,6 +381,7 @@ Sunny answered the open questions on 2026-11-30, including later notes on the ba
 4. **Groups.** People who accepted play on and can have a real result. People who never accepted are not winners or losers. The row pill always reads **Not accepted**. Per-person status lives on the detail screen, with the same pill. A still-pending challenge, where only the creator has accepted, never says **You lead**.
 5. **Badge.** Standardize every pending mark to one pill-shaped tag that says **Not accepted**. Use `color.destructive` at 28% opacity, white text, and the `Pill` size `small` spec in [The Not accepted pill](#the-not-accepted-pill). Time left is secondary text, not inside the pill.
 6. **Visibility and sort.** Never hide a pending-not-accepted challenge from the owner. Sort it below actionable open challenges and above finished ones, in `my_open_challenges`, not in the client. Invites the user must accept stay at the top of **Your turn**. These rows stay out of win and loss records and stats. The per-view table is in [Visibility and sort](#visibility-and-sort).
+7. **Opponent names.** Every challenge row shows opponent names on their own line, under the title. A 1-on-1 shows one name. Two names are **Brett, Lizzy**. Three or more are **Brett, Lizzy +2**. Teams use the same format for teammates. Names come from an `opponents` array on `my_open_challenges`. The client only formats and truncates. Keep the **Not accepted** pill. Do not put names in the title or in the pill.
 
 ## Open questions
 
@@ -345,3 +400,4 @@ None.
 | 2026-11-30 | The pending tag is one pill that says **Not accepted**, using the destructive red token at low opacity and white text. Time left stays outside the pill. | Sunny |
 | 2026-11-30 | Correction: the row pill is **Not accepted**, not **Waiting for [names]**. Per-person status lives on the detail screen. | Sunny |
 | 2026-11-30 | Pending-not-accepted challenges are never hidden from the owner. They sort below actionable open challenges and above finished ones, in the database RPC. Invites the user must accept stay first. They stay out of win and loss records. | RFC, from Sunny's question |
+| 2026-11-30 | Challenge rows always show opponent names on their own line. 1-on-1 shows one name. Groups and teams use **Brett, Lizzy** or **Brett, Lizzy +2**. Names come from the RPC. The client only formats them. | Sunny |

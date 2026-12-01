@@ -9,7 +9,7 @@ import type { ChallengeRecordPeriod, OpenChallenge } from '../../battles/openCha
 import { PeriodPicker } from '../PeriodPicker';
 import { Friend, FriendRecord, friendlyError, personName } from '../../battles/model';
 import { formatCount } from '../../progress';
-import { Avatar, Button, Card, Icon, ListGroup, Pill, SectionHeader, Text, color, gutter, space } from '../../ui';
+import { Avatar, Button, Card, Icon, ListGroup, PendingNamesRow, SectionHeader, Text, color, gutter, space } from '../../ui';
 import { NOT_ACCEPTED_LABEL } from '../../ui/Pill';
 
 export type FriendMenuItem = { label: string; destructive?: boolean; onPress: () => void };
@@ -216,17 +216,10 @@ function FriendChallengeItem({
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <View style={styles.grow}>
-        <View style={styles.friendTitleRow}>
-          <Text variant="body" style={styles.grow} numberOfLines={1}>
-            {row.title}
-          </Text>
-          {row.pendingAcceptance ? <Pill label={NOT_ACCEPTED_LABEL} tone="destructive" size="small" /> : null}
-        </View>
-        {row.opponentLine ? (
-          <Text variant="footnote" tone="label" numberOfLines={1}>
-            {row.opponentLine}
-          </Text>
-        ) : null}
+        <Text variant="body" numberOfLines={1}>
+          {row.title}
+        </Text>
+        <PendingNamesRow names={row.opponentLine ?? ''} pending={row.pendingAcceptance} />
         <Text variant="footnote" numberOfLines={1}>
           {row.status}
         </Text>
@@ -268,7 +261,6 @@ const styles = StyleSheet.create({
   forfeitNote: { paddingBottom: space.sm },
   noneLine: { marginTop: space.xxs },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm, minHeight: 52 },
-  friendTitleRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   grow: { flex: 1, minWidth: 0 },
   pressed: { backgroundColor: color.fill.pressed },
   footer: { paddingHorizontal: gutter, paddingTop: space.xs, paddingBottom: space.md },

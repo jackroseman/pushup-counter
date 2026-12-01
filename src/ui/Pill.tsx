@@ -5,7 +5,7 @@ import type { RepQuality } from '../core';
 import { Icon, IconName } from './Icon';
 import { color, radius, MAX_FONT_SIZE_MULTIPLIER, space, type } from './tokens';
 
-export type PillTone = 'neutral' | 'signal' | 'inverse' | 'graphite' | 'destructive';
+export type PillTone = 'neutral' | 'signal' | 'inverse' | 'graphite' | 'destructive' | 'muted';
 
 export const NOT_ACCEPTED_LABEL = 'Not accepted';
 
@@ -15,13 +15,15 @@ const TONE: Record<PillTone, { bg: string; fg: string; border?: string }> = {
   inverse: { bg: color.label, fg: color.bg },
   graphite: { bg: color.graphite, fg: color.label },
   destructive: { bg: color.fill.destructiveSoft, fg: color.label, border: color.fill.destructiveSoftBorder },
+  muted: { bg: color.fill.pill, fg: color.secondary },
 };
 
 const SIZE = {
-  small: { height: 22, fontSize: type.micro.fontSize, icon: 10 },
-  regular: { height: 26, fontSize: type.footnote.fontSize, icon: 12 },
-  large: { height: 30, fontSize: type.callout.fontSize, icon: 13 },
-  chip: { height: 32, fontSize: type.subhead.fontSize, icon: 15 },
+  small: { height: 22, fontSize: type.micro.fontSize, icon: 10, paddingHorizontal: space.compact },
+  tight: { fontSize: type.micro.fontSize, icon: 10, paddingHorizontal: space.tight, paddingVertical: space.hair },
+  regular: { height: 26, fontSize: type.footnote.fontSize, icon: 12, paddingHorizontal: space.compact },
+  large: { height: 30, fontSize: type.callout.fontSize, icon: 13, paddingHorizontal: space.compact },
+  chip: { height: 32, fontSize: type.subhead.fontSize, icon: 15, paddingHorizontal: space.compact },
 } as const;
 
 export type PillSize = keyof typeof SIZE;
@@ -46,7 +48,9 @@ export function Pill({
       style={[
         styles.pill,
         {
-          height: s.height,
+          height: 'height' in s ? s.height : undefined,
+          paddingHorizontal: s.paddingHorizontal,
+          paddingVertical: 'paddingVertical' in s ? s.paddingVertical : undefined,
           backgroundColor: t.bg,
           borderWidth: t.border ? 1 : 0,
           borderColor: t.border ?? 'transparent',
@@ -66,6 +70,10 @@ export function Pill({
   );
 }
 
+export function NotAcceptedPill({ style }: { style?: StyleProp<ViewStyle> }) {
+  return <Pill label={NOT_ACCEPTED_LABEL} tone="muted" size="tight" style={style} />;
+}
+
 export const QUALITY_LABEL: Record<RepQuality, string> = { full: 'Full', good: 'Good', shallow: 'Too shallow' };
 const QUALITY_TONE: Record<RepQuality, PillTone> = { full: 'signal', good: 'neutral', shallow: 'graphite' };
 
@@ -82,7 +90,7 @@ export function StreakChip({ days, style }: { days: number; style?: StyleProp<Vi
 }
 
 const styles = StyleSheet.create({
-  pill: { flexDirection: 'row', alignItems: 'center', alignSelf: 'center', gap: space[5], paddingHorizontal: space.compact, borderRadius: radius.capsule },
+  pill: { flexDirection: 'row', alignItems: 'center', alignSelf: 'center', gap: space[5], borderRadius: radius.capsule },
   text: { fontWeight: '600', fontVariant: ['tabular-nums'] },
   quality: { height: 28 },
 });

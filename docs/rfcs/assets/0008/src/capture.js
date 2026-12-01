@@ -57,7 +57,6 @@ print(sys.argv[2], q.size)
     ['session', 'mockup-session.png'],
     ['post-set', 'mockup-post-set.png'],
     ['expired', 'mockup-expired.png'],
-    ['push', 'mockup-push-reminder.png'],
   ];
   const ctx = await browser.newContext({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 3 });
   const page = await ctx.newPage();

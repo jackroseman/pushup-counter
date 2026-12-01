@@ -103,15 +103,6 @@ body{font-family:Inter,sans-serif;color:#fff;-webkit-font-smoothing:antialiased;
 .friend-row + .friend-row{border-top:1px solid rgba(255,255,255,0.10)}
 .friend-row .nm{flex:1;font-size:17px;line-height:22px;min-width:0}
 .friend-row .st{font-size:13px;line-height:18px;color:rgba(235,235,245,0.60);white-space:nowrap}
-.push-wrap{position:absolute;inset:0;background:#000;display:flex;align-items:flex-start;justify-content:center;padding:70px 16px 0}
-.push{width:100%;background:rgba(28,28,30,0.92);border-radius:22px;padding:12px 14px;display:flex;gap:10px;align-items:flex-start;backdrop-filter:blur(20px);box-shadow:0 8px 30px rgba(0,0,0,.4)}
-.push-icon{width:38px;height:38px;border-radius:10px;background:#000;display:flex;align-items:center;justify-content:center;flex:none;border:1px solid rgba(255,255,255,0.12)}
-.push-body{flex:1;min-width:0}
-.push-top{display:flex;justify-content:space-between;align-items:center}
-.push-app{font-size:13px;line-height:16px;font-weight:600;color:rgba(235,235,245,0.60);letter-spacing:.02em;text-transform:uppercase}
-.push-when{font-size:13px;color:rgba(235,235,245,0.60)}
-.push-title{margin-top:1px;font-size:15px;line-height:20px;font-weight:600}
-.push-text{font-size:15px;line-height:20px;color:rgba(235,235,245,0.90)}
 .seg{height:32px;border-radius:9px;background:rgba(118,118,128,0.24);display:flex;padding:2px;margin-top:10px}
 .seg i{flex:1;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:rgba(235,235,245,0.60)}
 .seg i.on{background:#5A5A5E;color:#fff}
@@ -311,19 +302,6 @@ function expired() {
     </div>${home()}`;
 }
 
-function push() {
-  return `${sb('8:13')}${mark('MOCKUP')}
-    <div class="push-wrap">
-      <div class="push">
-        <div class="push-icon">${ICO.app}</div>
-        <div class="push-body">
-          <div class="push-top"><div class="push-app">Rep Royale</div><div class="push-when">now</div></div>
-          <div class="push-title">Challenge invite</div>
-          <div class="push-text">Sunny challenged you to most reps. 36 hours left to accept.</div>
-        </div>
-      </div>
-    </div>${home()}`;
-}
 
 const root = document.getElementById('root');
 const views = {
@@ -334,7 +312,6 @@ const views = {
   friend,
   session,
   expired,
-  push,
 };
 root.innerHTML = (views[mode] || views.detail)();
 </script>

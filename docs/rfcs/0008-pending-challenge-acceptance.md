@@ -111,11 +111,9 @@ When the set ends, you land on the same detail screen. The usual **193 reps coun
 
 ![MOCKUP: post-set detail with 193 reps counted, and the same acceptance copy](assets/0008/mockup-post-set.png)
 
-### 5. Jesse is reminded, and you are told if he never accepts
+### 5. If Jesse never accepts
 
-Jesse still gets **New challenge** when you create the invite. If he has not responded by the midpoint of the invite window, he gets one more push. On a 3-day invite that is 1.5 days in, so the remaining time is 36 hours: **Challenge invite**, "Sunny challenged you to most reps. 36 hours left to accept." On a shorter window, the reminder fires at the midpoint of that window and the time left matches. This only arrives if he has notifications on. You do not get a repeating "still waiting" push. The badge is that standing notice.
-
-![MOCKUP: invitee reminder push, Challenge invite, 36 hours left to accept](assets/0008/mockup-push-reminder.png)
+Jesse still gets **New challenge** when you create the invite. There is no later reminder to accept, and you do not get a repeating "still waiting" push. The badge is that standing notice.
 
 If the invite expires with no second acceptance, the challenge is Expired. Both people who have notifications on still get **Challenge ended**: "The challenge ended before enough people played." The result screen title is **Expired**. The subtitle is **Jesse didn't accept.** There is no crown and no **Rematch** button, which already shows only on a completed challenge. The row is not a win or a loss in You or in the friend record. It appears under other events as **Expired**.
 
@@ -145,7 +143,7 @@ When `invite_expires_at` passes and nobody except the creator has accepted, the 
 
 **Cancel.** Keep **Cancel challenge** for the creator while the status is `pending`. Once someone else has accepted and the challenge is `active`, cancel stays blocked. An accepted person can still leave, which is a forfeit.
 
-**Notifications.** Keep `challenge_invite`, `invite_accepted`, `invite_declined`, and the existing `challenge_expired` copy (**Challenge ended**: "The challenge ended before enough people played."). Add one reminder to still-invited people at the midpoint of the invite window: 1.5 days on a 3-day invite, or the midpoint of a shorter window. Do not send the owner a repeating "still waiting" push. Quiet hours and the no-token expiry rules already in `private.notification_outbox` still apply.
+**Notifications.** Keep `challenge_invite`, `invite_accepted`, `invite_declined`, and the existing `challenge_expired` copy (**Challenge ended**: "The challenge ended before enough people played."). Do not add a midpoint reminder to the invitee. Do not send the owner a repeating "still waiting" push. Quiet hours and the no-token expiry rules already in `private.notification_outbox` still apply.
 
 **Client role.** The app fetches the new fields, formats the time left, and lays out the badge. It does not decide who is pending, whether the challenge is a win, or when an invite expires.
 
@@ -170,7 +168,7 @@ invite_expires_at = least(v_ends, now() + make_interval(days => v_days))
 
 `finalize_challenges` already expires unanswered invites at `invite_expires_at`, expires a still-pending challenge when no one else has accepted, and writes `challenge_results` only when `entrants >= 2` (`supabase/migrations/20261127190000_notifications_spec.sql`). `private.challenge_record_events` already maps an accepted creator on an `expired` challenge to outcome `expired`, and omits declined or expired invitees from win and loss stats (`supabase/migrations/20261127220000_challenge_open_and_records.sql`). Do not change those outcomes. Add tests that lock them, including the shorter invite window.
 
-The midpoint invite reminder is queued from `private.queue_reminders` (called by `finalize_challenges`), using `invite_expires_at` rather than `ends_at` for still-invited people.
+Do not queue a new midpoint invite reminder from `private.queue_reminders`. Existing window reminders, if any, stay as they are today.
 
 ## Testing
 
@@ -187,7 +185,7 @@ Database cases in `supabase/tests/cases.mjs`, next to the existing finalize and 
 - Group: two accepted, one still invited, the window ends. The challenge is `completed` with results only for the people who entered. The unanswered invite expires and is not a win or a loss. While it is open, `pendingAcceptance` is true and the lead line among accepted people may still appear.
 - The creator cancels while `pending`. The status is `cancelled`, not a win.
 - The invitee declines. The existing cancel or decline path still holds.
-- A midpoint reminder is queued once for a still-invited person, at 1.5 days on a 3-day invite, or at the midpoint of a shorter window, and is not queued again. An accepted person does not get that invite reminder. Quiet hours still apply.
+- No new midpoint or "still waiting" reminder is queued. A still-invited person still gets the existing **New challenge** push when the invite is created, and the existing **Challenge ended** push if the challenge expires. The owner does not get a repeating waiting push.
 - The existing case `cov: records count a win, a tie, a forfeit, a cancel, and an expiry in one period` stays green, so Expired remains a separate count (`supabase/tests/cases.mjs`).
 
 Client tests for `formatStatusLine`, `friendChallengeRows`, `YourTurnList`, `todayActionRows`, the detail head-to-head card, and `countingTitle`:
@@ -205,7 +203,7 @@ No native build is required for the list and detail copy. A preview build is nee
 - Do not backfill `invite_expires_at` on existing rows. The two pending production challenges keep their current end-of-window expiry.
 - Older app versions keep showing **You lead** until they receive the OTA. They already treat an expired 1-on-1 as Expired once `finalize_challenges` runs, so records do not regress for people who have not updated.
 - The change is OTA-safe. It does not change the native fingerprint. Do not start an EAS build unless Sunny agrees to one.
-- Notification copy for the new reminder ships in the Edge Function bundle with the same release train as the migration. If the function deploys before the app OTA, the reminder is still correct. The app only needs the OTA for the badge.
+- No new notification copy is needed. The existing **New challenge** and **Challenge ended** pushes stay as they are. The app only needs the OTA for the badge.
 
 ## Alternatives
 
@@ -224,8 +222,7 @@ The change is safe for records because of one fact: `finalize_challenges` writes
 - **Existing pending challenges.** A shorter default must not rewrite `invite_expires_at` on the two pending production rows. Likelihood is low if the migration only changes `create_challenge`. Cost is high if it does a blanket update: those invites would end early. Check: the migration has no `update public.challenges set invite_expires_at`.
 - **Today's list.** Moving a row out of **Your turn** and showing Waiting on Today can hide or reveal other waiting rows if `showWaiting` is turned on for every waiting row, not only acceptance. Likelihood is medium. Cost is a noisier Home. Check: Today enables Waiting only when a row has `pendingAcceptance` or `statusKey === 'waiting_to_accept'`, or it filters that section to those rows.
 - **Active group with a pending invite.** If `waiting_to_accept` is applied too broadly, an already-started group would lose **You lead**. Likelihood is medium if the status key ignores `pending` vs `active`. Cost is a misleading list. Check: `waiting_to_accept` is only for `status = 'pending'`.
-- **Reminders.** Today's window reminders already include invited people, keyed off `ends_at`. A second midpoint reminder off `invite_expires_at` could stack. Likelihood is medium. Cost is two pushes close together on a short window. Check: still-invited people get the invite-window reminder, not the old ends-at reminder, until they accept.
-- **Notifications on the invitee.** A reminder only reaches someone who has notifications on. No product change can fix a declined permission. The badge on the creator's phone still works.
+- **Notifications on the invitee.** The existing **Challenge ended** push only reaches someone who has notifications on. No product change can fix a declined permission. The badge on the creator's phone still works.
 - **Streaks and goals.** A voided most-reps challenge does not write results and does not touch daily streak state. A streak face-off still does not activate until two people accept (`n_accepted >= 2`). That path is unchanged.
 
 **Cleared**
@@ -244,7 +241,7 @@ Sunny answered the open questions on 2026-11-30.
 
 1. **Invite length.** Invites expire after 3 days, or at the challenge end if that comes first. Store this as `invite_accept_days` on `async_battle_defaults`, seeded at 3. The two already-pending production challenges keep their current `invite_expires_at` values, which are the challenge ends. For the Jesse most-reps challenge that is December 28, 2026, 12:00 AM ET. That does not conflict with the new default, because the migration does not rewrite existing rows.
 2. **Cancel.** The owner can cancel only while the challenge is `pending`. Cancel stays blocked once the challenge is `active`.
-3. **Notifications.** The invitee gets one midpoint reminder, at 1.5 days on a 3-day invite, or at the midpoint of a shorter window. Keep the existing **Challenge ended** push: "The challenge ended before enough people played." Do not send the owner a repeating "still waiting" push. The badge is that notice.
+3. **Notifications.** Do not send a midpoint reminder to the invitee, and do not send the owner a repeating "still waiting" push. Keep the existing **New challenge** push when the invite is created, and the existing **Challenge ended** push: "The challenge ended before enough people played." The badge is the standing notice on the creator's screens.
 4. **Groups.** People who accepted play on and can have a real result. People who never accepted are not winners or losers. The badge reads **Waiting for [names]**. A still-pending challenge, where only the creator has accepted, never says **You lead**.
 
 ## Open questions
@@ -259,4 +256,5 @@ None.
 | 2026-11-30 | Invites expire after 3 days, or at the challenge end if that comes first. Do not change `invite_expires_at` on the two already-pending production challenges. | Sunny |
 | 2026-11-30 | The owner can cancel only while the challenge is `pending`. | Sunny |
 | 2026-11-30 | The invitee gets one midpoint reminder (1.5 days on a 3-day invite, or the midpoint of a shorter window). Keep the existing **Challenge ended** push. No repeating "still waiting" push to the owner. | Sunny |
+| 2026-11-30 | Correction: no midpoint reminder to the invitee. Keep the existing **Challenge ended** push. No repeating "still waiting" push to the owner. | Sunny |
 | 2026-11-30 | In a group, people who accepted play on with a real result. People who never accepted are not winners or losers. The badge reads **Waiting for [names]**. | Sunny |

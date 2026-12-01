@@ -47,6 +47,7 @@ export interface OpenChallenge {
   canDoPushUps: boolean;
   needsResponse: boolean;
   isMyTurn: boolean;
+  needsAction: boolean;
   turnReason: string | null;
   ctaType: CtaType;
   ctaLabel: string | null;
@@ -163,13 +164,17 @@ export function waitingRows(rows: readonly OpenChallenge[]): OpenChallenge[] {
   return rows.filter((r) => !r.isMyTurn);
 }
 
+export function needsActionRows(rows: readonly OpenChallenge[]): OpenChallenge[] {
+  return rows.filter((r) => r.needsAction ?? r.isMyTurn);
+}
+
 export function todayActionRows(rows: readonly OpenChallenge[], cap = 3): { rows: OpenChallenge[]; seeAll: boolean } {
-  const action = actionRows(rows);
+  const action = needsActionRows(rows);
   return { rows: action.slice(0, cap), seeAll: action.length > cap };
 }
 
 export function todayVisibleRows(rows: readonly OpenChallenge[]): OpenChallenge[] {
-  return rows.filter((r) => r.isMyTurn || r.statusKey === 'waiting_to_accept');
+  return needsActionRows(rows);
 }
 
 export function showNotAcceptedPill(row: Pick<OpenChallenge, 'pendingAcceptance' | 'statusKey'>): boolean {

@@ -83,6 +83,7 @@ function ActionCard({
 }) {
   const line = formatStatusLine(row);
   const names = formatOpponentNames(row.opponents ?? []);
+  const pending = showNotAcceptedPill(row);
   const play = row.ctaType === 'play';
   const start = row.ctaType === 'start_set';
   const invite = row.ctaType === 'accept_decline';
@@ -91,7 +92,7 @@ function ActionCard({
       padding={0}
       style={first ? null : styles.nextCard}
       onPress={() => onOpen(row.challengeId)}
-      accessibilityLabel={[row.title, names, line].filter(Boolean).join(', ')}
+      accessibilityLabel={[row.title, names, pending ? NOT_ACCEPTED_LABEL : null, line].filter(Boolean).join(', ')}
     >
       <View style={styles.cardInner}>
         <View style={styles.head}>
@@ -105,6 +106,7 @@ function ActionCard({
                 {names}
               </Text>
             ) : null}
+            {pending ? <Pill label={NOT_ACCEPTED_LABEL} tone="destructive" size="small" style={styles.pill} /> : null}
             {line ? (
               <Text variant="footnote" numberOfLines={1}>
                 {line}
@@ -165,6 +167,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   grow: { flex: 1, minWidth: 0 },
   title: { fontSize: type.subhead.fontSize, lineHeight: type.subhead.lineHeight },
+  pill: { alignSelf: 'flex-start', marginTop: space.hair },
   answer: { flexDirection: 'row', gap: space.xs, marginTop: space.sm },
   flex: { flex: 1 },
   bar: { marginTop: space.xs },

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AvatarStack, Button, Card, Icon, Ring, RollingNumber, StreakChip, TabHeader, Text, WeekStrip, color, gutter, type, space, radius } from '../ui';
-import { todayActionRows, type OpenChallenge } from '../battles/openChallenges';
+import { todayActionRows, todayVisibleRows, type OpenChallenge } from '../battles/openChallenges';
 import { YourTurnList } from './compete/YourTurnList';
 import { heroLabel, type TodayChallengeCard, type TodayHero, type TodayView } from '../ui/models/today';
 
@@ -112,13 +112,14 @@ export function TodayScreen({
 
       {(() => {
         const today = todayActionRows(openRows ?? []);
-        if (today.rows.length > 0) {
+        const visible = todayVisibleRows(openRows ?? []);
+        if (visible.length > 0) {
           return (
             <YourTurnList
-              rows={openRows ?? []}
+              rows={visible}
               cap={3}
               seeAll={today.seeAll}
-              showWaiting={false}
+              showWaiting
               onOpen={onChallenge}
               onSeeAll={onSeeAll}
             />

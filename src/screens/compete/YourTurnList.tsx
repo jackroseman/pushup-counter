@@ -1,8 +1,16 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { avatarName, formatStatusLine, waitingRows, type OpenChallenge } from '../../battles/openChallenges';
-import { Avatar, Button, Card, ListGroup, ProgressBar, SectionHeader, Text, color, space, type } from '../../ui';
+import {
+  avatarName,
+  formatOpponentNames,
+  formatStatusLine,
+  showNotAcceptedPill,
+  waitingRows,
+  type OpenChallenge,
+} from '../../battles/openChallenges';
+import { Avatar, Button, Card, ListGroup, Pill, ProgressBar, SectionHeader, Text, color, space, type } from '../../ui';
+import { NOT_ACCEPTED_LABEL } from '../../ui/Pill';
 
 export function YourTurnList({
   rows,
@@ -74,6 +82,7 @@ function ActionCard({
   onRespond?: (row: OpenChallenge, accept: boolean) => void;
 }) {
   const line = formatStatusLine(row);
+  const names = formatOpponentNames(row.opponents ?? []);
   const play = row.ctaType === 'play';
   const start = row.ctaType === 'start_set';
   const invite = row.ctaType === 'accept_decline';
@@ -82,7 +91,7 @@ function ActionCard({
       padding={0}
       style={first ? null : styles.nextCard}
       onPress={() => onOpen(row.challengeId)}
-      accessibilityLabel={`${row.title}, ${line}`}
+      accessibilityLabel={[row.title, names, line].filter(Boolean).join(', ')}
     >
       <View style={styles.cardInner}>
         <View style={styles.head}>
@@ -91,6 +100,11 @@ function ActionCard({
             <Text variant="headline" style={styles.title} numberOfLines={1}>
               {row.title}
             </Text>
+            {names ? (
+              <Text variant="footnote" tone="label" numberOfLines={1}>
+                {names}
+              </Text>
+            ) : null}
             {line ? (
               <Text variant="footnote" numberOfLines={1}>
                 {line}
@@ -114,11 +128,13 @@ function ActionCard({
 }
 
 function WaitingRow({ row, onOpen }: { row: OpenChallenge; onOpen: (id: string) => void }) {
+  const names = formatOpponentNames(row.opponents ?? []);
   const line = formatStatusLine(row);
+  const pending = showNotAcceptedPill(row);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${row.title}, ${line}`}
+      accessibilityLabel={[row.title, names, pending ? NOT_ACCEPTED_LABEL : null, line].filter(Boolean).join(', ')}
       onPress={() => onOpen(row.challengeId)}
       style={({ pressed }) => [styles.waitRow, pressed && styles.pressed]}
     >
@@ -126,26 +142,21 @@ function WaitingRow({ row, onOpen }: { row: OpenChallenge; onOpen: (id: string) 
         <Text variant="headline" style={[styles.title, styles.grow]} numberOfLines={1}>
           {row.title}
         </Text>
-        <Text variant="footnote">{formatTimeLeftOnly(row)}</Text>
+        {pending ? <Pill label={NOT_ACCEPTED_LABEL} tone="destructive" size="small" /> : null}
       </View>
+      {names ? (
+        <Text variant="footnote" tone="label" style={styles.sub} numberOfLines={1}>
+          {names}
+        </Text>
+      ) : null}
       {line ? (
         <Text variant="footnote" style={styles.sub} numberOfLines={1}>
-          {row.statusLabel}
+          {pending ? line : row.statusLabel || line}
         </Text>
       ) : null}
       {row.progressFrac != null ? <ProgressBar progress={row.progressFrac} style={styles.bar} /> : null}
     </Pressable>
   );
-}
-
-function formatTimeLeftOnly(row: OpenChallenge): string {
-  if (row.awaitingResult) return '';
-  const n = row.timeLeftAmount;
-  const unit = row.timeLeftUnit;
-  if (n == null || !unit || n <= 0) return '';
-  if (unit === 'day') return n === 1 ? '1 day left' : `${n} days left`;
-  if (unit === 'hour') return n === 1 ? '1 hour left' : `${n} hours left`;
-  return n === 1 ? '1 minute left' : `${n} minutes left`;
 }
 
 const styles = StyleSheet.create({

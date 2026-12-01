@@ -3,7 +3,7 @@ import { Text as RNText } from 'react-native';
 import { act, create, ReactTestRenderer } from 'react-test-renderer';
 
 import { Avatar } from '../src/ui/Avatar';
-import { Pill } from '../src/ui/Pill';
+import { Pill, NOT_ACCEPTED_LABEL } from '../src/ui/Pill';
 import { RollingNumber, sizerValue } from '../src/ui/RollingNumber';
 import { maxDynamicTypeSize } from '../src/ui/dynamicType';
 import { Text } from '../src/ui/Text';
@@ -37,6 +37,12 @@ describe('font scaling cap', () => {
   it('applies the same cap on raw text in Pill and Avatar', () => {
     expect(rnProps(<Pill label="Full" />).maxFontSizeMultiplier).toBe(1);
     expect(rnProps(<Avatar name="Maya" />).maxFontSizeMultiplier).toBe(1);
+  });
+
+  it('renders the Not accepted pill with that exact label and the cap', () => {
+    const props = rnProps(<Pill label={NOT_ACCEPTED_LABEL} tone="destructive" size="small" />);
+    expect(props.children).toBe('Not accepted');
+    expect(props.maxFontSizeMultiplier).toBe(1);
   });
 });
 

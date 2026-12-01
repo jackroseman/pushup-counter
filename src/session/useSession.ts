@@ -72,6 +72,8 @@ export interface SessionState {
 
 export interface BattleSessionOptions extends BattleRules {
   battleId: string;
+  pendingAcceptance?: boolean;
+  opponentLine?: string;
 }
 
 /** Mutable buffer read by the live chart at its own frame rate (no React re-render per sample). */

@@ -5,13 +5,16 @@ import type { RepQuality } from '../core';
 import { Icon, IconName } from './Icon';
 import { color, radius, MAX_FONT_SIZE_MULTIPLIER, space, type } from './tokens';
 
-export type PillTone = 'neutral' | 'signal' | 'inverse' | 'graphite';
+export type PillTone = 'neutral' | 'signal' | 'inverse' | 'graphite' | 'destructive';
 
-const TONE: Record<PillTone, { bg: string; fg: string }> = {
+export const NOT_ACCEPTED_LABEL = 'Not accepted';
+
+const TONE: Record<PillTone, { bg: string; fg: string; border?: string }> = {
   neutral: { bg: color.fill.pill, fg: color.label },
   signal: { bg: color.fill.signalSoft, fg: color.signal },
   inverse: { bg: color.label, fg: color.bg },
   graphite: { bg: color.graphite, fg: color.label },
+  destructive: { bg: color.fill.destructiveSoft, fg: color.label, border: color.fill.destructiveSoftBorder },
 };
 
 const SIZE = {
@@ -39,7 +42,18 @@ export function Pill({
   const t = TONE[tone];
   const s = SIZE[size];
   return (
-    <View style={[styles.pill, { height: s.height, backgroundColor: t.bg }, style]}>
+    <View
+      style={[
+        styles.pill,
+        {
+          height: s.height,
+          backgroundColor: t.bg,
+          borderWidth: t.border ? 1 : 0,
+          borderColor: t.border ?? 'transparent',
+        },
+        style,
+      ]}
+    >
       {icon ? <Icon name={icon} size={s.icon} color={t.fg} /> : null}
       <Text
         style={[styles.text, { fontSize: s.fontSize, color: t.fg }]}

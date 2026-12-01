@@ -81,9 +81,9 @@ describe('friend page (frame 27, E14)', () => {
       },
     ] as unknown as OpenChallenge[];
     expect(friendChallengeRows('brett', record(), NOW, TZ, open)).toEqual([
-      { challengeId: 'open', title: 'Best set vs Brett', status: 'Your turn', section: 'open' },
-      { challengeId: 'a', title: 'Best set', status: 'Won · Nov 16', section: 'finished' },
-      { challengeId: 'b', title: 'Most reps', status: 'Lost · Nov 9', section: 'finished' },
+      { challengeId: 'open', title: 'Best set vs Brett', status: 'Your turn', section: 'open', pendingAcceptance: false, opponentLine: null },
+      { challengeId: 'a', title: 'Best set', status: 'Won · Nov 16', section: 'finished', pendingAcceptance: false, opponentLine: null },
+      { challengeId: 'b', title: 'Most reps', status: 'Lost · Nov 9', section: 'finished', pendingAcceptance: false, opponentLine: null },
     ]);
   });
 });

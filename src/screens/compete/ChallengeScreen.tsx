@@ -22,6 +22,7 @@ import {
   type StandingRow,
 } from '../../battles/challengeView';
 import { formatStatusLine } from '../../battles/openChallenges';
+import { NOT_ACCEPTED_LABEL } from '../../ui/Pill';
 import {
   Battle,
   creatorAttemptCue,
@@ -36,7 +37,7 @@ import { flushBattleUploads, onBattleUploads } from '../../battles/uploader';
 import { loadBattleQueue } from '../../battles/uploadQueue';
 import { ChallengeNotifications, NotificationOptInBanner } from '../../components/NotificationPrompt';
 import { formatCount, formatDeadline } from '../../progress';
-import { Avatar, Button, Card, EmptyState, Icon, ListGroup, ListRow, ProgressBar, SectionHeader, Text, color, gutter, hero, space } from '../../ui';
+import { Avatar, Button, Card, EmptyState, Icon, ListGroup, ListRow, Pill, ProgressBar, SectionHeader, Text, color, gutter, hero, space } from '../../ui';
 
 export type ChallengeMenuItem = { label: string; destructive?: boolean; onPress: () => void };
 
@@ -413,11 +414,16 @@ export function ChallengeScreen({
           <Card padding={0} style={styles.top}>
             <View style={styles.duel}>
               <View style={styles.duelRow}>
-                <Player name="You" avatar={personName(duel.you)} me score={headScore(b, duel.you)} />
+                <Player name="You" avatar={personName(duel.you)} me score={headScore(b, duel.you)} pending={duel.you.status === 'invited'} />
                 <Text variant="footnote" weight="500">
                   vs
                 </Text>
-                <Player name={personName(duel.them)} avatar={personName(duel.them)} score={headScore(b, duel.them)} />
+                <Player
+                  name={personName(duel.them)}
+                  avatar={personName(duel.them)}
+                  score={headScore(b, duel.them)}
+                  pending={duel.them.status === 'invited'}
+                />
               </View>
               {line ? (
                 <Text variant="footnote" align="center" style={styles.duelLine}>
@@ -489,10 +495,26 @@ export function ChallengeScreen({
   );
 }
 
-function Player({ name, avatar, me: mine, score }: { name: string; avatar: string; me?: boolean; score: string }) {
+function Player({
+  name,
+  avatar,
+  me: mine,
+  score,
+  pending = false,
+}: {
+  name: string;
+  avatar: string;
+  me?: boolean;
+  score: string;
+  pending?: boolean;
+}) {
   const none = score === '–';
   return (
-    <View style={styles.player} accessible accessibilityLabel={`${name}, ${none ? 'not played yet' : score}`}>
+    <View
+      style={styles.player}
+      accessible
+      accessibilityLabel={`${name}, ${none ? 'not played yet' : score}${pending ? `, ${NOT_ACCEPTED_LABEL}` : ''}`}
+    >
       <Avatar name={avatar} me={mine} size={56} />
       <Text variant="headline" style={styles.playerName} numberOfLines={1}>
         {name}
@@ -500,6 +522,7 @@ function Player({ name, avatar, me: mine, score }: { name: string; avatar: strin
       <Text variant="hero" size={52} tone={none ? 'tertiary' : 'label'} style={styles.playerScore}>
         {score}
       </Text>
+      {pending ? <Pill label={NOT_ACCEPTED_LABEL} tone="destructive" size="small" style={styles.playerPill} /> : null}
     </View>
   );
 }
@@ -509,7 +532,7 @@ function StandingLine({ row, size }: { row: StandingRow; size: number }) {
     <View
       style={styles.standing}
       accessible
-      accessibilityLabel={`${row.rank ? `${row.rank}. ` : ''}${row.name}, ${row.score}${row.note ? `, ${row.note}` : ''}`}
+      accessibilityLabel={`${row.rank ? `${row.rank}. ` : ''}${row.name}, ${row.score}${row.pending ? `, ${NOT_ACCEPTED_LABEL}` : row.note ? `, ${row.note}` : ''}`}
     >
       <Text variant="footnote" style={styles.rank} tabular>
         {row.rank ? String(row.rank) : '–'}
@@ -518,6 +541,7 @@ function StandingLine({ row, size }: { row: StandingRow; size: number }) {
         <Text variant="body" weight={row.me ? '600' : undefined} numberOfLines={1}>
           {row.name}
         </Text>
+        {row.pending ? <Pill label={NOT_ACCEPTED_LABEL} tone="destructive" size="small" style={styles.standingPill} /> : null}
         {row.note ? <Text variant="footnote">{row.note}</Text> : null}
       </View>
       <Text variant="headline" weight="700" tabular style={{ fontSize: size, lineHeight: size + 4 }}>
@@ -564,6 +588,8 @@ const styles = StyleSheet.create({
   player: { alignItems: 'center', minWidth: 96 },
   playerName: { marginTop: space.xs },
   playerScore: { marginTop: space.xs, ...hero(52) },
+  playerPill: { marginTop: space.xs, alignSelf: 'center' },
+  standingPill: { marginTop: space.hair, alignSelf: 'flex-start' },
   teamCard: { alignItems: 'center', paddingVertical: space.cozy, paddingHorizontal: space.md },
   teamBar: { alignSelf: 'stretch', marginTop: space.sm },
   info: { marginTop: space.sm },

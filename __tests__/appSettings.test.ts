@@ -25,6 +25,7 @@ const seed = [
       link_max_uses: 7,
       max_reps_idle_end_s: 15,
       max_reps_cap_s: 600,
+      invite_accept_days: 3,
     },
   },
   { key: 'set_idle_warn_after_s', value: 3 },
@@ -124,5 +125,19 @@ describe('app settings', () => {
     expect(fallback.setIdleCountdownS).toBe(5);
     expect(fallback.asyncBattleDefaults).not.toHaveProperty('maxRepsIdleEndS');
     expect(fallback.asyncBattleDefaults.maxRepsCapS).toBe(600);
+  });
+});
+
+describe('invite_accept_days', () => {
+  it('reads 3 from the defaults and falls back outside 1–30', () => {
+    expect(parseAppSettings([]).asyncBattleDefaults.inviteAcceptDays).toBe(3);
+    const ok = parseAppSettings([
+      { key: 'async_battle_defaults', value: { invite_accept_days: 7, deadline_hours: 24, deadline_options_hours: [24], max_deadline_hours: 168, invite_expiry_hours: 24, timed_durations_s: [60], attempts_allowed: 1, link_max_uses: 7, max_reps_cap_s: 600, claim_set_max_age_s: 1800, multi_day_window_days: 7, multi_day_window_options_days: [1, 7, 14] } },
+    ]);
+    expect(ok.asyncBattleDefaults.inviteAcceptDays).toBe(7);
+    const bad = parseAppSettings([
+      { key: 'async_battle_defaults', value: { invite_accept_days: 0 } },
+    ]);
+    expect(bad.asyncBattleDefaults.inviteAcceptDays).toBe(3);
   });
 });

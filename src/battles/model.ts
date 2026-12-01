@@ -58,6 +58,10 @@ export interface Battle {
   resultShowcaseUserId?: string | null;
   detailLayout?: 'head_to_head' | 'standings' | 'team';
   needsResponse?: boolean;
+  pendingAcceptance?: boolean;
+  pendingInvitees?: { userId: string; displayName: string }[];
+  opponents?: { userId: string; displayName: string | null; username: string | null; status: string }[];
+  resultSubtitle?: string | null;
   participants: Participant[];
   inviteLinks: InviteLink[];
 }

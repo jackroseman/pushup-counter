@@ -37,6 +37,8 @@ export const color = {
     signalLine: 'rgba(48,209,88,0.45)',
     signalBand: 'rgba(48,209,88,0.10)',
     brandStroke: 'rgba(255,255,255,0.18)',
+    destructiveSoft: 'rgba(255, 69, 58, 0.28)',
+    destructiveSoftBorder: 'rgba(255, 69, 58, 0.40)',
   },
   /** Slightly lifted camera backdrop (FaceCentering), not plain bg. */
   faceBg: '#0A0A0C',

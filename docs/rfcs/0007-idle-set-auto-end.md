@@ -55,7 +55,7 @@ No SQL function reads `max_reps_idle_end_s`. It is stored in the `async_battle_d
 - Ordinary sets and max-reps challenge attempts share one idle rule: 3 seconds with no counted push-up, then a 5-second countdown, then end through the existing `end()` and `finish()` path.
 - The two durations are stored in `public.app_settings` as `set_idle_warn_after_s` and `set_idle_countdown_s`, with bundled fallbacks in `DEFAULT_APP_SETTINGS`.
 - The clock starts only after the first counted rep. Only counted reps reset it. Shallow detected reps do not.
-- The set bar reuses the existing `Ends in N…` line and styling during the countdown.
+- The idle warning is the same big `Countdown` used for the 3-2-1 Get ready timer: a 250 pt ring and a rolling 160 pt digit, from 5 to 1.
 - `max_reps_idle_end_s` is removed from `app_settings`, from `parseAsyncBattleDefaults`, and from the session clock. No leftover field or fallback that still reads the old key.
 - **End set** and tilt-end still work. Tilt still records `'tilt'` and still shows the phone-moved screen when the set is saved.
 - Timed challenge attempts still end at the duration. `max_reps_cap_s` (10 minutes) stays.
@@ -77,33 +77,43 @@ There is no new screen and no new setting.
 
 The person still places the phone, waits through the 3-2-1 countdown, and does push-ups as they do today. After Go, and until the first counted rep, the idle clock does not run. They can take time to get into position. **Start over** remains available while `detected === 0`.
 
-Once a rep has counted, if they stop and leave the phone flat, nothing changes for 3 seconds. Then the set bar title replaces the elapsed time with the existing max-reps line, counting down from 5: `Ends in 5…`, then `Ends in 4…`, through `Ends in 1…`. For an ordinary set 3, that looks like `Set 3 · Ends in 5…`. For a max-reps attempt, it looks like `Challenge · Ends in 5…`. No new copy is introduced.
+Once a rep has counted, if they stop and leave the phone flat, nothing changes for 3 seconds. Then the center of the set screen is replaced by the same 3-2-1 Get ready timer (`Countdown` in `src/ui/Countdown.tsx`): a 250 pt thin white ring and a 160 pt hero digit that rolls from 5 to 1. The ring sweeps down linearly over each second. The digit rolls in 180 ms, the same `RollingNumber` motion as the live counter and the Get ready timer. The set bar keeps the elapsed time. The counted total stays under the ring as "17 reps" with the quality pill, so the big 5 is not mistaken for the score. **End set** (or **Finish attempt**) stays at the bottom. No new copy is introduced.
 
-Any counted push-up during the quiet period or the countdown cancels the warning and restarts the 3-second quiet period. Shallow detected reps do not.
+Any counted push-up during the quiet period or the countdown cancels the warning at once and restarts the 3-second quiet period. The live counter and the depth chart return, and the count rolls to the new value. Shallow detected reps do not cancel it.
 
 When the countdown reaches 0, the set ends the same way a tap on **End set** (or **Finish attempt**) does. The phone speaks the done line and shows the normal summary. Because the clock started after a counted rep, this auto-end always has at least one counted rep, and the set is saved and synced. Tilt still wins if they pick the phone up first: they see "Your phone moved." and `endReason` is `'tilt'`.
 
 A timed challenge attempt is unchanged. It still shows the duration countdown and ends when that clock runs out. The 10-minute max-reps cap is also unchanged. A max-reps attempt with no counted rep no longer auto-ends 15 seconds after Go. It stays open until the person taps **Finish attempt**, the phone tilts, or the 10-minute cap is reached.
 
-The pictures below are MOCKUP frames. They use the counting and summary layouts from `SessionScreen` and `SummaryScreen`, the colors and type sizes in `src/ui/tokens.ts`, and the existing `Ends in N…` line from `battleClockText`. Inter stands in for SF Pro, as in the rebrand frames. The native iPhone chrome (status bar icons, home indicator) is drawn, not captured from a device. Regenerate them with `node docs/rfcs/assets/0007/src/capture.js`.
+The pictures below are MOCKUP frames. They use `SessionScreen`, `SummaryScreen`, and the real `Countdown` geometry and motion (`Ring` with `kind="sweep"`, `RollingNumber` at 180 ms, `sweepTarget`, size 250, stroke 4, hero digit at 160 pt). Inter stands in for SF Pro, as in the rebrand frames. The native iPhone chrome is drawn, not captured from a device. A first pass put `Ends in N…` in the set bar. Sunny said that was not obvious enough and asked for a big countdown with the same animation as the Get ready timer. These frames replace that pass. Regenerate them with `node docs/rfcs/assets/0007/src/capture.js`.
 
-After Go, and during the 3-second quiet period after the last counted rep, the set bar still shows the elapsed time. Nothing else on the screen changes.
+After Go, and during the 3-second quiet period after the last counted rep, the set looks as it does today.
 
-![MOCKUP: An ordinary set with no idle warning. The title is Set 3 · 0:42.](assets/0007/mockup-ordinary-counting.png)
+![MOCKUP: An ordinary set with no idle warning. The title is Set 3 · 0:42, and the live count is 17.](assets/0007/mockup-ordinary-counting.png)
 
-After 3 seconds with no counted push-up, the elapsed time in the set bar is replaced by the existing countdown line, starting at `Ends in 5…`. The counter, the live depth chart, and **End set** stay as they are. There is no extra banner, color shift, or new copy.
+After 3 seconds with no counted push-up, the Get ready countdown appears in the center, starting at 5 with a full ring. The live depth chart is hidden while it is up. The set bar and **End set** do not change. The counted total stays under the ring.
 
-![MOCKUP: An ordinary set during the idle countdown. The title is Set 3 · Ends in 5…](assets/0007/mockup-ordinary-ends-in-5.png)
+![MOCKUP: The idle warning on an ordinary set, at 5, using the Get ready countdown ring.](assets/0007/mockup-ordinary-countdown-5.png)
 
-The number in that line counts down once a second, through `Ends in 1…`.
+Each second, the ring sweeps down linearly over 1 s and the digit rolls (180 ms, ease-out cubic, the new number entering from above because the value is going down). Here it is mid-way through 3.
 
-![MOCKUP: The ordinary-set title bar counting down from Ends in 5… to Ends in 1…](assets/0007/mockup-ordinary-countdown-strip.png)
+![MOCKUP: The same ordinary-set warning at 3, with the ring partly swept down.](assets/0007/mockup-ordinary-countdown-3.png)
 
-A max-reps attempt uses the same countdown in the same place. The title is `Challenge · Ends in 5…`, the button is **Finish attempt**, and the "N to beat" line still appears when it would today.
+The animated sequence from the live set, through 5 to 1, then the summary:
 
-![MOCKUP: A max-reps challenge attempt during the idle countdown. The title is Challenge · Ends in 5…, and the button is Finish attempt.](assets/0007/mockup-challenge-ends-in-5.png)
+![MOCKUP: Animated ordinary-set idle countdown, 5 to 1, then the summary.](assets/0007/mockup-ordinary-countdown.gif)
 
-When the countdown reaches 0, the set ends through the existing **End set** path. The person sees the normal summary for that set. The phone already speaks `Done. N pushups` when a set finishes. There is no haptic, and the countdown itself is silent. A spoken countdown or a light haptic on each remaining second is an optional later addition, not part of this RFC.
+A max-reps attempt uses the same countdown in the same place. The button is **Finish attempt**, and the "N to beat" line still appears under the ring when it would today.
+
+![MOCKUP: The idle warning on a max-reps attempt, at 5, with Finish attempt and 31 to beat Brett.](assets/0007/mockup-challenge-countdown-5.png)
+
+A counted rep cancels the warning at once. The ring is gone, the live counter and the depth chart return, and the count rolls to the new value (17 to 18 here).
+
+![MOCKUP: The warning dismissed by a counted rep. The live count has rolled to 18.](assets/0007/mockup-ordinary-dismissed.png)
+
+![MOCKUP: Animated dismiss. The 3 is showing, then a counted rep cancels the overlay and 18 rolls in.](assets/0007/mockup-ordinary-dismiss.gif)
+
+When the countdown reaches 0, the set ends through the existing **End set** path. The person sees the normal summary for that set. The phone already speaks `Done. N pushups` when a set finishes. There is no haptic, and the countdown itself is silent, as the 3-2-1 Get ready timer is today. A spoken countdown or a light haptic on each remaining second is an optional later addition, not part of this RFC.
 
 ![MOCKUP: The normal set summary after the idle countdown reaches 0.](assets/0007/mockup-summary.png)
 
@@ -143,14 +153,13 @@ No RPC or trigger currently reads `max_reps_idle_end_s`, so retiring the key doe
 Keep the 250 ms clock in `useSession`. Track the time of the last **counted** rep, using the same live counted-rep rule the phone already uses (`liveCount`). Do not use detector reps that did not count.
 
 - If there has not yet been a counted rep, do not start the idle clock.
-- After the last counted rep, wait `set_idle_warn_after_s` seconds with no new counted rep. Show no countdown during this quiet period.
-- Then show `Ends in N…` for `set_idle_countdown_s` seconds, counting down from 5 to 1 with the existing line and styling.
-- When that countdown reaches 0 (8 seconds after the last counted rep, with the seeded values), set `autoEnd` and let `SessionScreen` call `end()`, as it already does for challenge auto-end and for tilt.
-- A counted rep at any point in the quiet period or the countdown cancels the warning and restarts the quiet period.
+- After the last counted rep, wait `set_idle_warn_after_s` seconds with no new counted rep. Show no warning during this quiet period.
+- Then show the existing `Countdown` component for `set_idle_countdown_s` seconds, with `value` going from 5 to 1, `total={5}`, `size` left at the default 250, and `progress={countdownProgress(value, 5)}`. That is the same component as the 3-2-1 Get ready timer on the locked session screen: a `Ring` with `kind="sweep"` and `strokeWidth={4}`, a hero `RollingNumber` at `size * 0.64` (160 pt), `sweepTarget` for the arc, a 1000 ms linear sweep, and a 180 ms ease-out-cubic roll (`distance` is 13 % of the digit size). Do not build a second countdown.
+- Hide the 180 pt live counter and the live depth chart while the warning is up. Keep the counted total under the ring ("17 reps") with the quality pill, and the "N to beat" line on a challenge attempt. Keep the set bar on the elapsed clock. Do not put `Ends in N…` in the title. Max-reps attempts use this same warning instead of the current title-bar `Ends in N…` line. Timed attempts still use the duration clock in the title.
+- When the countdown reaches 0 (8 seconds after the last counted rep, with the seeded values), set `autoEnd` and let `SessionScreen` call `end()`, as it already does for challenge auto-end and for tilt.
+- A counted rep at any point in the quiet period or the countdown cancels the warning at once and restarts the quiet period. The live counter and the chart return immediately, and `RollingNumber` rolls to the new count.
 
 Store an idle auto-end as `endReason: 'user'`, the same as **End set** and as a challenge pause today. Do not add `'idle'` to the database constraint or to `validateBattleSet`.
-
-`countingTitle` in `src/session/sessionView.ts` currently uses `battleClock` only when `isBattle` is true. Extend it so an ordinary set can show `Set N · Ends in 5…` in place of the elapsed clock during the countdown.
 
 ### 4. Zero-rep discard, and why idle does not hit it
 
@@ -176,19 +185,19 @@ Follow the testing philosophy in [docs/developer-guide.md](../developer-guide.md
 
 - Clock helper tests (extend `__tests__/battles.test.ts` or a shared helper) for the shared rule, used by both ordinary sets and max-reps:
   - no idle clock, and no end, before the first counted rep, including a long pause after Go
-  - after a counted rep, no countdown and no end during the 3-second quiet period
-  - the countdown shows `Ends in 5…` through `Ends in 1…` in the 5 seconds after that
+  - after a counted rep, no warning and no end during the 3-second quiet period
+  - after that, `Countdown` is shown with `total={5}` and `value` from 5 to 1
   - the set ends when the countdown reaches 0 (8 seconds after the last counted rep)
-  - a counted rep in the quiet period or during the countdown cancels the warning and restarts the quiet period
+  - a counted rep in the quiet period or during the countdown dismisses the warning at once, restores the live counter, and restarts the quiet period
   - a shallow detected rep does not start the clock and does not reset it
 - Timed attempts still end at the duration and never use the shared idle rule. Max-reps still ends at `max_reps_cap_s`.
 - `parseAppSettings` accepts integers from 1 to 60 for both new keys, falls back to 3 and 5 when a value is missing or out of range, and no longer exposes `maxRepsIdleEndS`. A leftover `max_reps_idle_end_s` in an old `async_battle_defaults` payload is ignored.
 - `HistoryStore` still skips 0-detected-rep records. Solo `skipReason` is still `'no reps'`. Challenge 0-rep uploads are unchanged.
 - Idle auto-end keeps `endReason: 'user'`. If tilt trips first, the record is `'tilt'`.
-- `countingTitle` shows `Ends in N…` on an ordinary set only during the countdown, and shows the elapsed clock before that.
+- The set bar keeps the elapsed clock on ordinary sets, and the duration clock on timed attempts, while the idle `Countdown` is up. Max-reps no longer uses the title-bar `Ends in N…` line.
 - Existing counting parity and `validateBattleSet` end-reason tests stay green. No new server counting cases, because counting does not change.
 
-Device cases once a preview is available, in Pushup Dev: leave the phone flat after the last counted rep and confirm the 3-second quiet period, the 5-second countdown, and the save; do a slow set with counted-rep gaps under 8 seconds and confirm it is not cut off; do a shallow-only pause and confirm the clock does not start; pick the phone up during the countdown and confirm the phone-moved screen; start a max-reps attempt and confirm the same 3-plus-5 rule, and that a timed attempt is unchanged. Do not start an EAS build for this work.
+Device cases once a preview is available, in Pushup Dev: leave the phone flat after the last counted rep and confirm the 3-second quiet period, the 5-to-1 ring countdown (sweep and roll matching Get ready), and the save; do a slow set with counted-rep gaps under 8 seconds and confirm it is not cut off; do a shallow-only pause and confirm the clock does not start; pick the phone up during the countdown and confirm the phone-moved screen; start a max-reps attempt and confirm the same 3-plus-5 rule, and that a timed attempt is unchanged. Do not start an EAS build for this work.
 
 ## Rollout and migration
 
@@ -226,10 +235,10 @@ Proved against current tests on `origin/dev` (`a0662ab`): `__tests__/battles.tes
 
 Sunny answered the open questions on 2026-11-30, and then chose to share the new rule with max-reps and retire `max_reps_idle_end_s`.
 
-1. **Timing.** After 3 seconds with no counted push-up, show a warning that counts down for 5 seconds (`Ends in 5…` through `Ends in 1…`). When the countdown reaches 0, end the set through the existing **End set** path. Total idle is 8 seconds.
+1. **Timing.** After 3 seconds with no counted push-up, show a 5-second warning, then end the set through the existing **End set** path. Total idle is 8 seconds. The warning is the big Get ready `Countdown`, not a title-bar line. See decision 4.
 2. **Start.** The clock does not run until the first counted rep. A set does not auto-end while the person is getting into position.
 3. **What resets the clock.** Only counted reps. Shallow detected reps do not start or reset it.
-4. **Countdown.** Yes. Reuse the existing max-reps `Ends in N…` line and styling.
+4. **Countdown.** Yes, and it has to be obvious. A first design reused the max-reps `Ends in N…` title line. After reviewing those mockups, Sunny asked for a big countdown with the same animation as the 3-2-1 Get ready timer. The warning is `Countdown` (the 250 pt ring and rolling 160 pt digit). The title-bar `Ends in N…` line is not used for idle, including on max-reps attempts.
 5. **Zero-rep sets.** An ordinary set with no counted reps is discarded with no summary. Under decision 2, an idle auto-end always has a counted rep, so it is saved. Challenge attempts with no counted reps are still uploaded, because they use the attempt.
 6. **`endReason`.** Keep `'user'`, recorded the same way as **End set**.
 7. **Settings keys.** Use two top-level `app_settings` keys, with bundled fallbacks: `set_idle_warn_after_s` = 3 and `set_idle_countdown_s` = 5. Max-reps challenges use this same rule. Retire `max_reps_idle_end_s` (15). Do not leave a dead key or a code path that still reads it. `max_reps_cap_s` stays.
@@ -246,7 +255,8 @@ None.
 | 2026-11-30 | After 3 seconds with no counted push-up, show a 5-second `Ends in N…` countdown, then end the set. Total idle is 8 seconds. | Sunny |
 | 2026-11-30 | The idle clock starts only after the first counted rep, not at Go. | Sunny |
 | 2026-11-30 | Only counted reps start or reset the clock. Shallow detected reps do not. | Sunny |
-| 2026-11-30 | Show the existing `Ends in N…` countdown line. | Sunny |
+| 2026-11-30 | Show the existing `Ends in N…` countdown line. **Superseded the same day:** the warning is the big Get ready `Countdown`, after Sunny said the title line was not obvious enough. | Sunny |
+| 2026-11-30 | The idle warning is the existing `Countdown` component (250 pt sweep ring, 160 pt `RollingNumber`, 1000 ms linear sweep, 180 ms roll), counting from 5 to 1 in the center of the set screen. A counted rep dismisses it at once. The set bar keeps the elapsed time. | Sunny |
 | 2026-11-30 | An ordinary set with no counted reps is discarded with no summary. Idle auto-end does not hit this path, because the clock starts after the first counted rep. Challenge 0-rep uploads stay. | Sunny |
 | 2026-11-30 | Idle auto-end uses `endReason: 'user'`, the same as **End set**. | Sunny |
 | 2026-11-30 | Store the rule as `set_idle_warn_after_s` (3) and `set_idle_countdown_s` (5). Max-reps uses the same keys. Retire `max_reps_idle_end_s`. Timed challenges and `max_reps_cap_s` are unchanged. Open challenges are not grandfathered onto the old 15-second rule. | Sunny |

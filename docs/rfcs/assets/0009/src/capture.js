@@ -5,7 +5,8 @@
 // From the repo root, after `npm --prefix tools/preview run build`:
 //   PREVIEW_CHROME=/usr/bin/google-chrome node docs/rfcs/assets/0009/src/capture.js
 //
-// MODE=current  current Home and Friends (no incoming requests)
+// MODE=current  current Home and Friends (no incoming requests),
+//               plus mockup-today-no-requests.png from the same Today shot
 // MODE=mockup   proposed frames (requires the local, uncommitted Today patch)
 // MODE=all      both (default)
 
@@ -120,6 +121,10 @@ async function captureTodayAndFriends({ rpc, mockup, todayName, friendsName, scr
     await ctx.waitFor('Start a set');
     const todayRaw = await ctx.shot('today');
     quantize(todayRaw, path.join(OUT, todayName), mockup ? 'MOCKUP' : 'CURRENT');
+    if (!mockup && todayName === 'current-today.png') {
+      // Same Today pixels, MOCKUP label: the empty-state frame equals current Today.
+      quantize(todayRaw, path.join(OUT, 'mockup-today-no-requests.png'), 'MOCKUP');
+    }
 
     await ctx.tap('Compete', { last: true, wait: 1500 });
     await ctx.tap('Friends', { label: true, wait: 1500 });

@@ -13,7 +13,7 @@ owner: "Jack Roseman"
 
 ## Summary
 
-Show incoming friend requests on Today, in their own section, separate from Your turn. Hide the section when there are none. Reuse the same list on the Friends screen.
+Show incoming friend requests on Today, in their own section, separate from Your turn. When there are none, Today and Friends render no Friend requests section: no header, no empty copy, and no leftover spacing. Today is then identical to today's Home. Reuse the same list on the Friends screen.
 
 The list comes from a new `my_incoming_friend_requests` RPC. The database decides who is visible and in what order. The app only renders the rows it gets. Accept and ignore keep using `respond_friend_request`.
 
@@ -36,7 +36,7 @@ Incoming requests exist today only under Compete, then the people icon, then a R
 **Goals**
 
 - Incoming friend requests are visible on Today without opening Compete or Friends.
-- The section is hidden when the viewer has no incoming requests.
+- When the viewer has no incoming requests, Today and Friends render no Friend requests section: no header, no empty copy, and no leftover spacing. Today's layout is then identical to today's Home.
 - Today and Friends use the same request rows, copy, and actions.
 - Visibility, membership, and sort order come from the database.
 
@@ -52,7 +52,7 @@ Incoming requests exist today only under Compete, then the people icon, then a R
 
 The frames below were rendered from the real React Native screens in `tools/preview` at commit `084f168` (`TodayScreen.tsx`, `YourTurnList.tsx`, `FriendsScreen.tsx`, `ListGroup.tsx`, `Avatar.tsx`, `Button.tsx`, `tokens.ts`). Challenge, league, progress, and friend rows are Jack's staging data, queried read-only on 2026-12-01 at 7:53 AM America/New_York. Staging had no pending requests for him at that time, so the after frames add incoming rows for three staging profiles who were not his friends: Melissa Trout, Meghan Roseman, and Sam Epstein. The long-name frame lengthens Meghan's display name to show truncation. It is an edge case, not a staging profile.
 
-Current frames are labeled CURRENT. Proposed frames are labeled MOCKUP. The only differences in the MOCKUP frames are the new Friend requests section and, on Friends, the section title change from Requests to Friend requests.
+Current frames are labeled CURRENT. Proposed frames are labeled MOCKUP. In frames that show requests, the only differences from today are the new Friend requests section and, on Friends, the section title change from Requests to Friend requests. The Today, no requests mockup is the same render as the current Today frame. Only the label is different.
 
 ### Current Home and Friends
 
@@ -71,6 +71,16 @@ What you see in that frame, from Jack's staging data:
 Requests live only on the Friends screen, and only when at least one is pending. In this staging snapshot there are none, so Friends opens on the search field and Friends · 9.
 
 ![CURRENT: Friends with a search field, Friends · 9, and Invite with a link. There is no Requests section.](assets/0009/current-friends.png)
+
+### Proposed Home, no requests
+
+When `my_incoming_friend_requests` returns no rows, Today does not render a Friend requests section at all. There is no section header, no empty copy such as "No friend requests", and no leftover spacing. The league card stays directly under Start a set, with the same first-card gap it has today. The rest of the screen is unchanged: hero, Start a set, Your turn, and the week strip sit where they do now.
+
+![MOCKUP: Today, no requests. Same layout as current Today: 0 of 50, Start a set, the league card, then Your turn. No Friend requests header, empty copy, or extra gap.](assets/0009/mockup-today-no-requests.png)
+
+This frame is the same render as the current Today frame above. The phone UI is identical. Only the label is MOCKUP instead of CURRENT.
+
+Friends follows the same rule. When there are no incoming requests, Friends does not render a Friend requests section: no header, no empty copy, and no extra gap. Search, the friends list, and Invite with a link stay where they are today. The current Friends frame already shows that.
 
 ### Proposed Home, one request
 
@@ -96,10 +106,6 @@ The name uses one line with tail ellipsis. The @username stays on the line below
 
 What changed from today: one incoming row whose display name is longer than the column, so the title ellipsizes. The username is still `@megs`. This lengthened name is only for the edge case. It is not a current staging profile.
 
-### Hidden when empty
-
-If the RPC returns no rows, Today does not render the header, the list, or an empty state. That is the current Home frame above. The same rule already applies to Requests on Friends.
-
 ### Accept and ignore
 
 Add calls `respond_friend_request` with accept true, the same as the Add button on Friends today. Tapping the row, not the button, opens the existing iOS action sheet: Add friend, Ignore, and Cancel. Ignore is destructive and calls `respond_friend_request` with accept false, which deletes the pending row. Android uses the same three actions in an `Alert`.
@@ -108,7 +114,7 @@ There is no second visible Ignore button on the row. Two side-by-side buttons wo
 
 ### After you accept
 
-The accepted row leaves the Friend requests list on the next refresh. You stay on Today. If any requests remain, the section stays with those rows. If that was the last request, the section disappears and Today looks like the current Home frame.
+The accepted row leaves the Friend requests list on the next refresh. You stay on Today. If any requests remain, the section stays with those rows. If that was the last request, the section disappears. Today is then identical to the Today, no requests mockup and to today's Home: no header, no empty copy, and no leftover spacing.
 
 ![MOCKUP: Today after accepting Melissa's request. Friend requests now lists Meghan Roseman and Sam Epstein.](assets/0009/mockup-today-after-accept.png)
 
@@ -122,7 +128,7 @@ What changed from today's Friends screen: the Friend requests section is present
 
 ### Friends screen, shared list
 
-Friends already has this list. This RFC extracts it as a shared component and points both screens at `my_incoming_friend_requests`. Friends shows every incoming row, with no cap and no See all. The title becomes Friend requests, so the two screens match.
+Friends already has this list. This RFC extracts it as a shared component and points both screens at `my_incoming_friend_requests`. Friends shows every incoming row, with no cap and no See all. The title becomes Friend requests, so the two screens match. When the RPC returns no rows, Friends hides the section the same way Today does: no header, no empty copy, and no leftover spacing.
 
 ![MOCKUP: Friends with one incoming request from Melissa Trout, then Friends · 9.](assets/0009/mockup-friends-one.png)
 
@@ -131,7 +137,7 @@ Friends already has this list. This RFC extracts it as a shared component and po
 ## Proposal
 
 1. Add a Friend requests section on Today, under Start a set (and under the notification opt-in banner when that banner is visible), and above the league card and Your turn. When there is no league card, the section still sits above Your turn or the Challenge a friend card.
-2. Hide the section when `my_incoming_friend_requests` returns no rows.
+2. When `my_incoming_friend_requests` returns no rows, render nothing for this section on Today and on Friends: no header, no empty copy, and no leftover spacing. Today's layout is then identical to today's Home.
 3. Each row is a `ListRow`: `Avatar` of the display name, title `personName`, subtitle `@username`, trailing small Add button. Tapping the row opens the existing Add friend / Ignore / Cancel sheet.
 4. Today caps the list at three and shows See all when the RPC returns more than three. See all opens Friends. Friends renders the full list with no cap.
 5. Sort is newest first, from the RPC, by `friendships.created_at` descending.
@@ -163,7 +169,7 @@ Follow the testing philosophy in [docs/developer-guide.md](../developer-guide.md
 - After the recipient ignores, the RPC is empty for that person, and they are not friends.
 - Another authenticated user does not see the viewer's incoming rows.
 
-On the client, test that the shared list hides when the RPC returns `[]`, shows at most three rows on Today with See all only when there are more than three, ellipsizes a long display name without hiding Add, and that Your turn still renders only `my_open_challenges` rows.
+On the client, test that when the RPC returns `[]`, Today and Friends render no Friend requests header, no empty copy, and no extra gap, so Today matches the current Home layout. Also test that the list shows at most three rows on Today with See all only when there are more than three, ellipsizes a long display name without hiding Add, and that Your turn still renders only `my_open_challenges` rows.
 
 ## Rollout and migration
 
@@ -204,4 +210,4 @@ On the client, test that the shared list hides when the RPC returns `[]`, shows 
 
 | Date | Decision | By |
 | --- | --- | --- |
-|  |  |  |
+| 2026-12-01 | With zero incoming requests, Today and Friends render no Friend requests section: no header, no empty copy, and no leftover spacing. Today's empty Home is identical to today's Home. | Jack |

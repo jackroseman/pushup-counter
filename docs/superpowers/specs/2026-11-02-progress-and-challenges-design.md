@@ -1,6 +1,8 @@
 # Progress, goals, league, and challenges
 
-> Status: **design for review**. This PR is the spec only. It does not add screens, SQL, or migrations.
+> Status: **historical design**. The Improvement league board and its notifications were removed in issue #124 (November 2026). The weekly friends league now ranks by this week's total reps only. The rest of this document describes the original two-board design.
+>
+> This PR was the spec only. It did not add screens, SQL, or migrations.
 >
 > Grounded in the migrations on `dev` through `20261102130946_claim_finished_set.sql` (PR #11), the app in `src/`, and `docs/battles/`. The live schema is the migrations. `docs/battles/schema.sql` is an older draft and is not the source of truth.
 >

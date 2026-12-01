@@ -122,17 +122,17 @@ This is the per-set push. It must not fire on every set, and it must only name a
 
 ## League pass
 
-- **Trigger:** A friend passes you this week on total or on improvement. If they pass on both in the same event, only the total ping is sent; improvement is its own ping when it happens alone.
-- **Recipient:** The person who was passed, if pass pings are on. Not sent for a historical lead from before prefs existed.
-- **Copy:** League. `{name} passed you this week, {theirs} to your {yours}.` On the improvement board: `{name} passed you this week on improvement, {theirs} to your {yours}.`
+- **Trigger:** A friend passes you this week on total reps. Not sent for a historical lead from before prefs existed.
+- **Recipient:** The person who was passed, if pass pings are on.
+- **Copy:** League. `{name} passed you this week, {theirs} to your {yours}.`
 - **Tap:** League.
-- **Frequency:** Once per pass on a given board. Waits for quiet hours.
+- **Frequency:** Once per friend per your local week. Waits for quiet hours.
 
 ## Weekly recap
 
 - **Trigger:** Sunday at the person's recap time, if weekly recap is on and they had reps that week.
 - **Recipient:** That person.
-- **Copy:** Your week. `{n} push-ups`, plus goal days and ranks when they have friends and a scheduled goal. If they took the total crown, that is appended.
+- **Copy:** Your week. `{n} push-ups`, plus `{hit}/{scheduled} goal days` when they had a scheduled goal. No league rank or crown line.
 - **Tap:** League.
 - **Frequency:** Once per ISO week. Waits for quiet hours.
 

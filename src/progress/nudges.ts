@@ -254,36 +254,13 @@ export function nextLocalReminder(input: {
   return null;
 }
 
-export interface WeekRanks {
-  total: number;
-  improvement: number;
-  friends: boolean;
-}
-
 export interface WeekCardModel {
   title: string;
   weekStart: string;
   reps: number;
   goalDaysHit: number;
   goalDaysScheduled: number;
-  ranks: string | null;
   destination: 'league' | 'progress';
-}
-
-export function parseRecapRanks(raw: unknown): WeekRanks | null {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const row = raw as Record<string, unknown>;
-  const total = typeof row.totalRank === 'number' ? row.totalRank : Number(row.totalRank);
-  const improvement = typeof row.improvementRank === 'number' ? row.improvementRank : Number(row.improvementRank);
-  if (!Number.isInteger(total) || total < 1 || !Number.isInteger(improvement) || improvement < 1) return null;
-  if (typeof row.friends !== 'boolean') return null;
-  return { total, improvement, friends: row.friends };
-}
-
-function ordinal(n: number): string {
-  const s = ['th', 'st', 'nd', 'rd'];
-  const v = n % 100;
-  return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`;
 }
 
 export function weekCard(input: {
@@ -292,7 +269,6 @@ export function weekCard(input: {
   workouts: readonly Workout[];
   enrollments: readonly GoalEnrollment[];
   signedIn: boolean;
-  ranks: WeekRanks | null;
 }): WeekCardModel | null {
   const clock = localClock(input.now, input.timeZone);
   const weekday = isoWeekday(clock.date);
@@ -317,17 +293,12 @@ export function weekCard(input: {
     goalDaysScheduled += 1;
     if (date <= clock.date && (byDay.get(date) ?? 0) >= goal.target) goalDaysHit += 1;
   }
-  const ranks =
-    input.signedIn && input.ranks?.friends
-      ? `${ordinal(input.ranks.total)} on total, ${ordinal(input.ranks.improvement)} on improvement`
-      : null;
   return {
     title: weekday === 1 ? 'Last week' : 'This week',
     weekStart: start,
     reps,
     goalDaysHit,
     goalDaysScheduled,
-    ranks,
     destination: input.signedIn ? 'league' : 'progress',
   };
 }

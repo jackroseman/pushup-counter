@@ -69,7 +69,9 @@ export function parseLeague(raw: unknown): LeagueBoard | null {
   if (typeof doc.weekStart !== 'string' || !DATE.test(doc.weekStart)) return null;
   if (typeof doc.weekEnd !== 'string' || !DATE.test(doc.weekEnd)) return null;
   if (typeof doc.timeZone !== 'string' || doc.timeZone.length === 0) return null;
-  if (!Array.isArray(doc.total) || !Array.isArray(doc.improvement)) return null;
+  if (!Array.isArray(doc.total)) return null;
+  // Older builds require this key. New servers still send []. A missing key is fine for this build.
+  if (doc.improvement !== undefined && !Array.isArray(doc.improvement)) return null;
   if ('sets' in doc || 'clientSetId' in doc) return null;
   const total: LeagueTotalRow[] = [];
   for (const item of doc.total) {
@@ -82,7 +84,7 @@ export function parseLeague(raw: unknown): LeagueBoard | null {
     total.push({ ...who, reps, rank, crownedLastWeek: row.crownedLastWeek });
   }
   const improvement: LeagueImprovementRow[] = [];
-  for (const item of doc.improvement) {
+  for (const item of Array.isArray(doc.improvement) ? doc.improvement : []) {
     if (!item || typeof item !== 'object') return null;
     const row = item as Record<string, unknown>;
     const who = person(row);

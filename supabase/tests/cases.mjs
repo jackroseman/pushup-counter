@@ -505,12 +505,12 @@ const leagueName = (rows, username) => rows.find((row) => row.username === usern
 const monday = (iso) => new Date(`${iso}T00:00:00Z`).getUTCDay() === 1;
 
 steps.push(
-  ['league: settings publish the grace, the weights, and the visibility value', `select key, value from app_settings where key in ('upload_grace_s', 'league_improvement_weights', 'friends_visibility') order by key;`],
+  ['league: settings publish the grace and the visibility value', `select key, value from app_settings where key in ('upload_grace_s', 'league_improvement_weights', 'friends_visibility') order by key;`],
   ['league: anon cannot call my_league (expect ERR)', `set role anon; select my_league(); reset role;`],
   ['league: a user without a username cannot call it (expect ERR)', `insert into auth.users values ('${LX}'); ${as(LX)} select my_league(); reset role;`],
   ['league: one person has no crown', `insert into auth.users values ('${LA}'),('${LB}'),('${LC}'); ${as(LA)} insert into profiles(id, username, time_zone) values ('${LA}', 'leaguea', 'UTC'); select my_league() as my_league; reset role;`],
   ['league: a zero tie shares the crown and a pending friend stays off', `${as(LB)} insert into profiles(id, username, time_zone) values ('${LB}', 'leagueb', 'UTC'); reset role; ${as(LC)} insert into profiles(id, username, time_zone) values ('${LC}', 'leaguec', 'UTC'); reset role; ${as(LA)} select send_friend_request('leagueb'); reset role; ${as(LB)} select respond_friend_request('${LA}', true); reset role; ${as(LA)} select send_friend_request('leaguec'); reset role; ${as(LB)} select count(*)::int as n from sets where user_id='${LA}' and challenge_id is null; reset role; ${as(LA)} select my_league() as my_league; reset role;`],
-  ['league: total and improvement crown different people', `
+  ["league: ranks by this week's total reps only", `
     insert into goal_enrollments (user_id, custom_daily_reps, started_on, recorded_time_zone)
     values ('${LA}', 10, (now() at time zone 'UTC')::date - 100, 'UTC');
     insert into goal_enrollments (user_id, program_id, started_on, recorded_time_zone)
@@ -539,7 +539,7 @@ steps.push(
 );
 
 Object.assign(checks, {
-  'league: settings publish the grace, the weights, and the visibility value': (r) => {
+  'league: settings publish the grace and the visibility value': (r) => {
     const decode = (value) => {
       if (typeof value !== 'string') return value;
       try { return JSON.parse(value); } catch { return value; }
@@ -547,7 +547,7 @@ Object.assign(checks, {
     const rows = Object.fromEntries(r[0].map((row) => [row.key, decode(row.value)]));
     ok(rows.friends_visibility === 'league_and_challenge_results', 'visibility ' + JSON.stringify(rows.friends_visibility));
     ok(Number(rows.upload_grace_s) === 900, 'grace ' + JSON.stringify(rows.upload_grace_s));
-    ok(Number(rows.league_improvement_weights.per_goal_day) === 20 && Number(rows.league_improvement_weights.baseline_min_weeks) === 3, 'weights');
+    ok(!('league_improvement_weights' in rows), 'weights leftover ' + JSON.stringify(rows));
   },
   'league: one person has no crown': (r) => {
     const doc = leagueDoc(r);
@@ -555,46 +555,34 @@ Object.assign(checks, {
     const end = new Date(`${doc.weekStart}T00:00:00Z`);
     end.setUTCDate(end.getUTCDate() + 7);
     ok(doc.weekEnd === end.toISOString().slice(0, 10), 'end ' + doc.weekEnd);
-    ok(doc.total.length === 1 && doc.improvement.length === 1, 'rows');
-    ok(doc.total[0].crownedLastWeek === false && doc.improvement[0].crownedLastWeek === false, 'crown');
-    ok(doc.improvement[0].baselineWeeks === 0 && doc.improvement[0].usual == null, 'baseline ' + JSON.stringify(doc.improvement[0]));
+    ok(doc.total.length === 1 && Array.isArray(doc.improvement) && doc.improvement.length === 0, 'rows ' + JSON.stringify(doc.improvement));
+    ok(doc.total[0].crownedLastWeek === false, 'crown');
     ok(!JSON.stringify(doc).includes('clientSetId'), 'set leak');
   },
   'league: a zero tie shares the crown and a pending friend stays off': (r) => {
     const leak = r.map((set) => set[0]).find((row) => row && Object.prototype.hasOwnProperty.call(row, 'n'));
     ok(leak && Number(leak.n) === 0, 'solo sets leaked ' + JSON.stringify(leak));
     const doc = leagueDoc(r);
-    ok(doc.total.length === 2 && doc.improvement.length === 2, 'board ' + doc.total.length);
+    ok(doc.total.length === 2 && Array.isArray(doc.improvement) && doc.improvement.length === 0, 'board ' + JSON.stringify(doc));
     ok(doc.total.every((row) => row.crownedLastWeek && row.reps === 0), 'total crown ' + JSON.stringify(doc.total));
-    ok(doc.improvement.every((row) => row.crownedLastWeek && row.points === 0), 'imp crown');
     ok(!JSON.stringify(doc).includes('leaguec'), 'pending ' + JSON.stringify(doc.total));
   },
-  'league: total and improvement crown different people': (r) => {
+  "league: ranks by this week's total reps only": (r) => {
     const row = r.map((set) => set[0]).reverse().find((x) => x && x.my_league != null);
     ok(Number(row.life) === 290, 'history kept the late set ' + row.life);
     const doc = leagueDoc(r);
     const totalA = leagueName(doc.total, 'leaguea');
     const totalB = leagueName(doc.total, 'leagueb');
-    const impA = leagueName(doc.improvement, 'leaguea');
-    const impB = leagueName(doc.improvement, 'leagueb');
-    const sunday = new Date().getUTCDay() === 0;
-    const hitB = sunday ? 0 : 1;
     ok(Number(totalA.reps) === 50 && Number(totalB.reps) === 80, 'reps ' + JSON.stringify({ a: totalA.reps, b: totalB.reps }));
     ok(Number(totalB.rank) === 1 && Number(totalA.rank) === 2, 'total rank');
     ok(totalA.crownedLastWeek === true && totalB.crownedLastWeek === false, 'total crown follows last week');
-    ok(Number(impA.goalDaysScheduled) === 7 && Number(impB.goalDaysScheduled) === 6, 'scheduled ' + JSON.stringify({ a: impA.goalDaysScheduled, b: impB.goalDaysScheduled }));
-    ok(Number(impA.goalDaysHit) === 1 && Number(impB.goalDaysHit) === hitB, 'hit ' + JSON.stringify({ a: impA.goalDaysHit, b: impB.goalDaysHit, sunday }));
-    ok(Number(impA.usual) === 20 && Number(impB.usual) === 80, 'usual ' + JSON.stringify({ a: impA.usual, b: impB.usual }));
-    ok(Number(impA.baselineWeeks) === 3 && Number(impB.baselineWeeks) === 3, 'baseline');
-    ok(Number(impA.points) === 50 && Number(impB.points) === hitB * 20, 'points ' + JSON.stringify({ a: impA.points, b: impB.points }));
-    ok(Number(impA.rank) === 1 && Number(impB.rank) === 2, 'imp rank');
-    ok(impB.crownedLastWeek === true && impA.crownedLastWeek === false, 'imp crown follows last week');
+    ok(Array.isArray(doc.improvement) && doc.improvement.length === 0, 'no improvement board ' + JSON.stringify(doc.improvement));
     ok(!JSON.stringify(doc).includes('lg-'), 'no set ids');
   },
   'league: removing a friend drops them and the crown': (r) => {
     const doc = leagueDoc(r);
     ok(doc.total.length === 1 && doc.total[0].username === 'leaguea', 'left ' + JSON.stringify(doc.total));
-    ok(doc.total[0].crownedLastWeek === false && doc.improvement[0].crownedLastWeek === false, 'crown gone');
+    ok(doc.total[0].crownedLastWeek === false && Array.isArray(doc.improvement) && doc.improvement.length === 0, 'crown gone');
     ok(!JSON.stringify(doc).includes('leagueb'), 'still listed');
   },
 });
@@ -863,7 +851,7 @@ steps.push(
     select count(*)::int as cleo from private.notification_outbox where kind = 'daily_nudge' and user_id = '${NC}';
     select count(*)::int as nina from private.notification_outbox where kind = 'daily_nudge' and user_id = '${NA}';
   `],
-  ['slice7: a pass on both boards sends only total, and improvement is its own ping', `
+  ['slice7: a total pass pings, and an improvement-only lead does not', `
     ${solo('nudge-na', 5, NA)}
     ${solo('nudge-nb', 12, NB)}
     ${solo('nudge-nc', 4, NC)}
@@ -871,13 +859,13 @@ steps.push(
     select public.finalize_challenges();
     select actor_id::text = '${NB}' as nate, dedupe_key like 'total:%' as total_key
       from private.notification_outbox where kind = 'pass_ping' and user_id = '${NA}' and actor_id = '${NB}';
-    select actor_id::text = '${NC}' as cleo, dedupe_key like 'improvement:%' as imp_key
-      from private.notification_outbox where kind = 'pass_ping' and user_id = '${NA}' and actor_id = '${NC}';
+    select count(*)::int as cleo from private.notification_outbox where kind = 'pass_ping' and user_id = '${NA}' and actor_id = '${NC}';
     select count(*)::int as n from private.notification_outbox where kind = 'pass_ping' and user_id = '${NA}';
+    select count(*)::int as imp from private.notification_outbox where dedupe_key like 'improvement:%';
   `],
   ['slice7: the pass board matches my_league', `
     ${as(NA)} select my_league() as my_league; reset role;
-    select user_id::text = '${NA}' as me, reps, points from private.league_board('${NA}', now()) where user_id = '${NA}';
+    select user_id::text = '${NA}' as me, reps from private.league_board('${NA}', now()) where user_id = '${NA}';
   `],
   ['slice7: Sunday recap is once per week and names the week', `
     select dedupe_key = (
@@ -885,6 +873,12 @@ steps.push(
     )::text as week_key
     from private.notification_outbox where kind = 'weekly_recap' and user_id = '${ND}';
     select count(*)::int as n from private.notification_outbox where kind = 'weekly_recap' and user_id = '${ND}';
+  `],
+  ['slice7: recap facts are reps and goal days only', `
+    select private.recap_facts(
+      '${ND}',
+      ((now() at time zone 'UTC')::date - (extract(isodow from (now() at time zone 'UTC')::date)::int - 1))::text
+    ) as recap;
   `],
   ['slice7: a window challenge stays quiet for an outsider or a small opening set', `
     ${as(NA)} ${create('nwin', customWin(setWinA), [NB])} reset role;
@@ -996,25 +990,35 @@ Object.assign(checks, {
   'slice7: no token and no goal means no server daily reminder': (r) => {
     ok(r[0][0].cleo === 0 && r[1][0].nina === 0, JSON.stringify(r));
   },
-  'slice7: a pass on both boards sends only total, and improvement is its own ping': (r) => {
+  'slice7: a total pass pings, and an improvement-only lead does not': (r) => {
     const nate = r.find((set) => set[0] && 'nate' in set[0])[0];
     const cleo = r.find((set) => set[0] && 'cleo' in set[0])[0];
-    const n = r.find((set) => set[0] && 'n' in set[0] && !('nate' in set[0]))[0];
+    const n = r.find((set) => set[0] && 'n' in set[0] && !('nate' in set[0]) && !('cleo' in set[0]))[0];
+    const imp = r.find((set) => set[0] && 'imp' in set[0])[0];
     ok(nate.nate === true && nate.total_key === true, 'total ' + JSON.stringify(nate));
-    ok(cleo.cleo === true && cleo.imp_key === true, 'improvement ' + JSON.stringify(cleo));
-    ok(n.n === 2, 'count ' + JSON.stringify(n));
+    ok(cleo.cleo === 0, 'no improvement-only ping ' + JSON.stringify(cleo));
+    ok(n.n === 1, 'count ' + JSON.stringify(n));
+    ok(imp.imp === 0, 'no improvement keys ' + JSON.stringify(imp));
   },
   'slice7: the pass board matches my_league': (r) => {
     const doc = leagueDoc(r);
     const nina = doc.total.find((row) => row.userId === NA);
-    const ninaImp = doc.improvement.find((row) => row.userId === NA);
     const board = r.map((set) => set[0]).reverse().find((row) => row && row.me != null);
     ok(Number(nina.reps) === Number(board.reps), 'reps ' + JSON.stringify({ nina, board }));
-    ok(Number(ninaImp.points) === Number(board.points), 'points ' + JSON.stringify({ ninaImp, board }));
+    ok(Array.isArray(doc.improvement) && doc.improvement.length === 0, 'empty improvement ' + JSON.stringify(doc.improvement));
   },
   'slice7: Sunday recap is once per week and names the week': (r) => {
     ok(r[0][0].week_key === true, 'key ' + JSON.stringify(r[0]));
     ok(r[1][0].n === 1, 'count ' + JSON.stringify(r[1]));
+  },
+  'slice7: recap facts are reps and goal days only': (r) => {
+    const raw = r.map((set) => set[0]).reverse().find((row) => row && row.recap != null).recap;
+    const recap = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    const keys = Object.keys(recap).sort();
+    ok(keys.join(',') === 'goalDaysHit,goalDaysScheduled,reps', 'keys ' + JSON.stringify(recap));
+    ok(Number.isInteger(Number(recap.reps)) && Number(recap.reps) >= 0, 'reps ' + JSON.stringify(recap));
+    ok(Number.isInteger(Number(recap.goalDaysHit)) && Number.isInteger(Number(recap.goalDaysScheduled)), 'goals ' + JSON.stringify(recap));
+    ok(!('improvementRank' in recap) && !('totalRank' in recap) && !('totalCrown' in recap) && !('friends' in recap), 'ranks leftover ' + JSON.stringify(recap));
   },
   'slice7: a window challenge stays quiet for an outsider or a small opening set': (r) => {
     const row = r[r.length - 1][0];
@@ -1031,8 +1035,8 @@ Object.assign(checks, {
   'slice7: ranks are only the caller aggregate': (r) => {
     const nina = typeof r[0][0].ranks === 'string' ? JSON.parse(r[0][0].ranks) : r[0][0].ranks;
     const cleo = typeof r[1][0].ranks === 'string' ? JSON.parse(r[1][0].ranks) : r[1][0].ranks;
-    ok(nina.friends === true && nina.totalRank >= 1 && !('reps' in nina), 'nina ' + JSON.stringify(nina));
-    ok(cleo.friends === true && !('userId' in cleo), 'cleo ' + JSON.stringify(cleo));
+    ok(nina.friends === true && nina.totalRank >= 1 && !('reps' in nina) && !('improvementRank' in nina), 'nina ' + JSON.stringify(nina));
+    ok(cleo.friends === true && !('userId' in cleo) && !('improvementRank' in cleo), 'cleo ' + JSON.stringify(cleo));
   },
   'slice7: the old claim leaves a new kind unsent, and settle records the attempt': (r) => {
     const claimed = r.find((set) => set[0] && 'claimed_nudge' in set[0])[0];

@@ -149,12 +149,7 @@ function build(now = FIXED_NOW) {
       { ...P(2), reps: 96, rank: 4, crownedLastWeek: false },
       { ...P(3), reps: 40, rank: 5, crownedLastWeek: false },
     ],
-    improvement: [
-      { ...MEP, points: 142, reps: 168, goalDaysHit: 2, goalDaysScheduled: 3, usual: 44, baselineWeeks: 4, baselineMinWeeks: 2, rank: 1, crownedLastWeek: false },
-      { ...P(0), points: 118, reps: 131, goalDaysHit: 2, goalDaysScheduled: 3, usual: 38, baselineWeeks: 3, baselineMinWeeks: 2, rank: 2, crownedLastWeek: true },
-      { ...P(1), points: 97, reps: 212, goalDaysHit: 1, goalDaysScheduled: 3, usual: 70, baselineWeeks: 4, baselineMinWeeks: 2, rank: 3, crownedLastWeek: false },
-      { ...P(2), points: 0, reps: 96, goalDaysHit: 0, goalDaysScheduled: 0, usual: null, baselineWeeks: 1, baselineMinWeeks: 2, rank: 4, crownedLastWeek: false },
-    ],
+    improvement: [],
   };
 
   // RPC my_challenges (src/battles/api.ts).

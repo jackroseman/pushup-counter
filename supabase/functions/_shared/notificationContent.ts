@@ -66,6 +66,7 @@ interface RecapFacts {
   reps?: number | null;
   goalDaysHit?: number | null;
   goalDaysScheduled?: number | null;
+  /** Present on older recap payloads; ignored in copy. */
   totalRank?: number | null;
   improvementRank?: number | null;
   totalCrown?: boolean;
@@ -224,23 +225,19 @@ export function buildNotification(n: ClaimedNotification, now: Date = new Date()
     }
     case 'pass_ping': {
       const pass = f.pass;
-      if (!pass || pass.theirs == null || pass.mine == null || pass.theirs <= pass.mine) return null;
-      const body = pass.board === 'improvement'
-        ? `${short(f.actor)} passed you this week on improvement, ${pass.theirs} to your ${pass.mine}.`
-        : `${short(f.actor)} passed you this week, ${pass.theirs} to your ${pass.mine}.`;
-      return { title: 'League', body, data: { type: n.kind, url: LEAGUE_URL } };
+      if (!pass || pass.board === 'improvement' || pass.theirs == null || pass.mine == null || pass.theirs <= pass.mine) return null;
+      return {
+        title: 'League',
+        body: `${short(f.actor)} passed you this week, ${pass.theirs} to your ${pass.mine}.`,
+        data: { type: n.kind, url: LEAGUE_URL },
+      };
     }
     case 'weekly_recap': {
       const recap = f.recap;
       if (!recap || recap.reps == null) return null;
       let body = `${recap.reps} push-ups`;
       if ((recap.goalDaysScheduled ?? 0) > 0) body += ` · ${recap.goalDaysHit ?? 0}/${recap.goalDaysScheduled} goal days`;
-      if (recap.friends && recap.totalRank && recap.improvementRank) {
-        body += ` · ${ordinal(recap.totalRank)} on total, ${ordinal(recap.improvementRank)} on improvement.`;
-      } else {
-        body += '.';
-      }
-      if (recap.totalCrown) body += ' You took the total crown.';
+      body += '.';
       return { title: 'Your week', body, data: { type: n.kind, url: LEAGUE_URL } };
     }
     case 'challenge_result': {

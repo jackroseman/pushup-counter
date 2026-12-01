@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RFC 0007 mockup</title>
+<style>
+@font-face{font-family:Inter;src:url("file:///workspace/pushup-guide-mockups/fonts/Inter.ttf") format("truetype");font-weight:100 900;font-style:normal;font-display:block}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:402px;height:874px;overflow:hidden;background:#000}
+body{font-family:Inter,sans-serif;color:#fff;-webkit-font-smoothing:antialiased;font-feature-settings:"tnum","ss01"}
+.screen{position:absolute;inset:0;background:#000}
+.sb{position:absolute;top:0;left:0;right:0;height:54px;z-index:50;display:flex;align-items:center;justify-content:space-between;padding:14px 28px 0 32px;font-weight:600;font-size:16px;color:#fff}
+.sb .time{padding-left:8px}
+.sb-icons{display:flex;align-items:center;gap:7px}
+.island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:124px;height:37px;background:#000;border-radius:20px;z-index:51;pointer-events:none}
+.home{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:140px;height:5px;border-radius:3px;background:#fff;z-index:90;opacity:.9}
+.mk{position:absolute;z-index:99;left:50%;transform:translateX(-50%);top:51px;font:600 8.5px Inter;letter-spacing:.14em;padding:2px 7px;border-radius:4px;background:rgba(255,255,255,.12);color:rgba(235,235,245,.6);white-space:nowrap}
+.content{position:absolute;top:54px;left:0;right:0;bottom:0;padding:0 20px 20px;display:flex;flex-direction:column}
+.content.summary{padding-bottom:14px}
+.navbar{height:44px;display:flex;align-items:center;justify-content:space-between;position:relative;flex:none}
+.navbar.share{justify-content:flex-end}
+.title{position:absolute;left:56px;right:56px;text-align:center;font-size:13px;line-height:18px;font-weight:500;color:rgba(235,235,245,0.60);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.circ{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.10);color:#fff;flex:none}
+.circ svg{display:block}
+.center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0}
+.count-wrap{position:relative;display:flex;align-items:center;justify-content:center}
+.count{font-size:180px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-4px;line-height:214px;margin:-24px 0;color:#fff}
+.count.layer{position:absolute;left:0;right:0;top:0;display:flex;justify-content:center;margin:0}
+.sizer{opacity:0;pointer-events:none}
+.meta{display:flex;align-items:center;gap:10px;margin-top:10px}
+.reps-label{font-size:15px;line-height:20px;font-weight:500;color:rgba(235,235,245,0.60)}
+.tobeat{font-size:13px;line-height:18px;color:rgba(235,235,245,0.60)}
+.pill{display:inline-flex;align-items:center;justify-content:center;height:28px;padding:0 10px;border-radius:999px;font-size:13px;line-height:18px;font-weight:600}
+.pill.sig{background:rgba(48,209,88,0.14);color:#30D158}
+.card{background:#111113;border-radius:16px;align-self:stretch;margin-top:26px;padding:14px 16px}
+.chart-head{display:flex;justify-content:space-between;align-items:center}
+.chart-head .k{font-size:13px;line-height:18px;font-weight:500;color:#fff}
+.chart-head .v{font-size:12px;line-height:16px;font-weight:400;color:#30D158}
+.chart{margin-top:8px;height:148px;position:relative}
+.btn{height:56px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:600;width:100%;flex:none}
+.gray{background:#1C1C1E;color:#fff}
+.primary{background:#fff;color:#000}
+.plain{background:transparent;color:rgba(235,235,245,0.60);height:48px}
+.hero{align-items:center;display:flex;flex-direction:column;margin-top:26px}
+.hero-count{font-size:150px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-0.045em;line-height:1.19;margin:-20px 0;color:#fff}
+.hero-meta{margin-top:6px;font-size:17px;line-height:22px;color:rgba(235,235,245,0.60)}
+.scroll{flex:1;min-height:0;overflow:hidden}
+.scard{background:#111113;border-radius:16px;padding:16px;margin-top:34px}
+.scard.split{margin-top:10px;padding-top:14px;padding-bottom:14px}
+.card-head{display:flex;justify-content:space-between;align-items:baseline}
+.hl{font-size:17px;line-height:22px;font-weight:600;color:#fff}
+.sub{font-size:15px;line-height:20px;color:rgba(235,235,245,0.60)}
+.sub .strong{color:#fff;font-weight:700}
+.pbar{margin-top:12px;height:6px;border-radius:3px;background:#2C2C2E;overflow:hidden}
+.pbar > i{display:block;height:100%;border-radius:3px;background:#fff}
+.line{margin-top:8px;font-size:13px;line-height:18px;color:rgba(235,235,245,0.60)}
+.split-bar{display:flex;height:8px;border-radius:4px;overflow:hidden;gap:2px}
+.split-bar i{display:block;height:100%}
+.legend{display:flex;gap:16px;margin-top:10px;font-size:13px;line-height:18px;color:rgba(235,235,245,0.60)}
+.legend b{font-weight:700;color:#fff}
+.legend b.sig{color:#30D158}
+.actions{flex:none}
+.chart-labels{position:absolute;right:0;top:8px;bottom:8px;width:36px;font-size:10px;color:rgba(235,235,245,0.4);display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;padding:0 0 2px}
+
+/* Countdown: src/ui/Countdown.tsx, size 250, stroke 4, hero 160 */
+.cd{width:250px;height:250px;position:relative;flex:none}
+.cd svg{display:block}
+.cd-center{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;overflow:visible}
+.cd-stack{position:relative}
+.cd-sizer{opacity:0;pointer-events:none}
+.cd-num{font-size:160px;font-weight:700;font-variant-numeric:tabular-nums;line-height:190px;margin:-22px 0;color:#fff;text-align:center}
+.cd-layer{position:absolute;left:0;right:0;top:0;display:flex;justify-content:center;margin:0}
+.cd-wrap{display:flex;flex-direction:column;align-items:center;flex:none}
+.cd-title{font-size:22px;line-height:28px;font-weight:700;color:#fff;text-align:center;margin-bottom:16px}
+.cd-hint{margin-top:12px;font-size:15px;line-height:20px;font-weight:400;color:rgba(235,235,245,0.60);text-align:center;max-width:300px}
+</style>
+</head>
+<body>
+<div class="screen" id="root"></div>
+<script>
+const params = new URLSearchParams(location.search);
+const mode = params.get('mode') || 'counting';
+const kind = params.get('kind') || 'ordinary'; // ordinary | challenge
+const t = Number(params.get('t') || '0'); // ms into the 5s countdown, or into the dismiss roll
+const count = Number(params.get('count') || (mode === 'dismissed' ? '18' : '17'));
+
+const TOTAL = 5;
+const SIZE = 250;
+const STROKE = 4;
+const R = (SIZE - STROKE) / 2 - 1; // 122, ringGeometry
+const C = 2 * Math.PI * R;
+const CX = SIZE / 2;
+const ROLL_MS = 180;
+const SWEEP_MS = 1000;
+const CD_FONT = 160;
+const CD_DIST = Math.round(CD_FONT * 0.13); // 21
+const LIVE_FONT = 180;
+const LIVE_DIST = Math.round(LIVE_FONT * 0.13); // 23
+
+function easeOutCubic(x) { return 1 - Math.pow(1 - x, 3); }
+function clamp01(x) { return Math.max(0, Math.min(1, x)); }
+function countdownProgress(value, total) { return total <= 0 ? 0 : clamp01(value / total); }
+function sweepTarget(value, total) { return total <= 0 ? 0 : clamp01((value - 1) / total); }
+
+/** State of the 5-1 Countdown at t ms (t=0 is the instant 5 appears). */
+function cdAt(tMs) {
+  if (tMs >= TOTAL * 1000) return { value: 1, prev: null, ring: 0, roll: 1, done: true };
+  const sec = Math.floor(tMs / 1000);
+  const within = tMs - sec * 1000;
+  const value = TOTAL - sec;
+  const from = countdownProgress(value, TOTAL);
+  const target = sweepTarget(value, TOTAL);
+  const ring = from + (target - from) * clamp01(within / SWEEP_MS);
+  const rolling = sec >= 1 && within < ROLL_MS;
+  return {
+    value,
+    prev: rolling ? value + 1 : null,
+    ring,
+    roll: rolling ? easeOutCubic(within / ROLL_MS) : 1,
+    done: false,
+  };
+}
+
+const sb = `
+  <div class="sb">
+    <div class="time">9:41</div>
+    <div class="sb-icons">
+      <svg width="19" height="12" viewBox="0 0 19 12" fill="#fff" aria-hidden="true">
+        <rect x="0" y="7" width="3" height="5" rx="0.6"/>
+        <rect x="4.5" y="5" width="3" height="7" rx="0.6"/>
+        <rect x="9" y="2.5" width="3" height="9.5" rx="0.6"/>
+        <rect x="13.5" y="0" width="3" height="12" rx="0.6"/>
+      </svg>
+      <svg width="17" height="12" viewBox="0 0 17 12" fill="#fff" aria-hidden="true">
+        <path d="M8.5 11.2a1.15 1.15 0 1 0 0-2.3 1.15 1.15 0 0 0 0 2.3Zm-3.1-3.05a4.4 4.4 0 0 1 6.2 0l-1.05 1.05a2.9 2.9 0 0 0-4.1 0L5.4 8.15Zm-2.2-2.15A7.4 7.4 0 0 1 8.5 3.7c2.05 0 3.95.83 5.3 2.2L12.7 7.05A5.85 5.85 0 0 0 8.5 5.25c-1.6 0-3.07.65-4.13 1.7L3.2 6Zm-2.15-2.15A10.35 10.35 0 0 1 8.5.9c2.86 0 5.47 1.16 7.35 3.04L14.7 5.1A8.8 8.8 0 0 0 8.5 2.45c-2.44 0-4.66.99-6.26 2.6L1.05 3.85Z"/>
+      </svg>
+      <svg width="27" height="13" viewBox="0 0 27 13" aria-hidden="true">
+        <rect x="0.6" y="0.6" width="22" height="11.8" rx="2.6" stroke="#fff" stroke-opacity=".45" fill="none" stroke-width="1.2"/>
+        <rect x="2.1" y="2.1" width="18.2" height="8.8" rx="1.4" fill="#fff"/>
+        <path d="M24.4 4.2v4.6c1.1-.5 1.1-4.1 0-4.6Z" fill="#fff" opacity=".45"/>
+      </svg>
+    </div>
+  </div>
+  <div class="island"></div>
+  <div class="home"></div>
+  <div class="mk">MOCKUP</div>`;
+
+const close = `<div class="circ" aria-label="Close">
+  <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round">
+    <path d="M2 2l8 8M10 2L2 10"/>
+  </svg>
+</div>`;
+const speaker = `<div class="circ" aria-label="Mute voice">
+  <svg width="16" height="14" viewBox="0 0 16 14" fill="#fff">
+    <path d="M2 4.6h2.2L7.4 2v10L4.2 9.4H2A1.2 1.2 0 0 1 .8 8.2V5.8A1.2 1.2 0 0 1 2 4.6Z"/>
+    <path d="M10.1 4.3a3.2 3.2 0 0 1 0 5.4" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M12.1 2.6a5.5 5.5 0 0 1 0 8.8" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>
+  </svg>
+</div>`;
+const share = `<div class="circ" aria-label="Share">
+  <svg width="15" height="16" viewBox="0 0 15 16" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M7.5 1.5v8.2"/>
+    <path d="M4.4 4.2 7.5 1.5 10.6 4.2"/>
+    <path d="M2.2 7.4v5.6A1.5 1.5 0 0 0 3.7 14.5h7.6a1.5 1.5 0 0 0 1.5-1.5V7.4"/>
+  </svg>
+</div>`;
+
+function chart() {
+  const w = 314, h = 148;
+  const path = "M8,42 C28,42 36,42 48,58 C62,78 70,108 84,118 C96,126 106,118 118,88 C130,58 140,38 154,36 C170,34 180,52 192,82 C204,110 216,126 230,118 C242,110 250,86 262,62 C272,44 284,36 306,36";
+  return `
+    <div class="card">
+      <div class="chart-head">
+        <div class="k">Live depth</div>
+        <div class="v">Face centered</div>
+      </div>
+      <div class="chart">
+        <svg width="100%" height="148" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
+          <line x1="8" y1="36" x2="270" y2="36" stroke="rgba(255,255,255,0.10)" stroke-width="1"/>
+          <line x1="8" y1="78" x2="270" y2="78" stroke="rgba(255,255,255,0.10)" stroke-width="1" stroke-dasharray="3 5"/>
+          <line x1="8" y1="118" x2="270" y2="118" stroke="rgba(48,209,88,0.45)" stroke-width="1" stroke-dasharray="3 5"/>
+          <rect x="8" y="118" width="262" height="22" fill="rgba(48,209,88,0.10)"/>
+          <path d="${path}" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="84" cy="118" r="3.5" fill="#30D158"/>
+          <circle cx="154" cy="36" r="3.5" fill="#fff"/>
+          <circle cx="230" cy="118" r="3.5" fill="#30D158"/>
+        </svg>
+        <div class="chart-labels"><span>Top</span><span>Good</span><span>Full</span></div>
+      </div>
+    </div>`;
+}
+
+function ringSvg(progress) {
+  const filled = C * clamp01(progress);
+  return `<svg width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}" aria-hidden="true">
+    <circle cx="${CX}" cy="${CX}" r="${R}" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="${STROKE}"/>
+    ${filled > 0 ? `<circle cx="${CX}" cy="${CX}" r="${R}" fill="none" stroke="#fff" stroke-width="${STROKE}" stroke-linecap="round" stroke-dasharray="${filled} ${C}" transform="rotate(-90 ${CX} ${CX})"/>` : ''}
+  </svg>`;
+}
+
+function cdDigit(n) {
+  return `<div class="cd-num">${n}</div>`;
+}
+
+function countdown(cd) {
+  // RollingNumber when going down: dir=-1, new enters from above, old leaves downward.
+  const dir = -1;
+  const p = cd.roll;
+  const enterY = (1 - p) * dir * CD_DIST;
+  const leaveY = p * (-dir) * CD_DIST;
+  const prev = cd.prev != null ? `<div class="cd-layer" style="opacity:${1 - p};transform:translateY(${leaveY}px)">${cdDigit(cd.prev)}</div>` : '';
+  return `
+    <div class="cd" aria-label="${cd.value}">
+      ${ringSvg(cd.ring)}
+      <div class="cd-center">
+        <div class="cd-stack">
+          <div class="cd-sizer">${cdDigit(8)}</div>
+          <div class="cd-layer" style="opacity:${cd.prev != null ? p : 1};transform:translateY(${cd.prev != null ? enterY : 0}px)">${cdDigit(cd.value)}</div>
+          ${prev}
+        </div>
+      </div>
+    </div>`;
+}
+
+function liveCount(n, rollFrom, rollT) {
+  if (rollFrom == null || rollT >= 1) {
+    return `<div class="count-wrap"><div class="count">${n}</div></div>`;
+  }
+  // Count goes up: dir=1, new enters from below, old leaves upward.
+  const dir = 1;
+  const enterY = (1 - rollT) * dir * LIVE_DIST;
+  const leaveY = rollT * (-dir) * LIVE_DIST;
+  return `<div class="count-wrap">
+    <div class="count sizer">8</div>
+    <div class="count layer" style="opacity:${rollT};transform:translateY(${enterY}px)">${n}</div>
+    <div class="count layer" style="opacity:${1 - rollT};transform:translateY(${leaveY}px)">${rollFrom}</div>
+  </div>`;
+}
+
+function chrome(title, button) {
+  return `
+    ${sb}
+    <div class="content">
+      <div class="navbar">
+        ${close}
+        <div class="title">${title}</div>
+        ${speaker}
+      </div>
+      <div class="center" id="main"></div>
+      <div class="btn gray">${button}</div>
+    </div>`;
+}
+
+function meta(n, challenge) {
+  const beat = challenge ? `<div class="tobeat">· 31 to beat Brett</div>` : '';
+  return `<div class="meta">
+    <div class="reps-label"><span style="color:#fff;font-weight:700">${n}</span> reps</div>
+    <div class="pill sig">Full</div>
+    ${beat}
+  </div>`;
+}
+
+function summary() {
+  return `
+    ${sb}
+    <div class="content summary">
+      <div class="navbar share">${share}</div>
+      <div class="scroll">
+        <div class="hero">
+          <div class="hero-count">17</div>
+          <div class="hero-meta">reps · 0:50</div>
+        </div>
+        <div class="scard">
+          <div class="card-head">
+            <div class="hl">Today</div>
+            <div class="sub"><span class="strong">17</span> of 50</div>
+          </div>
+          <div class="pbar"><i style="width:34%"></i></div>
+          <div class="line">33 to go</div>
+        </div>
+        <div class="scard split">
+          <div class="split-bar">
+            <i style="flex:12;background:#30D158"></i>
+            <i style="flex:4;background:#fff"></i>
+            <i style="flex:1;background:#2C2C2E"></i>
+          </div>
+          <div class="legend">
+            <span><b class="sig">12</b> full</span>
+            <span><b>4</b> good</span>
+            <span><b>1</b> too shallow</span>
+          </div>
+        </div>
+      </div>
+      <div class="actions">
+        <div class="btn primary">Done</div>
+        <div class="btn plain">Challenge a friend</div>
+        <div class="btn plain">Set details</div>
+      </div>
+    </div>`;
+}
+
+const challenge = kind === 'challenge';
+const title = challenge ? 'Challenge · 0:42' : 'Set 3 · 0:42';
+const button = challenge ? 'Finish attempt' : 'End set';
+
+if (mode === 'summary') {
+  document.getElementById('root').innerHTML = summary();
+} else {
+  document.getElementById('root').innerHTML = chrome(title, button);
+  const main = document.getElementById('main');
+  if (mode === 'countdown') {
+    const cd = cdAt(t);
+    const heading = challenge ? 'Ending attempt' : 'Ending set';
+    main.innerHTML = `<div class="cd-wrap">
+      <div class="cd-title">${heading}</div>
+      ${countdown(cd)}
+      <div class="cd-hint">Do a push-up to keep going</div>
+    </div>${meta(17, challenge)}`;
+  } else if (mode === 'dismissed') {
+    const rollT = clamp01(t / ROLL_MS);
+    const from = t < ROLL_MS ? 17 : null;
+    main.innerHTML = `${liveCount(18, from, rollT)}${meta(18, challenge)}${chart()}`;
+  } else {
+    main.innerHTML = `${liveCount(count)}${meta(count, challenge)}${chart()}`;
+  }
+}
+</script>
+</body>
+</html>

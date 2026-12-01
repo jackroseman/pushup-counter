@@ -149,7 +149,6 @@ function build(now = FIXED_NOW) {
       { ...P(2), reps: 96, rank: 4, crownedLastWeek: false },
       { ...P(3), reps: 40, rank: 5, crownedLastWeek: false },
     ],
-    improvement: [],
   };
 
   // RPC my_challenges (src/battles/api.ts).

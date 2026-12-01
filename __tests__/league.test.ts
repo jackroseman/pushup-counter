@@ -16,7 +16,6 @@ const board = (over: Partial<LeagueBoard> = {}): LeagueBoard => ({
     { userId: 'me', username: 'me', displayName: null, reps: 50, rank: 2, crownedLastWeek: true },
     { userId: 'friend', username: 'friend', displayName: 'Alex', reps: 80, rank: 1, crownedLastWeek: false },
   ],
-  improvement: [],
   ...over,
 });
 
@@ -60,10 +59,14 @@ describe('league document', () => {
     expect(parseLeague({ ...board(), weekStart: 'Monday' })).toBeNull();
     expect(parseLeague({ ...board(), sets: [] })).toBeNull();
     expect(parseLeague({ ...board(), total: [{ userId: 'me', username: 'me', reps: 1, rank: 0, crownedLastWeek: false }] })).toBeNull();
-    const { improvement: _ignored, ...withoutImprovement } = board();
-    expect(parseLeague(withoutImprovement)?.improvement).toEqual([]);
-    expect(parseLeague({ ...board(), improvement: [] })?.improvement).toEqual([]);
-    expect(parseLeague({ ...board(), improvement: null })).toBeNull();
+  });
+
+  it('accepts a document with no improvement key, and ignores a leftover one', () => {
+    const doc = board();
+    expect(parseLeague(doc)).toEqual(doc);
+    expect(parseLeague({ ...doc, improvement: [] })).toEqual(doc);
+    expect(parseLeague({ ...doc, improvement: null })).toEqual(doc);
+    expect('improvement' in (parseLeague(doc) ?? {})).toBe(false);
   });
 
   it('keeps the last board for this account only', async () => {

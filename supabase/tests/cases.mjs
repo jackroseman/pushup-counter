@@ -555,7 +555,7 @@ Object.assign(checks, {
     const end = new Date(`${doc.weekStart}T00:00:00Z`);
     end.setUTCDate(end.getUTCDate() + 7);
     ok(doc.weekEnd === end.toISOString().slice(0, 10), 'end ' + doc.weekEnd);
-    ok(doc.total.length === 1 && Array.isArray(doc.improvement) && doc.improvement.length === 0, 'rows ' + JSON.stringify(doc.improvement));
+    ok(doc.total.length === 1 && !('improvement' in doc), 'improvement leftover ' + JSON.stringify(doc));
     ok(doc.total[0].crownedLastWeek === false, 'crown');
     ok(!JSON.stringify(doc).includes('clientSetId'), 'set leak');
   },
@@ -563,7 +563,7 @@ Object.assign(checks, {
     const leak = r.map((set) => set[0]).find((row) => row && Object.prototype.hasOwnProperty.call(row, 'n'));
     ok(leak && Number(leak.n) === 0, 'solo sets leaked ' + JSON.stringify(leak));
     const doc = leagueDoc(r);
-    ok(doc.total.length === 2 && Array.isArray(doc.improvement) && doc.improvement.length === 0, 'board ' + JSON.stringify(doc));
+    ok(doc.total.length === 2 && !('improvement' in doc), 'improvement leftover ' + JSON.stringify(doc));
     ok(doc.total.every((row) => row.crownedLastWeek && row.reps === 0), 'total crown ' + JSON.stringify(doc.total));
     ok(!JSON.stringify(doc).includes('leaguec'), 'pending ' + JSON.stringify(doc.total));
   },
@@ -576,13 +576,13 @@ Object.assign(checks, {
     ok(Number(totalA.reps) === 50 && Number(totalB.reps) === 80, 'reps ' + JSON.stringify({ a: totalA.reps, b: totalB.reps }));
     ok(Number(totalB.rank) === 1 && Number(totalA.rank) === 2, 'total rank');
     ok(totalA.crownedLastWeek === true && totalB.crownedLastWeek === false, 'total crown follows last week');
-    ok(Array.isArray(doc.improvement) && doc.improvement.length === 0, 'no improvement board ' + JSON.stringify(doc.improvement));
+    ok(!('improvement' in doc), 'improvement leftover ' + JSON.stringify(doc));
     ok(!JSON.stringify(doc).includes('lg-'), 'no set ids');
   },
   'league: removing a friend drops them and the crown': (r) => {
     const doc = leagueDoc(r);
     ok(doc.total.length === 1 && doc.total[0].username === 'leaguea', 'left ' + JSON.stringify(doc.total));
-    ok(doc.total[0].crownedLastWeek === false && Array.isArray(doc.improvement) && doc.improvement.length === 0, 'crown gone');
+    ok(doc.total[0].crownedLastWeek === false && !('improvement' in doc), 'crown gone ' + JSON.stringify(doc));
     ok(!JSON.stringify(doc).includes('leagueb'), 'still listed');
   },
 });
@@ -1005,7 +1005,7 @@ Object.assign(checks, {
     const nina = doc.total.find((row) => row.userId === NA);
     const board = r.map((set) => set[0]).reverse().find((row) => row && row.me != null);
     ok(Number(nina.reps) === Number(board.reps), 'reps ' + JSON.stringify({ nina, board }));
-    ok(Array.isArray(doc.improvement) && doc.improvement.length === 0, 'empty improvement ' + JSON.stringify(doc.improvement));
+    ok(!('improvement' in doc), 'improvement leftover ' + JSON.stringify(doc));
   },
   'slice7: Sunday recap is once per week and names the week': (r) => {
     ok(r[0][0].week_key === true, 'key ' + JSON.stringify(r[0]));

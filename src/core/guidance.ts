@@ -73,9 +73,9 @@ export interface PoseGuidance {
 const DEG = 180 / Math.PI;
 
 export const HINT_MESSAGES: Record<Exclude<GuidanceHint, null>, string> = {
-  'find-face': 'Face not found: put your face over the phone',
-  'too-close': 'Too close: straighten your arms (top of a pushup)',
-  'too-far': 'Too far: get into plank with your face over the phone',
+  'find-face': 'Face not found. Put your face over the phone',
+  'too-close': 'Too close. Straighten your arms (top of a pushup)',
+  'too-far': 'Too far. Get into plank with your face over the phone',
   'shift-left': 'Shift left a little to center over the camera',
   'shift-right': 'Shift right a little to center over the camera',
   'shift-forward': 'Move forward a little (toward the top of the phone)',

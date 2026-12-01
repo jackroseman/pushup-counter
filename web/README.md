@@ -1,14 +1,14 @@
-# web/ — invite page and apple-app-site-association
+# web/: invite page and apple-app-site-association
 
 Serves `https://reproyale.vercel.app`:
 
-- `/i/<code>` — the friend invite page (server-rendered by `api/invite.js`, so Messages link
+- `/i/<code>`: the friend invite page (server-rendered by `api/invite.js`, so Messages link
   previews show the inviter's name). On iPhone it shows three numbered steps (get TestFlight,
   join the beta, open the invite link again), an **Open Rep Royale** button
   (`pushupcounter://i/<code>`) and the `@username` fallback. Elsewhere it shows a QR code.
-- `/.well-known/apple-app-site-association` and `/apple-app-site-association` — universal
+- `/.well-known/apple-app-site-association` and `/apple-app-site-association`: universal
   links for `/i/*`, for both the production and the dev app ids. Served as JSON, no redirect.
-- `/` — a small home page (`public/index.html`, generated).
+- `/`: a small home page (`public/index.html`, generated).
 
 Not part of the app bundle or the EAS fingerprint. CI's `should-ship` ignores `web/**`, so a
 web-only merge never publishes an OTA or starts a build.

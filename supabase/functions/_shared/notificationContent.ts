@@ -231,8 +231,8 @@ export function buildNotification(n: ClaimedNotification, now: Date = new Date()
       const pass = f.pass;
       if (!pass || pass.theirs == null || pass.mine == null || pass.theirs <= pass.mine) return null;
       const body = pass.board === 'improvement'
-        ? `${short(f.actor)} passed you this week on improvement — ${pass.theirs} to your ${pass.mine}.`
-        : `${short(f.actor)} passed you this week — ${pass.theirs} to your ${pass.mine}.`;
+        ? `${short(f.actor)} passed you this week on improvement, ${pass.theirs} to your ${pass.mine}.`
+        : `${short(f.actor)} passed you this week, ${pass.theirs} to your ${pass.mine}.`;
       return { title: 'League', body, data: { type: n.kind, url: LEAGUE_URL } };
     }
     case 'weekly_recap': {

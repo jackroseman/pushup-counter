@@ -101,7 +101,7 @@ Sets saved on this phone before the upgrade have no zone. They are bucketed with
 
 **Personal records and lifetime** use every stored counted rep, however late it synced.
 
-**Personal streaks** use a set only when `received_at − started_at` is at most `personal_backfill_days` (default 60) and the future check above passed. A three-week offline trip still repairs a streak. A set older than that still adds to lifetime and to best day / week / month / set, and the set analysis says "Synced late. It counts in your totals, not in your streak." Anonymous history never went through the server, so the phone trusts its own dates for the local streak. At sign-in, if any set on the phone is older than 60 days, Account shows: "Sets older than 60 days still count toward your records. They don't rebuild a streak."
+**Personal streaks** use a set only when `received_at − started_at` is at most `personal_backfill_days` (default 60) and the future check above passed. A three-week offline trip still repairs a streak. A set older than that still adds to lifetime and to best day / week / month / set, and the set analysis says "Synced late. It counts in your totals, not in your streak." Anonymous history never went through the server, so the phone trusts its own dates for the local streak. At sign-in, if any set on the phone is older than 60 days, Account shows: "Older sets still count toward your records. They don't rebuild a streak."
 
 **League and challenges** use a set only when the server received it by the end of that window plus `upload_grace_s` (default 900, fifteen minutes). The old battle grace was 5 minutes. Fifteen minutes covers a subway ride home. It does not cover uploading tomorrow into yesterday's race. A late set still saves to personal history. A challenge that locked early (section 7.4) also ignores a set received after that snapshot, even when the window's grace has not ended. Either way the app says: "Saved to your history. It was too late for that challenge."
 
@@ -336,7 +336,7 @@ Actions that exist today stay: accept, decline, forfeit, cancel while pending, r
 | Pending, creator | Their score so far, waiting on accepts. They may already have sets in the window |
 | Active | Standings and the action above |
 | Completed | Frozen result. Draw is the word when rank 1 is shared |
-| Expired | "Ended — not enough people played." No winner |
+| Expired | "Ended. Not enough people played." No winner |
 | Cancelled | "Cancelled." |
 | Offline | Last fetched detail. Start my set still works for `best_set`; the upload waits |
 
@@ -526,7 +526,7 @@ Defaults, overridable per account. Anonymous people store the same daily-reminde
 | Nudge | Who | When | Text shape |
 |---|---|---|---|
 | Daily reminder | Someone with a goal, whose counted reps today are still 0, and whose today is not a rest day | Default 18:00 local, once that day. No goal, no reminder | "No push-ups yet today. Your goal is 30." Opens Today |
-| Friend passed you | An accepted friend, pass ping on | A set makes their Total strictly greater than yours, and it was not already. Once per friend per board per your local week. If that same set also passes you on Improvement, send only the Total ping | "Alex passed you this week — 240 to your 230." The Improvement-only ping says "on improvement" and the points. Opens League |
+| Friend passed you | An accepted friend, pass ping on | A set makes their Total strictly greater than yours, and it was not already. Once per friend per board per your local week. If that same set also passes you on Improvement, send only the Total ping | "Alex passed you this week, 240 to your 230." The Improvement-only ping says "on improvement" and the points. Opens League |
 | Sunday recap | Recap on, signed in | Sunday 18:00 local, about the week ending that day | "230 push-ups · 5/6 goal days · 2nd on total, 1st on improvement." Add "You took the total crown." when they did. Opens League |
 | Challenge events | Participants | The current battle events, renamed | See below |
 

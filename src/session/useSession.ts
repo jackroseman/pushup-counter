@@ -168,14 +168,13 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions, id
     const callout = repCallout(judged.latest, judged.count, settingsRef.current.countOutLoud);
     if (callout) say(callout);
     live.current.reps.push({ t: rep.timestamp, quality: rep.quality, index: rep.index });
-    const countedAt = lastCountedAtAfterRep({
+    const counted = judged.count > lastCount.current;
+    lastCountedAt.current = lastCountedAtAfterRep({
       prevCount: lastCount.current,
       nextCount: judged.count,
       now: Date.now(),
       lastCountedAt: lastCountedAt.current,
     });
-    const counted = countedAt !== lastCountedAt.current;
-    lastCountedAt.current = countedAt;
     lastCount.current = judged.count;
     const detected = detector.current.reps.length;
     setState((s) => ({

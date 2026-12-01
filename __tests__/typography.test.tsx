@@ -50,9 +50,10 @@ describe('font scaling cap', () => {
     const textStyle = StyleSheet.flatten(text.props.style);
     expect(textStyle.fontSize).toBe(type.micro.fontSize);
     expect(textStyle.fontWeight).toBe('600');
-    expect(textStyle.color).toBe(color.secondary);
+    expect(textStyle.color).toBe(color.amber);
     const pillStyle = StyleSheet.flatten(text.parent?.props.style);
-    expect(pillStyle.backgroundColor).toBe(color.fill.pill);
+    expect(pillStyle.backgroundColor).toBe(color.fill.amberSoft);
+    expect(pillStyle.borderWidth).toBe(0);
     expect(pillStyle.paddingHorizontal).toBe(space.tight);
     expect(pillStyle.paddingVertical).toBe(space.hair);
     act(() => {

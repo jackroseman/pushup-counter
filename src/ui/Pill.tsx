@@ -5,7 +5,7 @@ import type { RepQuality } from '../core';
 import { Icon, IconName } from './Icon';
 import { color, radius, MAX_FONT_SIZE_MULTIPLIER, space, type } from './tokens';
 
-export type PillTone = 'neutral' | 'signal' | 'inverse' | 'graphite' | 'destructive' | 'muted';
+export type PillTone = 'neutral' | 'signal' | 'inverse' | 'graphite' | 'destructive' | 'amber';
 
 export const NOT_ACCEPTED_LABEL = 'Not accepted';
 
@@ -15,7 +15,7 @@ const TONE: Record<PillTone, { bg: string; fg: string; border?: string }> = {
   inverse: { bg: color.label, fg: color.bg },
   graphite: { bg: color.graphite, fg: color.label },
   destructive: { bg: color.fill.destructiveSoft, fg: color.label, border: color.fill.destructiveSoftBorder },
-  muted: { bg: color.fill.pill, fg: color.secondary },
+  amber: { bg: color.fill.amberSoft, fg: color.amber },
 };
 
 const SIZE = {
@@ -71,7 +71,7 @@ export function Pill({
 }
 
 export function NotAcceptedPill({ style }: { style?: StyleProp<ViewStyle> }) {
-  return <Pill label={NOT_ACCEPTED_LABEL} tone="muted" size="tight" style={style} />;
+  return <Pill label={NOT_ACCEPTED_LABEL} tone="amber" size="tight" style={style} />;
 }
 
 export const QUALITY_LABEL: Record<RepQuality, string> = { full: 'Full', good: 'Good', shallow: 'Too shallow' };

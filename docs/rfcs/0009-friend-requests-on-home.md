@@ -11,6 +11,10 @@ owner: "Jack Roseman"
 
 # RFC 0009: Show incoming friend requests on the Home page
 
+## In plain words
+
+Incoming friend requests show up on Today, in their own section, not inside Your turn. You can accept or ignore them there, the same way you can on the Friends screen. If you have no incoming requests, that section is hidden, and Today looks the same as it does now. You no longer have to open Compete and then Friends to find a request.
+
 ## Summary
 
 Show incoming friend requests on Today, in their own section, separate from Your turn. When there are none, Today and Friends render no Friend requests section: no header, no empty copy, and no leftover spacing. Today is then identical to today's Home. Reuse the same list on the Friends screen.

@@ -32,13 +32,14 @@ const row = (over: Partial<OpenChallenge>): OpenChallenge => ({
   timeLeftUnit: 'day',
   canDoPushUps: true,
   needsResponse: false,
-  isMyTurn: false,
+  isMyTurn: true,
+  needsAction: true,
   turnReason: null,
   ctaType: 'start_set',
   ctaLabel: 'Start a set',
   statusKey: 'waiting_to_accept',
   statusLabel: null,
-  sortRank: 2,
+  sortRank: 1,
   myValidReps: 193,
   leaderUserId: null,
   leaderDisplayName: null,
@@ -87,19 +88,43 @@ describe('opponent names', () => {
 });
 
 describe('pending rows', () => {
-  it('does not put a pending 1-on-1 under Your turn, and the status line is only time left', () => {
+  it('puts a pending Most reps row under Your turn, with the pill and only time left in the status line', () => {
     const pending = row({});
-    expect(actionRows([pending])).toEqual([]);
-    expect(waitingRows([pending]).map((r) => r.challengeId)).toEqual(['c1']);
+    expect(actionRows([pending]).map((r) => r.challengeId)).toEqual(['c1']);
+    expect(waitingRows([pending])).toEqual([]);
     expect(formatStatusLine(pending)).toBe('27 days left');
     expect(formatStatusLine(pending)).not.toContain('You lead');
     expect(showNotAcceptedPill(pending)).toBe(true);
   });
 
-  it("keeps Today's three-card cap on Your turn and still shows waiting_to_accept below it", () => {
+  it('keeps a pending Best set under Waiting after the viewer has already gone', () => {
+    const waiting = row({
+      challengeId: 'best',
+      kind: 'best_set',
+      title: 'Best set',
+      canDoPushUps: false,
+      isMyTurn: false,
+      needsAction: false,
+      ctaType: 'none',
+      ctaLabel: null,
+      sortRank: 2,
+      myValidReps: 1,
+      timeLeftS: 20 * 3600,
+      timeLeftAmount: 20,
+      timeLeftUnit: 'hour',
+    });
+    expect(actionRows([waiting])).toEqual([]);
+    expect(waitingRows([waiting]).map((r) => r.challengeId)).toEqual(['best']);
+    expect(todayVisibleRows([waiting])).toEqual([]);
+    expect(showNotAcceptedPill(waiting)).toBe(true);
+    expect(formatStatusLine(waiting)).toBe('20 hours left');
+  });
+
+  it("caps Today's list at three actionable rows and hides Waiting", () => {
     const invite = row({
       challengeId: 'invite',
       isMyTurn: true,
+      needsAction: true,
       needsResponse: true,
       statusKey: 'invited_you',
       sortRank: 0,
@@ -109,6 +134,7 @@ describe('pending rows', () => {
     const action = row({
       challengeId: 'play',
       isMyTurn: true,
+      needsAction: true,
       statusKey: 'you_lead',
       statusLabel: 'You lead',
       sortRank: 1,
@@ -119,11 +145,23 @@ describe('pending rows', () => {
     const extra = row({
       challengeId: 'extra',
       isMyTurn: true,
+      needsAction: true,
       statusKey: 'start',
       sortRank: 1,
       pendingAcceptance: false,
     });
-    const pending = row({ challengeId: 'pending' });
+    const pendingMostReps = row({ challengeId: 'pending' });
+    const pendingBestSet = row({
+      challengeId: 'best',
+      kind: 'best_set',
+      title: 'Best set',
+      canDoPushUps: false,
+      isMyTurn: false,
+      needsAction: false,
+      ctaType: 'none',
+      ctaLabel: null,
+      sortRank: 2,
+    });
     const waitingOn = row({
       challengeId: 'wait',
       statusKey: 'waiting_on',
@@ -131,12 +169,13 @@ describe('pending rows', () => {
       pendingAcceptance: false,
       sortRank: 3,
       isMyTurn: false,
+      needsAction: false,
     });
-    const rows = [invite, action, extra, pending, waitingOn];
+    const rows = [invite, action, extra, pendingMostReps, pendingBestSet, waitingOn];
     expect(todayActionRows(rows, 3).rows.map((r) => r.challengeId)).toEqual(['invite', 'play', 'extra']);
-    expect(todayActionRows(rows, 3).seeAll).toBe(false);
+    expect(todayActionRows(rows, 3).seeAll).toBe(true);
     expect(todayVisibleRows(rows).map((r) => r.challengeId)).toEqual(['invite', 'play', 'extra', 'pending']);
-    expect(todayVisibleRows(rows).some((r) => r.challengeId === 'wait')).toBe(false);
+    expect(todayVisibleRows(rows).some((r) => r.challengeId === 'best' || r.challengeId === 'wait')).toBe(false);
   });
 
   it('preserves RPC order in friend rows and does not call a pending row Your turn', () => {

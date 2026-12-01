@@ -119,7 +119,7 @@ export function TodayScreen({
               rows={visible}
               cap={3}
               seeAll={today.seeAll}
-              showWaiting
+              showWaiting={false}
               onOpen={onChallenge}
               onSeeAll={onSeeAll}
             />

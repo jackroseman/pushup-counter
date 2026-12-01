@@ -2221,7 +2221,10 @@ steps.push(
       x->>'statusKey' as status_key,
       x->>'statusLabel' as status_label,
       (x->>'isMyTurn')::boolean as my_turn,
+      (x->>'needsAction')::boolean as needs_action,
       (x->>'canDoPushUps')::boolean as can_do,
+      x->>'ctaType' as cta_type,
+      x->>'ctaLabel' as cta_label,
       (x->>'sortRank')::int as sort_rank,
       (x->'opponents'->0->>'userId') = '${B}' as opponent_is_b,
       abs((x->>'timeLeftS')::int - floor(extract(epoch from ((x->>'inviteExpiresAt')::timestamptz - now())))) < 2 as time_left_to_invite
@@ -2283,6 +2286,34 @@ steps.push(
       (x->>'title') like 'Best set vs%' as titled_vs
     from jsonb_array_elements(my_open_challenges()) x
     where x->>'challengeId' = ${ctx('r8_bstitle')};
+    reset role;`],
+  ['rfc0008: pending Most reps is actionable; pending Best set after you have gone is waiting',
+   `${as(A)} ${create('r8_tot_act', { kind: 'total', durationDays: 14 }, [B])}
+            ${create('r8_best_wait', { kind: 'best_set', deadlineHours: 24 }, [B])}
+            ${create('r8_best_play', { kind: 'best_set', deadlineHours: 24 }, [B])}
+    reset role;
+    ${battleSet('r8-best-wait-a', 8, 'r8_best_wait', A)}
+    ${as(B)} ${create('r8_inv_need', { kind: 'total', durationDays: 7 }, [A])} reset role;
+    ${as(A)}
+    with rows as (
+      select
+        x->>'challengeId' as id,
+        (x->>'isMyTurn')::boolean as my_turn,
+        (x->>'needsAction')::boolean as needs_action,
+        (x->>'canDoPushUps')::boolean as can_do,
+        (x->>'needsResponse')::boolean as needs_response,
+        x->>'statusKey' as status_key,
+        x->>'ctaType' as cta_type,
+        (x->>'pendingAcceptance')::boolean as pending_acceptance,
+        (x->>'sortRank')::int as sort_rank
+      from jsonb_array_elements(my_open_challenges()) x
+      where x->>'challengeId' in (${ctx('r8_tot_act')}, ${ctx('r8_best_wait')}, ${ctx('r8_best_play')}, ${ctx('r8_inv_need')})
+    )
+    select
+      (select row_to_json(r) from rows r where r.id = ${ctx('r8_tot_act')}) as most_reps,
+      (select row_to_json(r) from rows r where r.id = ${ctx('r8_best_wait')}) as best_after,
+      (select row_to_json(r) from rows r where r.id = ${ctx('r8_best_play')}) as best_to_play,
+      (select row_to_json(r) from rows r where r.id = ${ctx('r8_inv_need')}) as invite;
     reset role;`],
   ['rfc0008: a pending challenge is absent from records',
    `${as(A)} select
@@ -2368,7 +2399,8 @@ Object.assign(checks, {
   'rfc0008: an already-pending row is not rewritten and stays visible to the owner': (r) => {
     const x = r[r.length - 1][0];
     ok(x.kept_late_expiry === true && x.pending_acceptance === true && x.status_key === 'waiting_to_accept'
-      && x.status_label == null && x.my_turn === false && x.can_do === true && Number(x.sort_rank) === 2
+      && x.status_label == null && x.my_turn === true && x.needs_action === true && x.can_do === true
+      && x.cta_type === 'start_set' && x.cta_label === 'Start a set' && Number(x.sort_rank) === 1
       && x.opponent_is_b === true && x.time_left_to_invite === true, 'open ' + JSON.stringify(x));
   },
   'rfc0008: accepting clears the pending state': (r) => {
@@ -2377,8 +2409,8 @@ Object.assign(checks, {
   },
   'rfc0008: open list order is invite, action, pending-not-accepted, then waiting-on': (r) => {
     const x = r[r.length - 1][0];
-    ok(Number(x.inv_rank) === 0 && Number(x.act_rank) === 1 && Number(x.pend_rank) === 2 && Number(x.wait_rank) === 3
-      && x.inv_before_act === true && x.act_before_pend === true && x.pend_before_wait === true, JSON.stringify(x));
+    ok(Number(x.inv_rank) === 0 && Number(x.act_rank) === 1 && Number(x.pend_rank) === 1 && Number(x.wait_rank) === 3
+      && x.inv_before_act === true && x.pend_before_wait === true, JSON.stringify(x));
   },
   'rfc0008: opponents on a group exclude you and declined people, and stay stably ordered': (r) => {
     const a = r[0][0];
@@ -2389,6 +2421,25 @@ Object.assign(checks, {
   'rfc0008: a 1-on-1 best-set title is Best set, not Best set vs the opponent': (r) => {
     const x = r[r.length - 1][0];
     ok(x.title === 'Best set' && x.opponent_name === 'Bob' && x.titled_vs === false, JSON.stringify(x));
+  },
+  'rfc0008: pending Most reps is actionable; pending Best set after you have gone is waiting': (r) => {
+    const x = r[r.length - 1][0];
+    const most = x.most_reps;
+    const after = x.best_after;
+    const play = x.best_to_play;
+    const invite = x.invite;
+    ok(most && most.my_turn === true && most.needs_action === true && most.can_do === true
+      && most.status_key === 'waiting_to_accept' && most.cta_type === 'start_set'
+      && most.pending_acceptance === true && Number(most.sort_rank) === 1, 'most reps ' + JSON.stringify(most));
+    ok(after && after.my_turn === false && after.needs_action === false && after.can_do === false
+      && after.status_key === 'waiting_to_accept' && after.cta_type === 'none'
+      && after.pending_acceptance === true && Number(after.sort_rank) === 2, 'best after ' + JSON.stringify(after));
+    ok(play && play.my_turn === true && play.needs_action === true && play.can_do === true
+      && play.status_key === 'waiting_to_accept' && play.cta_type === 'play'
+      && play.pending_acceptance === true && Number(play.sort_rank) === 1, 'best to play ' + JSON.stringify(play));
+    ok(invite && invite.my_turn === true && invite.needs_action === true && invite.needs_response === true
+      && invite.status_key === 'invited_you' && invite.cta_type === 'accept_decline'
+      && Number(invite.sort_rank) === 0, 'invite ' + JSON.stringify(invite));
   },
   'rfc0008: a pending challenge is absent from records': (r) => {
     ok(Number(r[0][0].events) === 0, JSON.stringify(r[0]));

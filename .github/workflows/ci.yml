@@ -65,6 +65,12 @@ jobs:
       - name: Release version bump tests (scripts/release-version-bump.mjs)
         run: node --test scripts/tests/release-version-bump-cases.mjs
 
+      - name: Issue lifecycle label tests (.github/scripts/issue-lifecycle-labels.py)
+        run: python3 .github/scripts/tests/issue-lifecycle-labels-cases.py
+
+      - name: Release-closes tests (.github/scripts/release_closes.py)
+        run: python3 .github/scripts/tests/release-closes-cases.py
+
       - name: Staging sync tests (supabase/staging/sync-from-prod.mjs)
         run: node --test supabase/tests/sync-staging.test.mjs
 

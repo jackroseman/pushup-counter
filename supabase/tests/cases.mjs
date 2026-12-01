@@ -2275,6 +2275,15 @@ steps.push(
     from jsonb_array_elements(my_open_challenges()) x
     where x->>'challengeId' = ${ctx('r8_grp')};
     reset role;`],
+  ['rfc0008: a 1-on-1 best-set title is Best set, not Best set vs the opponent',
+   `${as(A)} ${create('r8_bstitle', { kind: 'best_set', deadlineHours: 24 }, [B])} reset role;
+    ${as(A)} select
+      x->>'title' as title,
+      x->'opponents'->0->>'displayName' as opponent_name,
+      (x->>'title') like 'Best set vs%' as titled_vs
+    from jsonb_array_elements(my_open_challenges()) x
+    where x->>'challengeId' = ${ctx('r8_bstitle')};
+    reset role;`],
   ['rfc0008: a pending challenge is absent from records',
    `${as(A)} select
       (select count(*) from jsonb_array_elements(coalesce(my_challenge_record()->'friends', '[]'::jsonb)) f
@@ -2376,6 +2385,10 @@ Object.assign(checks, {
     const b = r[1][0];
     ok(Number(a.n) === 2 && a.excludes_me === true && a.first_name === 'Bob' && a.second_name === 'Carol'
       && JSON.stringify(a.first_call) === JSON.stringify(b.second_call), JSON.stringify(r));
+  },
+  'rfc0008: a 1-on-1 best-set title is Best set, not Best set vs the opponent': (r) => {
+    const x = r[r.length - 1][0];
+    ok(x.title === 'Best set' && x.opponent_name === 'Bob' && x.titled_vs === false, JSON.stringify(x));
   },
   'rfc0008: a pending challenge is absent from records': (r) => {
     ok(Number(r[0][0].events) === 0, JSON.stringify(r[0]));

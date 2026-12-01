@@ -6,7 +6,7 @@ author: "Grok Bot"
 created: 2026-11-29
 updated: 2026-11-29
 issues: [102]
-owner: "Sunny (Jack Roseman)"
+owner: "Jack Roseman"
 ---
 
 # RFC 0003: Database hardening from Supabase advisor findings
@@ -19,7 +19,7 @@ This came out of a database health check on Nov 29, 2026, logged as [#102](https
 
 ## Problem and evidence
 
-Sunny asked for an issue and an RFC after a Supabase advisor run on production (`qjvmkqajlvpzfyynbetn`) and staging (`qkfdkeoijboazztnliob`):
+Jack asked for an issue and an RFC after a Supabase advisor run on production (`qjvmkqajlvpzfyynbetn`) and staging (`qkfdkeoijboazztnliob`):
 
 > Create a GitHub issue for this and also an RFC
 
@@ -160,9 +160,9 @@ None.
 | Date | Decision | By |
 | --- | --- | --- |
 | 2026-11-29 | Draft opened from the Nov 29 advisor run and issue #102. | Grok Bot |
-| 2026-11-29 | Q1: Enforce Sign in with Apple only. Disable the email/password provider in Auth on staging and production as part of implementation. Do not change Auth settings in this RFC PR. (Sunny: "Okay yea let's enforce Sign in with Apple. It's the only method for signing in.") | Sunny |
-| 2026-11-29 | Q3: Leave unused indexes and allowlist the unused-index lint. (Sunny: "Leave them.") | Sunny |
-| 2026-11-29 | Q4: Add both CI checks: local `test:db` catalog assertions on every PR, and a hosted staging advisor run that fails on new WARNs not on the allowlist. (Sunny: "Yes let's add those checks.") | Sunny |
-| 2026-11-29 | Q5: Confirm that the Data API exposes only `public`, then revoke leftover `EXECUTE` grants on `private` helpers that invoker functions do not need, including `queue_set_submitted`. (Sunny: "Yes let's confirm our public vs private API then removing extra access.") | Sunny |
-| 2026-11-29 | Q2: Lock down `ensure_detector_config`: require sign-in, and only accept detector configs that match a published version. Signed-out local counting is unaffected. | Sunny |
+| 2026-11-29 | Q1: Enforce Sign in with Apple only. Disable the email/password provider in Auth on staging and production as part of implementation. Do not change Auth settings in this RFC PR. (Jack: "Okay yea let's enforce Sign in with Apple. It's the only method for signing in.") | Jack |
+| 2026-11-29 | Q3: Leave unused indexes and allowlist the unused-index lint. (Jack: "Leave them.") | Jack |
+| 2026-11-29 | Q4: Add both CI checks: local `test:db` catalog assertions on every PR, and a hosted staging advisor run that fails on new WARNs not on the allowlist. (Jack: "Yes let's add those checks.") | Jack |
+| 2026-11-29 | Q5: Confirm that the Data API exposes only `public`, then revoke leftover `EXECUTE` grants on `private` helpers that invoker functions do not need, including `queue_set_submitted`. (Jack: "Yes let's confirm our public vs private API then removing extra access.") | Jack |
+| 2026-11-29 | Q2: Lock down `ensure_detector_config`: require sign-in, and only accept detector configs that match a published version. Signed-out local counting is unaffected. | Jack |
 | 2026-11-29 | Implementation in [PR #111](https://github.com/jackroseman/pushup-counter/pull/111). Auth dashboard settings are not changed in this PR. | Grok Bot |

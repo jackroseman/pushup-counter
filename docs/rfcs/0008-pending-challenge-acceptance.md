@@ -401,3 +401,4 @@ None.
 | 2026-11-30 | Correction: the row pill is **Not accepted**, not **Waiting for [names]**. Per-person status lives on the detail screen. | Sunny |
 | 2026-11-30 | Pending-not-accepted challenges are never hidden from the owner. They sort below actionable open challenges and above finished ones, in the database RPC. Invites the user must accept stay first. They stay out of win and loss records. | RFC, from Sunny's question |
 | 2026-11-30 | Challenge rows always show opponent names on their own line. 1-on-1 shows one name. Groups and teams use **Brett, Lizzy** or **Brett, Lizzy +2**. Names come from the RPC. The client only formats them. | Sunny |
+| 2026-11-30 | RFC accepted and merged as [PR #125](https://github.com/jackroseman/pushup-counter/pull/125) at `f84421a`. | Sunny |

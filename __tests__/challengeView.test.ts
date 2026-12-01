@@ -3,6 +3,7 @@ import {
   challengesEmpty,
   finishedTitle,
   headScore,
+  resultSubtitle,
   shortTimeLeft,
   standings,
 } from '../src/battles/challengeView';
@@ -78,10 +79,10 @@ describe('standings', () => {
         person({ userId: 'tara', status: 'invited' }),
       ],
     });
-    expect(standings(b).map((r) => [r.name, r.score, r.note])).toEqual([
-      ['Jack', '200', null],
-      ['You', '120', null],
-      ['Tara', '–', 'Invited'],
+    expect(standings(b).map((r) => [r.name, r.score, r.note, r.pending])).toEqual([
+      ['Jack', '200', null, false],
+      ['You', '120', null, false],
+      ['Tara', '–', null, true],
     ]);
     const duel = battle({ participants: [you(), person({ userId: 'brett', attemptsUsed: 1, validReps: 48 })] });
     expect(headScore(duel, you())).toBe('–');
@@ -101,6 +102,17 @@ describe('results', () => {
     expect(finishedTitle(team)).toBe('Missed the goal · Team week');
     const won = battle({ status: 'completed', myOutcomeLabel: 'Won', participants: [you({ isWinner: true }), person({ userId: 'brett' })] });
     expect(finishedTitle(won)).toBe('Won · Best set');
+  });
+
+  it('uses the RPC expired subtitle, not a lead line', () => {
+    const expired = battle({
+      status: 'expired',
+      finishedAt: iso(NOW - H),
+      resultSubtitle: "Jesse didn't accept.",
+      participants: [you(), person({ userId: 'jesse', status: 'expired' })],
+    });
+    expect(resultSubtitle(expired, NOW, 'America/New_York')).toBe("Jesse didn't accept.");
+    expect(headScore(expired, person({ userId: 'jesse', status: 'invited' }))).toBe('–');
   });
 
 });

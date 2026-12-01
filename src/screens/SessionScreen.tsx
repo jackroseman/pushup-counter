@@ -10,15 +10,41 @@ import { type IdleRule } from '../session/idleEnd';
 import { rememberedBattle } from '../battles/battleCache';
 import { SessionRecord } from '../storage/history';
 import { Settings } from '../storage/settings';
-import { Button, Card, Countdown, IconButton, QualityPill, RollingNumber, Text, color, gutter, heroLineHeight, heroTrim, type, hit, space } from '../ui';
+import { Button, Card, Countdown, IconButton, Pill, QualityPill, RollingNumber, Text, color, gutter, heroLineHeight, heroTrim, type, hit, space } from '../ui';
+import { NOT_ACCEPTED_LABEL } from '../ui/Pill';
 
-function SetBar({ title, onClose, right }: { title: string; onClose: () => void; right?: React.ReactNode }) {
+function SetBar({
+  title,
+  onClose,
+  right,
+  opponentLine,
+  pendingAcceptance,
+}: {
+  title: string;
+  onClose: () => void;
+  right?: React.ReactNode;
+  opponentLine?: string;
+  pendingAcceptance?: boolean;
+}) {
+  const detail = opponentLine || pendingAcceptance;
   return (
-    <View style={styles.bar}>
+    <View style={[styles.bar, detail ? styles.barTall : null]}>
       <IconButton icon="xmark" onPress={onClose} accessibilityLabel="Close" />
-      <Text variant="footnote" weight="500" style={styles.barTitle} numberOfLines={1} accessibilityRole="header">
-        {title}
-      </Text>
+      <View style={styles.barCenter} pointerEvents="none">
+        <Text variant="footnote" weight="500" numberOfLines={1} accessibilityRole="header">
+          {title}
+        </Text>
+        {detail ? (
+          <View style={styles.barDetail}>
+            {opponentLine ? (
+              <Text variant="caption" numberOfLines={1} style={styles.barNames}>
+                {opponentLine}
+              </Text>
+            ) : null}
+            {pendingAcceptance ? <Pill label={NOT_ACCEPTED_LABEL} tone="destructive" size="small" /> : null}
+          </View>
+        ) : null}
+      </View>
       {right ?? <View style={styles.barSpacer} />}
     </View>
   );
@@ -158,6 +184,8 @@ export function SessionScreen({
       <SetBar
         title={title}
         onClose={close}
+        opponentLine={battle?.opponentLine}
+        pendingAcceptance={battle?.pendingAcceptance}
         right={<IconButton icon="speaker" onPress={toggleVoice} accessibilityLabel={voice ? 'Mute voice' : 'Unmute voice'} style={!voice && styles.muted} />}
       />
       <View style={styles.center}>
@@ -225,7 +253,10 @@ export function SessionScreen({
 const styles = StyleSheet.create({
   container: { flex: 1, paddingHorizontal: gutter, paddingBottom: space.lg, backgroundColor: color.bg },
   bar: { height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  barTitle: { position: 'absolute', left: 56, right: 56, textAlign: 'center' },
+  barTall: { height: 66, alignItems: 'flex-start', paddingTop: space.hair },
+  barCenter: { position: 'absolute', left: 56, right: 56, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+  barDetail: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: space[1], maxWidth: '100%' },
+  barNames: { flexShrink: 1 },
   barSpacer: { width: 36 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   sub: { marginTop: space.xs, fontSize: type.body.fontSize, lineHeight: type.bodyTall.lineHeight, maxWidth: 300 },

@@ -26,6 +26,14 @@ describe('tokens: contrast', () => {
     expect(contrast(color.bg, color.label)).toBeCloseTo(21, 0);
   });
 
+  it('white on destructiveSoft over dark surfaces is at least 4.5:1', () => {
+    for (const bg of [color.bg, color.surface, color.elevated]) {
+      const fill = composite(color.fill.destructiveSoft, bg);
+      const hex = '#' + [fill.r, fill.g, fill.b].map((n) => Math.round(n).toString(16).padStart(2, '0')).join('');
+      expect(contrast(color.label, hex)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it('composites translucent colors over the background', () => {
     expect(composite(color.secondary, color.bg)).toEqual({ r: 141, g: 141, b: 147, a: 1 });
     expect(parseColor('#30D158')).toEqual({ r: 48, g: 209, b: 88, a: 1 });

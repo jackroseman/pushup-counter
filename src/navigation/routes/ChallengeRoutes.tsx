@@ -14,6 +14,7 @@ import { useAppState } from '../appState';
 import { Frame } from '../frame';
 import { openGoal } from './gate';
 import { holdChallengeInvite } from './OnboardingRoutes';
+import { formatOpponentNames } from '../../battles/openChallenges';
 import type { Props } from '../types';
 
 function showMenu(items: { label: string; destructive?: boolean; onPress: () => void }[]) {
@@ -71,6 +72,8 @@ export function BattleRoute({ navigation, route }: Props<'Battle'>) {
                 format: b.durationS ? 'timed' : 'max_reps',
                 durationS: b.durationS,
                 capS: d.maxRepsCapS,
+                pendingAcceptance: !!b.pendingAcceptance,
+                opponentLine: formatOpponentNames(b.opponents ?? []) || undefined,
               },
             })
           }

@@ -1522,7 +1522,8 @@ steps.push(
     select
       duration_days,
       window_unit::text as window_unit,
-      (invite_expires_at = ends_at) as invite_until_end,
+      (invite_expires_at > now() + interval '2 days 23 hours' and invite_expires_at < now() + interval '3 days 1 hour') as invite_in_3_days,
+      (invite_expires_at < ends_at) as invite_before_end,
       (starts_at = date_trunc('day', now() at time zone 'America/New_York') at time zone 'America/New_York') as from_midnight,
       (ends_at = starts_at + interval '7 days') as seven_days
       from challenges where id = ${ctx('odur')}::uuid;
@@ -1695,7 +1696,7 @@ steps.push(
 Object.assign(checks, {
   'open: a 7-day challenge starts at local midnight and stays open until it ends': (r) => {
     const x = r[0][0];
-    ok(Number(x.duration_days) === 7 && x.window_unit == null && x.invite_until_end === true && x.from_midnight === true && x.seven_days === true, 'duration ' + JSON.stringify(x));
+    ok(Number(x.duration_days) === 7 && x.window_unit == null && x.invite_in_3_days === true && x.invite_before_end === true && x.from_midnight === true && x.seven_days === true, 'duration ' + JSON.stringify(x));
   },
   'open: a week window maps to 7 days': (r) => {
     const x = r[0][0];
@@ -1711,7 +1712,7 @@ Object.assign(checks, {
   },
   'open: a team goal in the window is an action': (r) => {
     const x = r.find((row) => row[0] && 'can_do' in row[0])[0];
-    ok(x.can_do === 'true' && x.my_turn === 'true' && x.status_key === 'contribute' && x.cta_type === 'start_set' && Number(x.sort_rank) === 0, 'team ' + JSON.stringify(x));
+    ok(x.can_do === 'true' && x.my_turn === 'true' && x.status_key === 'contribute' && x.cta_type === 'start_set' && Number(x.sort_rank) === 1, 'team ' + JSON.stringify(x));
   },
   'open: an invite to accept is an action even without a set': (r) => {
     const x = r.find((row) => row[0] && 'can_do' in row[0])[0];
@@ -2181,5 +2182,219 @@ Object.assign(checks, {
       && r[0][1].key === 'set_idle_warn_after_s' && r[0][1].value === '3', 'keys ' + JSON.stringify(r[0]));
     ok(r[1][0].has_old === false && r[1][0].has_cap === true && r[1][0].desc_ok === true, 'defaults ' + JSON.stringify(r[1]));
     ok(r[2].length === 2 && r[2][0].value === '5' && r[2][1].value === '3', 'anon ' + JSON.stringify(r[2]));
+  },
+});
+
+steps.push(
+  ['rfc0008: invite_accept_days is published at 3',
+   `select (value->>'invite_accept_days')::int as days from app_settings where key = 'async_battle_defaults';`],
+  ['rfc0008: setup friends and names',
+   `${as(A)} update profiles set display_name = 'Sunny' where id = '${A}'; select send_friend_request('carol'); reset role;
+    ${as(C)} update profiles set display_name = 'Carol' where id = '${C}'; select respond_friend_request('${A}', true); reset role;
+    ${as(B)} update profiles set display_name = 'Bob' where id = '${B}'; reset role;`],
+  ['rfc0008: a 30-day window expires the invite in 3 days, a 1-day window ends with the challenge',
+   `${as(A)} ${create('r8_30', { kind: 'total', durationDays: 30, inviteLink: true }, [B])}
+            ${create('r8_1', { kind: 'total', durationDays: 1, inviteLink: true }, [B])}
+            ${create('r8_later', { kind: 'total', durationDays: 30 }, [B])}
+    select create_invite_link(${ctx('r8_later')}::uuid);
+    reset role;
+    select
+      (select invite_expires_at > now() + interval '2 days 23 hours' and invite_expires_at < now() + interval '3 days 1 hour'
+         and invite_expires_at < ends_at from challenges where id = ${ctx('r8_30')}::uuid) as long_invite_3_days,
+      (select invite_expires_at = ends_at from challenges where id = ${ctx('r8_1')}::uuid) as day_invite_at_end,
+      (select l.expires_at = c.invite_expires_at
+         from challenge_invite_links l join challenges c on c.id = l.challenge_id
+        where c.id = ${ctx('r8_30')}::uuid and l.revoked_at is null) as long_link_matches,
+      (select l.expires_at = c.invite_expires_at
+         from challenge_invite_links l join challenges c on c.id = l.challenge_id
+        where c.id = ${ctx('r8_1')}::uuid and l.revoked_at is null) as day_link_matches,
+      (select l.expires_at = c.invite_expires_at
+         from challenge_invite_links l join challenges c on c.id = l.challenge_id
+        where c.id = ${ctx('r8_later')}::uuid and l.revoked_at is null) as later_link_matches;`],
+  ['rfc0008: an already-pending row is not rewritten and stays visible to the owner',
+   `${as(A)} ${create('r8_old', { kind: 'total', durationDays: 30 }, [B])} reset role;
+    update challenges set invite_expires_at = ends_at where id = ${ctx('r8_old')}::uuid;
+    ${solo('r8-old-reps', 8, A)}
+    ${as(A)} select
+      (select invite_expires_at > now() + interval '26 days' from challenges where id = ${ctx('r8_old')}::uuid) as kept_late_expiry,
+      (x->>'pendingAcceptance')::boolean as pending_acceptance,
+      x->>'statusKey' as status_key,
+      x->>'statusLabel' as status_label,
+      (x->>'isMyTurn')::boolean as my_turn,
+      (x->>'canDoPushUps')::boolean as can_do,
+      (x->>'sortRank')::int as sort_rank,
+      (x->'opponents'->0->>'userId') = '${B}' as opponent_is_b,
+      abs((x->>'timeLeftS')::int - floor(extract(epoch from ((x->>'inviteExpiresAt')::timestamptz - now())))) < 2 as time_left_to_invite
+    from jsonb_array_elements(my_open_challenges()) x
+    where x->>'challengeId' = ${ctx('r8_old')};
+    reset role;`],
+  ['rfc0008: accepting clears the pending state',
+   `${as(B)} update challenge_participants set status='accepted', responded_at=now() where challenge_id=${ctx('r8_old')}::uuid and user_id='${B}'; reset role;
+    ${as(A)} select
+      (x->>'pendingAcceptance')::boolean as pending_acceptance,
+      x->>'statusKey' as status_key,
+      (x->>'isMyTurn')::boolean as my_turn
+    from jsonb_array_elements(my_open_challenges()) x
+    where x->>'challengeId' = ${ctx('r8_old')};
+    reset role;`],
+  ['rfc0008: open list order is invite, action, pending-not-accepted, then waiting-on',
+   `${as(B)} ${create('r8_inv', { kind: 'best_set', deadlineHours: 24 }, [A])} reset role;
+    ${as(A)} ${create('r8_act', { kind: 'total', durationDays: 7 }, [B])} reset role;
+    ${as(B)} update challenge_participants set status='accepted', responded_at=now() where challenge_id=${ctx('r8_act')}::uuid and user_id='${B}'; reset role;
+    ${as(A)} ${create('r8_pend', { kind: 'total', durationDays: 30 }, [B])} reset role;
+    ${as(A)} ${create('r8_wait', { kind: 'best_set', deadlineHours: 24 }, [B])} reset role;
+    ${as(B)} update challenge_participants set status='accepted', responded_at=now() where challenge_id=${ctx('r8_wait')}::uuid and user_id='${B}'; reset role;
+    ${link('r8-wait-a', 6, 'r8_wait', A)}
+    ${as(A)}
+    with ranked as (
+      select x->>'challengeId' as id, (x->>'sortRank')::int as sort_rank, ordinality as ord
+        from jsonb_array_elements(my_open_challenges()) with ordinality as t(x, ordinality)
+       where x->>'challengeId' in (${ctx('r8_inv')}, ${ctx('r8_act')}, ${ctx('r8_pend')}, ${ctx('r8_wait')})
+    )
+    select
+      (select sort_rank from ranked where id = ${ctx('r8_inv')}) as inv_rank,
+      (select sort_rank from ranked where id = ${ctx('r8_act')}) as act_rank,
+      (select sort_rank from ranked where id = ${ctx('r8_pend')}) as pend_rank,
+      (select sort_rank from ranked where id = ${ctx('r8_wait')}) as wait_rank,
+      (select ord from ranked where id = ${ctx('r8_inv')}) < (select ord from ranked where id = ${ctx('r8_act')}) as inv_before_act,
+      (select ord from ranked where id = ${ctx('r8_act')}) < (select ord from ranked where id = ${ctx('r8_pend')}) as act_before_pend,
+      (select ord from ranked where id = ${ctx('r8_pend')}) < (select ord from ranked where id = ${ctx('r8_wait')}) as pend_before_wait;
+    reset role;`],
+  ['rfc0008: opponents on a group exclude you and declined people, and stay stably ordered',
+   `${as(A)} ${create('r8_grp', { kind: 'total', durationDays: 7 }, [B, C])} reset role;
+    ${as(A)}
+    select
+      jsonb_array_length(x->'opponents') as n,
+      x->'opponents'->0->>'displayName' as first_name,
+      x->'opponents'->1->>'displayName' as second_name,
+      (select bool_and(o->>'userId' is distinct from '${A}') from jsonb_array_elements(x->'opponents') o) as excludes_me,
+      x->'opponents' as first_call
+    from jsonb_array_elements(my_open_challenges()) x
+    where x->>'challengeId' = ${ctx('r8_grp')};
+    select x->'opponents' as second_call
+    from jsonb_array_elements(my_open_challenges()) x
+    where x->>'challengeId' = ${ctx('r8_grp')};
+    reset role;`],
+  ['rfc0008: a pending challenge is absent from records',
+   `${as(A)} select
+      (select count(*) from jsonb_array_elements(coalesce(my_challenge_record()->'friends', '[]'::jsonb)) f
+        where f->>'lastOutcome' is not null and exists (
+          select 1 from jsonb_array_elements(my_open_challenges()) x
+           where x->>'challengeId' = ${ctx('r8_pend')} and (x->>'pendingAcceptance')::boolean
+        ) and false) as never,
+      (select count(*) from private.challenge_record_events e where e.challenge_id = ${ctx('r8_pend')}::uuid) as events;
+    reset role;`],
+  ['rfc0008: never-accepted 1-on-1 expires with no results and counts as Expired',
+   `${as(A)} ${create('r8_exp', { kind: 'total', durationDays: 7 }, [B])} reset role;
+    update challenges
+       set created_at = now() - interval '4 days',
+           starts_at = now() - interval '4 days',
+           ends_at = now() - interval '1 hour',
+           invite_expires_at = now() - interval '1 hour'
+     where id = ${ctx('r8_exp')}::uuid;
+    select set_config('request.jwt.claim.sub','',false);
+    select finalize_challenges() as finalized;
+    ${as(A)} select
+      (select status from challenges where id = ${ctx('r8_exp')}::uuid) as challenge_status,
+      (select status from challenge_participants where challenge_id = ${ctx('r8_exp')}::uuid and user_id = '${B}') as invitee_status,
+      (select count(*)::int from challenge_results where challenge_id = ${ctx('r8_exp')}::uuid) as results,
+      (my_challenge_record(now() - interval '1 day', now() + interval '1 day')->>'expired')::int > 0 as has_expired,
+      (select count(*) from private.challenge_record_events e
+        where e.challenge_id = ${ctx('r8_exp')}::uuid and e.user_id = '${A}' and e.outcome = 'expired') as a_expired,
+      (select count(*) from private.challenge_record_events e
+        where e.challenge_id = ${ctx('r8_exp')}::uuid and e.user_id = '${B}' and e.outcome in ('win', 'loss', 'tie', 'forfeit')) as b_record,
+      my_challenges(${ctx('r8_exp')}::uuid)->0->>'resultSubtitle' as subtitle;
+    reset role;`],
+  ['rfc0008: a group finishes for people who accepted; the unanswered invite is not a win or a loss',
+   `${as(A)} ${create('r8_gfin', { kind: 'total', durationDays: 7 }, [B, C])} reset role;
+    ${as(B)} update challenge_participants set status='accepted', responded_at=now() where challenge_id=${ctx('r8_gfin')}::uuid and user_id='${B}'; reset role;
+    update challenges
+       set created_at = now() - interval '7 days',
+           starts_at = now() - interval '7 days',
+           ends_at = now() + interval '1 hour',
+           invite_expires_at = now() + interval '1 hour'
+     where id = ${ctx('r8_gfin')}::uuid;
+    ${solo('r8-gfin-a', 10, A)}
+    ${solo('r8-gfin-b', 6, B)}
+    ${placeSet('r8-gfin-a', 'r8_gfin', "interval '1 second'")}
+    ${placeSet('r8-gfin-b', 'r8_gfin', "interval '1 second'")}
+    update challenges
+       set ends_at = now() - interval '1 hour',
+           invite_expires_at = now() - interval '1 hour'
+     where id = ${ctx('r8_gfin')}::uuid;
+    select set_config('request.jwt.claim.sub','',false);
+    select finalize_challenges() as finalized;
+    ${as(C)} select
+      (select status from challenges where id = ${ctx('r8_gfin')}::uuid) as challenge_status,
+      (select count(*)::int from challenge_results where challenge_id = ${ctx('r8_gfin')}::uuid) as result_rows,
+      (select count(*)::int from challenge_results r where r.challenge_id = ${ctx('r8_gfin')}::uuid and r.user_id in ('${A}', '${B}')) as accepted_rows,
+      (select count(*)::int from challenge_results r where r.challenge_id = ${ctx('r8_gfin')}::uuid and r.user_id = '${C}') as carol_results,
+      (select status from challenge_participants where challenge_id = ${ctx('r8_gfin')}::uuid and user_id = '${C}') as carol_status,
+      (select count(*)::int from private.challenge_record_events e
+        where e.challenge_id = ${ctx('r8_gfin')}::uuid and e.user_id = '${C}' and e.outcome in ('win', 'loss', 'tie', 'forfeit')) as carol_record;
+    reset role;`],
+  ['rfc0008: cancel stays pending-only; no midpoint or still-waiting reminder is queued',
+   `${as(A)} ${create('r8_can', { kind: 'best_set', deadlineHours: 24 }, [B])} reset role;
+    ${as(A)} select cancel_challenge(${ctx('r8_can')}::uuid); reset role;
+    select status from challenges where id = ${ctx('r8_can')}::uuid;
+    ${as(A)} ${create('r8_actcan', { kind: 'total', durationDays: 7 }, [B])} reset role;
+    ${as(B)} update challenge_participants set status='accepted', responded_at=now() where challenge_id=${ctx('r8_actcan')}::uuid and user_id='${B}'; reset role;
+    select
+      (select count(*)::int from private.notification_outbox
+        where challenge_id in (${ctx('r8_30')}::uuid, ${ctx('r8_pend')}::uuid, ${ctx('r8_can')}::uuid, ${ctx('r8_exp')}::uuid)
+          and kind in ('invite_midpoint', 'still_waiting', 'invite_reminder')) as new_kinds,
+      (select count(*)::int from private.notification_outbox
+        where challenge_id = ${ctx('r8_can')}::uuid and kind = 'challenge_invite' and user_id = '${B}') as invite_push,
+      (select count(*)::int from private.notification_outbox
+        where challenge_id = ${ctx('r8_exp')}::uuid and kind = 'challenge_expired') as ended_push;`],
+  ['rfc0008: cancel after it is active is rejected (expect ERR)',
+   `${as(A)} select cancel_challenge(${ctx('r8_actcan')}::uuid); reset role;`],
+);
+Object.assign(checks, {
+  'rfc0008: invite_accept_days is published at 3': (r) => ok(Number(r[0][0].days) === 3, JSON.stringify(r[0])),
+  'rfc0008: a 30-day window expires the invite in 3 days, a 1-day window ends with the challenge': (r) => {
+    const x = r[r.length - 1][0];
+    ok(x.long_invite_3_days === true && x.day_invite_at_end === true && x.long_link_matches === true && x.day_link_matches === true && x.later_link_matches === true, JSON.stringify(x));
+  },
+  'rfc0008: an already-pending row is not rewritten and stays visible to the owner': (r) => {
+    const x = r[r.length - 1][0];
+    ok(x.kept_late_expiry === true && x.pending_acceptance === true && x.status_key === 'waiting_to_accept'
+      && x.status_label == null && x.my_turn === false && x.can_do === true && Number(x.sort_rank) === 2
+      && x.opponent_is_b === true && x.time_left_to_invite === true, 'open ' + JSON.stringify(x));
+  },
+  'rfc0008: accepting clears the pending state': (r) => {
+    const x = r[r.length - 1][0];
+    ok(x && x.pending_acceptance === false && x.status_key !== 'waiting_to_accept' && x.my_turn === true, JSON.stringify(x));
+  },
+  'rfc0008: open list order is invite, action, pending-not-accepted, then waiting-on': (r) => {
+    const x = r[r.length - 1][0];
+    ok(Number(x.inv_rank) === 0 && Number(x.act_rank) === 1 && Number(x.pend_rank) === 2 && Number(x.wait_rank) === 3
+      && x.inv_before_act === true && x.act_before_pend === true && x.pend_before_wait === true, JSON.stringify(x));
+  },
+  'rfc0008: opponents on a group exclude you and declined people, and stay stably ordered': (r) => {
+    const a = r[0][0];
+    const b = r[1][0];
+    ok(Number(a.n) === 2 && a.excludes_me === true && a.first_name === 'Bob' && a.second_name === 'Carol'
+      && JSON.stringify(a.first_call) === JSON.stringify(b.second_call), JSON.stringify(r));
+  },
+  'rfc0008: a pending challenge is absent from records': (r) => {
+    ok(Number(r[0][0].events) === 0, JSON.stringify(r[0]));
+  },
+  'rfc0008: never-accepted 1-on-1 expires with no results and counts as Expired': (r) => {
+    const x = r[r.length - 1][0];
+    ok(x.challenge_status === 'expired' && x.invitee_status === 'expired' && Number(x.results) === 0
+      && x.has_expired === true && Number(x.a_expired) === 1 && Number(x.b_record) === 0
+      && typeof x.subtitle === 'string' && /didn't accept/i.test(x.subtitle), JSON.stringify(x));
+  },
+  'rfc0008: a group finishes for people who accepted; the unanswered invite is not a win or a loss': (r) => {
+    const x = r[r.length - 1][0];
+    ok(x.challenge_status === 'completed' && Number(x.result_rows) === 2 && Number(x.accepted_rows) === 2
+      && Number(x.carol_results) === 0 && x.carol_status === 'expired' && Number(x.carol_record) === 0, JSON.stringify(x));
+  },
+  'rfc0008: cancel stays pending-only; no midpoint or still-waiting reminder is queued': (r) => {
+    const cancelled = r.find((rows) => rows[0] && Object.prototype.hasOwnProperty.call(rows[0], 'status'))?.[0];
+    const notifs = r[r.length - 1][0];
+    ok(cancelled && cancelled.status === 'cancelled', 'cancel ' + JSON.stringify(r));
+    ok(Number(notifs.new_kinds) === 0 && Number(notifs.invite_push) >= 1, 'notifs ' + JSON.stringify(notifs));
   },
 });

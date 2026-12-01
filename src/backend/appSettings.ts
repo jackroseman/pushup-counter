@@ -28,6 +28,7 @@ export interface AsyncBattleDefaults {
   claimSetMaxAgeS: number;
   multiDayWindowDays: number;
   multiDayWindowOptionsDays: number[];
+  inviteAcceptDays: number;
 }
 
 export interface NotificationSettings {
@@ -86,6 +87,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
     claimSetMaxAgeS: 1800,
     multiDayWindowDays: 7,
     multiDayWindowOptionsDays: [1, 7, 14],
+    inviteAcceptDays: 3,
   },
   notifications: { reminderHoursBefore: 2, reminderAtHalfTime: true },
   challengeCustomMaxDays: 92,
@@ -128,6 +130,7 @@ export function parseAsyncBattleDefaults(v: unknown, fallback = DEFAULT_APP_SETT
     linkMaxUses: int(v.link_max_uses, 1, 50) ?? fallback.linkMaxUses,
     maxRepsCapS: int(v.max_reps_cap_s, 30, 7200) ?? fallback.maxRepsCapS,
     claimSetMaxAgeS: int(v.claim_set_max_age_s, 60, 86400) ?? fallback.claimSetMaxAgeS,
+    inviteAcceptDays: int(v.invite_accept_days, 1, 30) ?? fallback.inviteAcceptDays,
     ...multiDayWindow(v, fallback),
   };
 }

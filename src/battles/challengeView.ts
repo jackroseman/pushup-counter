@@ -96,6 +96,7 @@ function endedAt(b: Battle): string | null {
 }
 
 export function resultSubtitle(b: Battle, now: number, timeZone: string): string {
+  if (b.resultSubtitle) return b.resultSubtitle;
   const at = endedAt(b);
   if (!at) return challengeName(b);
   const day = formatFriendlyDay(at, now, timeZone);
@@ -114,6 +115,7 @@ export interface StandingRow {
   score: string;
   me: boolean;
   note: string | null;
+  pending: boolean;
 }
 
 export function standings(b: Battle): StandingRow[] {
@@ -125,14 +127,23 @@ export function standings(b: Battle): StandingRow[] {
   );
   return sorted.map((p) => {
     let note: string | null = null;
-    if (p.status === 'invited') note = 'Invited';
+    const pending = p.status === 'invited';
+    if (pending) note = null;
     else if (b.kind === 'streak' && (p.status === 'forfeited' || p.eliminatedOn)) note = 'Out';
     else if (p.status === 'forfeited') note = 'Left';
     else if (b.kind === 'best_set' && p.attemptsUsed === 0 && isOpen(b)) note = 'Not played yet';
     else if (b.kind === 'best_set' && p.attemptsUsed < cap && isOpen(b) && cap > 1) note = `${p.attemptsUsed} of ${cap} tries`;
     const played = b.kind !== 'best_set' || p.attemptsUsed > 0;
     const value = b.kind === 'streak' ? `${score(p)} ${score(p) === 1 ? 'day' : 'days'}` : played ? formatCount(p.validReps ?? 0) : '–';
-    return { userId: p.userId, rank: p.rank, name: nameOf(p), score: p.status === 'invited' ? '–' : value, me: p.isMe, note };
+    return {
+      userId: p.userId,
+      rank: p.rank,
+      name: nameOf(p),
+      score: pending ? '–' : value,
+      me: p.isMe,
+      note,
+      pending,
+    };
   });
 }
 

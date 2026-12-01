@@ -1,5 +1,5 @@
 import { formatCount, formatShortDate } from '../progress';
-import type { OpenChallenge } from './openChallenges';
+import { formatOpponentNames, formatTimeLeft, type OpenChallenge } from './openChallenges';
 import type { FriendRecord } from './model';
 
 export function friendRowSubtitle(reps: number | null | undefined): string {
@@ -17,6 +17,8 @@ export interface FriendChallengeRow {
   title: string;
   status: string;
   section: 'open' | 'finished';
+  pendingAcceptance: boolean;
+  opponentLine: string | null;
 }
 
 export function friendChallengeRows(
@@ -27,18 +29,33 @@ export function friendChallengeRows(
   openRows: readonly OpenChallenge[] = [],
 ): FriendChallengeRow[] {
   const open = openRows
-    .filter((r) => r.people.some((p) => p.userId === friendId && p.status !== 'declined' && p.status !== 'expired'))
-    .map((r) => ({
-      challengeId: r.challengeId,
-      title: r.title,
-      status: r.isMyTurn ? (r.needsResponse ? 'Invite' : 'Your turn') : r.statusLabel || 'Waiting',
-      section: 'open' as const,
-    }));
+    .filter((r) => r.people.some((p) => p.userId === friendId && (p.status === 'invited' || p.status === 'accepted')))
+    .map((r) => {
+      const others = (r.opponents ?? []).filter((o) => o.userId !== friendId);
+      const pending = r.pendingAcceptance === true || r.statusKey === 'waiting_to_accept';
+      const status = pending
+        ? formatTimeLeft(r) || r.statusLabel || 'Waiting'
+        : r.isMyTurn
+          ? r.needsResponse
+            ? 'Invite'
+            : 'Your turn'
+          : r.statusLabel || formatTimeLeft(r) || 'Waiting';
+      return {
+        challengeId: r.challengeId,
+        title: r.title,
+        status,
+        section: 'open' as const,
+        pendingAcceptance: pending,
+        opponentLine: others.length > 0 ? formatOpponentNames(others) : null,
+      };
+    });
   const done = (rec?.finished ?? []).map((r) => ({
     challengeId: r.challengeId,
     title: r.title,
     status: `${r.outcomeLabel} · ${formatShortDate(r.finishedAt, timeZone, now)}`,
     section: 'finished' as const,
+    pendingAcceptance: false,
+    opponentLine: null,
   }));
   return [...open, ...done];
 }

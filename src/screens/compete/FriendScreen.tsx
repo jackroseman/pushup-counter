@@ -4,12 +4,13 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } fro
 import { fetchMyLeague } from '../../backend/leagueClient';
 import { supabase } from '../../backend/supabase';
 import { api } from '../../battles/api';
-import { friendBestSet, friendChallengeRows } from '../../battles/friendsView';
+import { friendBestSet, friendChallengeRows, type FriendChallengeRow } from '../../battles/friendsView';
 import type { ChallengeRecordPeriod, OpenChallenge } from '../../battles/openChallenges';
 import { PeriodPicker } from '../PeriodPicker';
 import { Friend, FriendRecord, friendlyError, personName } from '../../battles/model';
 import { formatCount } from '../../progress';
-import { Avatar, Button, Card, Icon, ListGroup, SectionHeader, Text, color, gutter, space } from '../../ui';
+import { Avatar, Button, Card, Icon, ListGroup, Pill, SectionHeader, Text, color, gutter, space } from '../../ui';
+import { NOT_ACCEPTED_LABEL } from '../../ui/Pill';
 
 export type FriendMenuItem = { label: string; destructive?: boolean; onPress: () => void };
 
@@ -202,20 +203,34 @@ function FriendChallengeItem({
   row,
   onOpen,
 }: {
-  row: { challengeId: string; title: string; status: string };
+  row: FriendChallengeRow;
   onOpen: (id: string) => void;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${row.title}, ${row.status}`}
+      accessibilityLabel={[row.title, row.opponentLine, row.pendingAcceptance ? NOT_ACCEPTED_LABEL : null, row.status]
+        .filter(Boolean)
+        .join(', ')}
       onPress={() => onOpen(row.challengeId)}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
-      <Text variant="body" style={styles.grow} numberOfLines={1}>
-        {row.title}
-      </Text>
-      <Text variant="footnote">{row.status}</Text>
+      <View style={styles.grow}>
+        <View style={styles.friendTitleRow}>
+          <Text variant="body" style={styles.grow} numberOfLines={1}>
+            {row.title}
+          </Text>
+          {row.pendingAcceptance ? <Pill label={NOT_ACCEPTED_LABEL} tone="destructive" size="small" /> : null}
+        </View>
+        {row.opponentLine ? (
+          <Text variant="footnote" tone="label" numberOfLines={1}>
+            {row.opponentLine}
+          </Text>
+        ) : null}
+        <Text variant="footnote" numberOfLines={1}>
+          {row.status}
+        </Text>
+      </View>
       <Icon name="chev" size={13} color={color.tertiary} />
     </Pressable>
   );
@@ -252,7 +267,8 @@ const styles = StyleSheet.create({
   none: { paddingVertical: space.cozy, paddingHorizontal: space.md },
   forfeitNote: { paddingBottom: space.sm },
   noneLine: { marginTop: space.xxs },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, minHeight: 52 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm, minHeight: 52 },
+  friendTitleRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   grow: { flex: 1, minWidth: 0 },
   pressed: { backgroundColor: color.fill.pressed },
   footer: { paddingHorizontal: gutter, paddingTop: space.xs, paddingBottom: space.md },

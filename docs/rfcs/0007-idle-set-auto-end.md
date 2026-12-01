@@ -11,6 +11,10 @@ owner: "Jack Roseman"
 
 # RFC 0007: End a set after a configurable idle time with no push-ups
 
+## In plain words
+
+If you stop doing push-ups, an ordinary set or a max-reps challenge attempt waits 3 seconds, then shows a 5-second countdown, then ends the same way End set does today. Do a push-up during the countdown to keep going. Timed challenges still end when the clock runs out. You can still end a set yourself, or by tilting the phone.
+
 ## Summary
 
 End an ordinary set, and a max-reps challenge attempt, after 3 seconds with no counted push-up, then a 5-second countdown. When the countdown reaches 0, the set ends the same way **End set** does today. Timed challenge attempts are unchanged.

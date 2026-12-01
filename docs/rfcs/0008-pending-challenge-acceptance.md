@@ -11,6 +11,10 @@ owner: "Jack Roseman"
 
 # RFC 0008: Show who has accepted a challenge, and void it if no one does
 
+## In plain words
+
+Every challenge list shows who has not accepted yet, with a Not accepted tag, and it shows the other people's names on the row. A one-on-one challenge no longer says You lead while the other person has not joined. If nobody else accepts, that challenge expires and does not count as a win or a loss. New invites expire after 3 days, or sooner if the challenge ends first.
+
 ## Summary
 
 Show whether each person in a challenge has accepted, on every screen that lists that challenge. A 1-on-1 that nobody else accepts ends as Expired and never counts as a win or a loss.

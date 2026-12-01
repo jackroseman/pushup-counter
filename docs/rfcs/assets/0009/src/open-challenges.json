@@ -1,0 +1,295 @@
+[
+  {
+    "kind": "total",
+    "title": "Most reps \u00b7 7 days",
+    "endsAt": "2026-12-07T05:00:00+00:00",
+    "people": [
+      {
+        "isMe": true,
+        "status": "accepted",
+        "userId": "18e745f6-6a8d-4ef6-9c10-ce8e9ff13e6a",
+        "username": "jack",
+        "displayName": "Jack Roseman"
+      },
+      {
+        "isMe": false,
+        "status": "invited",
+        "userId": "5aac8ad6-1242-4031-ab9e-df2dc736cbed",
+        "username": "brett",
+        "displayName": "Brett Roseman"
+      }
+    ],
+    "status": "pending",
+    "ctaType": "start_set",
+    "ctaLabel": "Start a set",
+    "isMyTurn": true,
+    "sortRank": 1,
+    "startsAt": "2026-11-30T05:00:00+00:00",
+    "opponents": [
+      {
+        "status": "invited",
+        "userId": "5aac8ad6-1242-4031-ab9e-df2dc736cbed",
+        "username": "brett",
+        "displayName": "Brett Roseman"
+      }
+    ],
+    "statusKey": "waiting_to_accept",
+    "streakDay": null,
+    "teamTotal": null,
+    "timeLeftS": 489722,
+    "waitingOn": [],
+    "leaderReps": 42,
+    "targetReps": null,
+    "teamTarget": null,
+    "turnReason": null,
+    "windowUnit": null,
+    "challengeId": "63564828-418c-4251-ae0c-2cde2aa02a92",
+    "myValidReps": 42,
+    "needsAction": true,
+    "statusLabel": null,
+    "canDoPushUps": true,
+    "durationDays": 7,
+    "leaderUserId": "18e745f6-6a8d-4ef6-9c10-ce8e9ff13e6a",
+    "progressFrac": null,
+    "streakLength": null,
+    "timeLeftUnit": "day",
+    "needsResponse": false,
+    "awaitingResult": false,
+    "timeLeftAmount": 5,
+    "inviteExpiresAt": "2026-12-07T05:00:00+00:00",
+    "pendingInvitees": [
+      {
+        "userId": "5aac8ad6-1242-4031-ab9e-df2dc736cbed",
+        "displayName": "Brett Roseman"
+      }
+    ],
+    "leaderDisplayName": "Jack Roseman",
+    "pendingAcceptance": true,
+    "myParticipantStatus": "accepted",
+    "primaryOpponentUserId": "5aac8ad6-1242-4031-ab9e-df2dc736cbed",
+    "primaryOpponentDisplayName": "Brett Roseman"
+  },
+  {
+    "kind": "team",
+    "title": "Team \u00b7 14 days",
+    "endsAt": "2026-12-12T05:00:00+00:00",
+    "people": [
+      {
+        "isMe": true,
+        "status": "accepted",
+        "userId": "18e745f6-6a8d-4ef6-9c10-ce8e9ff13e6a",
+        "username": "jack",
+        "displayName": "Jack Roseman"
+      },
+      {
+        "isMe": false,
+        "status": "accepted",
+        "userId": "5aac8ad6-1242-4031-ab9e-df2dc736cbed",
+        "username": "brett",
+        "displayName": "Brett Roseman"
+      },
+      {
+        "isMe": false,
+        "status": "accepted",
+        "userId": "049a5211-b7a5-449b-aaa2-27e7c1afce3a",
+        "username": "lizzy",
+        "displayName": "lizzy"
+      }
+    ],
+    "status": "active",
+    "ctaType": "start_set",
+    "ctaLabel": "Start a set",
+    "isMyTurn": true,
+    "sortRank": 1,
+    "startsAt": "2026-11-28T05:00:00+00:00",
+    "opponents": [
+      {
+        "status": "accepted",
+        "userId": "5aac8ad6-1242-4031-ab9e-df2dc736cbed",
+        "username": "brett",
+        "displayName": "Brett Roseman"
+      },
+      {
+        "status": "accepted",
+        "userId": "049a5211-b7a5-449b-aaa2-27e7c1afce3a",
+        "username": "lizzy",
+        "displayName": "lizzy"
+      }
+    ],
+    "statusKey": "contribute",
+    "streakDay": null,
+    "teamTotal": 461,
+    "timeLeftS": 921722,
+    "waitingOn": [],
+    "leaderReps": 205,
+    "targetReps": 1000,
+    "teamTarget": 1000,
+    "turnReason": "contribute",
+    "windowUnit": null,
+    "challengeId": "557c391f-2024-4d72-af1d-b243ccf29954",
+    "myValidReps": 205,
+    "needsAction": true,
+    "statusLabel": "461 of 1000",
+    "canDoPushUps": true,
+    "durationDays": 14,
+    "leaderUserId": "18e745f6-6a8d-4ef6-9c10-ce8e9ff13e6a",
+    "progressFrac": 0.461,
+    "streakLength": null,
+    "timeLeftUnit": "day",
+    "needsResponse": false,
+    "awaitingResult": false,
+    "timeLeftAmount": 10,
+    "inviteExpiresAt": "2026-12-12T05:00:00+00:00",
+    "pendingInvitees": [],
+    "leaderDisplayName": "Jack Roseman",
+    "pendingAcceptance": false,
+    "myParticipantStatus": "accepted",
+    "primaryOpponentUserId": "5aac8ad6-1242-4031-ab9e-df2dc736cbed",
+    "primaryOpponentDisplayName": "Brett Roseman"
+  },
+  {
+    "kind": "total",
+    "title": "Most reps \u00b7 30 days",
+    "endsAt": "2026-12-28T05:00:00+00:00",
+    "people": [
+      {
+        "isMe": true,
+        "status": "accepted",
+        "userId": "18e745f6-6a8d-4ef6-9c10-ce8e9ff13e6a",
+        "username": "jack",
+        "displayName": "Jack Roseman"
+      },
+      {
+        "isMe": false,
+        "status": "invited",
+        "userId": "623a8ff3-cfea-4ba3-a55f-b02991f743f3",
+        "username": "jessegold6",
+        "displayName": "Jesse Gold"
+      }
+    ],
+    "status": "pending",
+    "ctaType": "start_set",
+    "ctaLabel": "Start a set",
+    "isMyTurn": true,
+    "sortRank": 1,
+    "startsAt": "2026-11-28T05:00:00+00:00",
+    "opponents": [
+      {
+        "status": "invited",
+        "userId": "623a8ff3-cfea-4ba3-a55f-b02991f743f3",
+        "username": "jessegold6",
+        "displayName": "Jesse Gold"
+      }
+    ],
+    "statusKey": "waiting_to_accept",
+    "streakDay": null,
+    "teamTotal": null,
+    "timeLeftS": 2304122,
+    "waitingOn": [],
+    "leaderReps": 205,
+    "targetReps": null,
+    "teamTarget": null,
+    "turnReason": null,
+    "windowUnit": null,
+    "challengeId": "9fab80bb-d6d1-4ebb-acec-597e4f2ea250",
+    "myValidReps": 205,
+    "needsAction": true,
+    "statusLabel": null,
+    "canDoPushUps": true,
+    "durationDays": 30,
+    "leaderUserId": "18e745f6-6a8d-4ef6-9c10-ce8e9ff13e6a",
+    "progressFrac": null,
+    "streakLength": null,
+    "timeLeftUnit": "day",
+    "needsResponse": false,
+    "awaitingResult": false,
+    "timeLeftAmount": 26,
+    "inviteExpiresAt": "2026-12-28T05:00:00+00:00",
+    "pendingInvitees": [
+      {
+        "userId": "623a8ff3-cfea-4ba3-a55f-b02991f743f3",
+        "displayName": "Jesse Gold"
+      }
+    ],
+    "leaderDisplayName": "Jack Roseman",
+    "pendingAcceptance": true,
+    "myParticipantStatus": "accepted",
+    "primaryOpponentUserId": "623a8ff3-cfea-4ba3-a55f-b02991f743f3",
+    "primaryOpponentDisplayName": "Jesse Gold"
+  },
+  {
+    "kind": "best_set",
+    "title": "Best set",
+    "endsAt": "2026-12-02T01:02:02.975859+00:00",
+    "people": [
+      {
+        "isMe": true,
+        "status": "accepted",
+        "userId": "18e745f6-6a8d-4ef6-9c10-ce8e9ff13e6a",
+        "username": "jack",
+        "displayName": "Jack Roseman"
+      },
+      {
+        "isMe": false,
+        "status": "invited",
+        "userId": "428d1107-1785-4bc2-83b9-f07fe32ae200",
+        "username": "aaron",
+        "displayName": "Aaron Silverberg"
+      }
+    ],
+    "status": "pending",
+    "ctaType": "none",
+    "ctaLabel": null,
+    "isMyTurn": false,
+    "sortRank": 2,
+    "startsAt": null,
+    "opponents": [
+      {
+        "status": "invited",
+        "userId": "428d1107-1785-4bc2-83b9-f07fe32ae200",
+        "username": "aaron",
+        "displayName": "Aaron Silverberg"
+      }
+    ],
+    "statusKey": "waiting_to_accept",
+    "streakDay": null,
+    "teamTotal": null,
+    "timeLeftS": 43445,
+    "waitingOn": [
+      {
+        "userId": "428d1107-1785-4bc2-83b9-f07fe32ae200",
+        "displayName": "Aaron Silverberg"
+      }
+    ],
+    "leaderReps": 1,
+    "targetReps": null,
+    "teamTarget": null,
+    "turnReason": null,
+    "windowUnit": null,
+    "challengeId": "f479291e-7627-4d81-b1eb-42cc75df5e37",
+    "myValidReps": 1,
+    "needsAction": false,
+    "statusLabel": null,
+    "canDoPushUps": false,
+    "durationDays": null,
+    "leaderUserId": "18e745f6-6a8d-4ef6-9c10-ce8e9ff13e6a",
+    "progressFrac": null,
+    "streakLength": null,
+    "timeLeftUnit": "hour",
+    "needsResponse": false,
+    "awaitingResult": false,
+    "timeLeftAmount": 12,
+    "inviteExpiresAt": "2026-12-02T01:02:02.975859+00:00",
+    "pendingInvitees": [
+      {
+        "userId": "428d1107-1785-4bc2-83b9-f07fe32ae200",
+        "displayName": "Aaron Silverberg"
+      }
+    ],
+    "leaderDisplayName": "Jack Roseman",
+    "pendingAcceptance": true,
+    "myParticipantStatus": "accepted",
+    "primaryOpponentUserId": "428d1107-1785-4bc2-83b9-f07fe32ae200",
+    "primaryOpponentDisplayName": "Aaron Silverberg"
+  }
+]

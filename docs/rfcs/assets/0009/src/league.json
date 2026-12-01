@@ -1,0 +1,88 @@
+{
+  "total": [
+    {
+      "rank": 1,
+      "reps": 42,
+      "userId": "18e745f6-6a8d-4ef6-9c10-ce8e9ff13e6a",
+      "username": "jack",
+      "displayName": "Jack Roseman",
+      "crownedLastWeek": false
+    },
+    {
+      "rank": 2,
+      "reps": 0,
+      "userId": "428d1107-1785-4bc2-83b9-f07fe32ae200",
+      "username": "aaron",
+      "displayName": "Aaron Silverberg",
+      "crownedLastWeek": true
+    },
+    {
+      "rank": 2,
+      "reps": 0,
+      "userId": "5aac8ad6-1242-4031-ab9e-df2dc736cbed",
+      "username": "brett",
+      "displayName": "Brett Roseman",
+      "crownedLastWeek": false
+    },
+    {
+      "rank": 2,
+      "reps": 0,
+      "userId": "15c4b721-b96c-416c-9d51-28627e3b86db",
+      "username": "danielgoldman",
+      "displayName": "Daniel Goldman",
+      "crownedLastWeek": false
+    },
+    {
+      "rank": 2,
+      "reps": 0,
+      "userId": "ccebc6b2-02bf-4918-b5ba-3730e34f2d14",
+      "username": "dianagoldman_616",
+      "displayName": "Diana Goldman",
+      "crownedLastWeek": false
+    },
+    {
+      "rank": 2,
+      "reps": 0,
+      "userId": "623a8ff3-cfea-4ba3-a55f-b02991f743f3",
+      "username": "jessegold6",
+      "displayName": "Jesse Gold",
+      "crownedLastWeek": false
+    },
+    {
+      "rank": 2,
+      "reps": 0,
+      "userId": "049a5211-b7a5-449b-aaa2-27e7c1afce3a",
+      "username": "lizzy",
+      "displayName": "lizzy",
+      "crownedLastWeek": false
+    },
+    {
+      "rank": 2,
+      "reps": 0,
+      "userId": "25bd2866-1e01-4ff9-997c-b7c009213bf9",
+      "username": "lynn",
+      "displayName": "Lynn Roseman",
+      "crownedLastWeek": false
+    },
+    {
+      "rank": 2,
+      "reps": 0,
+      "userId": "6c2859dd-28cc-46cf-b119-2e04f3140dff",
+      "username": "pushy_pops",
+      "displayName": "Jay Roseman",
+      "crownedLastWeek": false
+    },
+    {
+      "rank": 2,
+      "reps": 0,
+      "userId": "ab2ef1de-9e27-4f8c-8dc9-87e6b804dc28",
+      "username": "pushyboy",
+      "displayName": "Dean Roseman",
+      "crownedLastWeek": false
+    }
+  ],
+  "weekEnd": "2026-12-07",
+  "timeZone": "America/New_York",
+  "weekStart": "2026-11-30",
+  "improvement": []
+}

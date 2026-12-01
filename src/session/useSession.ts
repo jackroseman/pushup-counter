@@ -27,7 +27,9 @@ import { Settings } from '../storage/settings';
 import { PushupSensors, faceTrackingSupported, restartFaceTracking, startGravity, stopGravity } from '../sensors';
 import { notifyHistoryChanged } from '../backend/syncEvents';
 import { deviceTimeZone } from '../backend/profile';
-import { BattleRules, EndReason, battleClockText, battleEndReason } from '../battles/battleClock';
+import { BattleRules, EndReason, sessionClockTick } from '../battles/battleClock';
+import { lastCountedAtAfterRep, singleFlight, type IdleRule } from './idleEnd';
+import { DEFAULT_APP_SETTINGS } from '../backend/appSettings';
 
 const KEEP_AWAKE_TAG = 'pushup-session';
 export const COUNTDOWN_SECONDS = 3;
@@ -59,6 +61,8 @@ export interface SessionState {
   countdown: number | null;
   battleClock: string;
   autoEnd: EndReason | null;
+  /** Seconds left on the idle countdown (5–1), or null when it is not showing. */
+  idleCountdown: number | null;
   /** The phone is checked for lying flat (false when this build or device can't, then the check is skipped). */
   flatCheck: boolean;
   /** Live level while placing the phone; null otherwise. */
@@ -94,9 +98,17 @@ export function setVoiceOn(on: boolean) {
 
 export const historyStore = new HistoryStore(AsyncStorage);
 
-export function useSession(settings: Settings, battle?: BattleSessionOptions) {
+const DEFAULT_IDLE: IdleRule = {
+  warnAfterS: DEFAULT_APP_SETTINGS.setIdleWarnAfterS,
+  countdownS: DEFAULT_APP_SETTINGS.setIdleCountdownS,
+};
+
+export function useSession(settings: Settings, battle?: BattleSessionOptions, idle: IdleRule = DEFAULT_IDLE) {
   const battleRef = useRef(battle);
-  const lastRepAt = useRef<number | null>(null);
+  const idleRef = useRef(idle);
+  idleRef.current = idle;
+  const lastCountedAt = useRef<number | null>(null);
+  const lastCount = useRef(0);
   const finishing = useRef<Promise<SessionRecord> | null>(null);
   const detector = useRef(new RepDetector());
   const guide = useRef<CalibrationGuide | null>(null);
@@ -137,6 +149,7 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions) {
     countdown: null,
     battleClock: '',
     autoEnd: null,
+    idleCountdown: null,
     flatCheck: false,
     level: null,
     endedByTilt: false,
@@ -155,9 +168,22 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions) {
     const callout = repCallout(judged.latest, judged.count, settingsRef.current.countOutLoud);
     if (callout) say(callout);
     live.current.reps.push({ t: rep.timestamp, quality: rep.quality, index: rep.index });
-    lastRepAt.current = Date.now();
+    const counted = judged.count > lastCount.current;
+    lastCountedAt.current = lastCountedAtAfterRep({
+      prevCount: lastCount.current,
+      nextCount: judged.count,
+      now: Date.now(),
+      lastCountedAt: lastCountedAt.current,
+    });
+    lastCount.current = judged.count;
     const detected = detector.current.reps.length;
-    setState((s) => ({ ...s, count: judged.count, detected, lastQuality: judged.shown ?? s.lastQuality }));
+    setState((s) => ({
+      ...s,
+      count: judged.count,
+      detected,
+      lastQuality: judged.shown ?? s.lastQuality,
+      ...(counted ? { idleCountdown: null } : {}),
+    }));
   }, []);
 
   const clearCountdown = () => {
@@ -170,10 +196,11 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions) {
     if (cancelled.current) return;
     startedAt.current = Date.now();
     trace.current = new TraceRecorder(startedAt.current);
-    lastRepAt.current = null;
+    lastCountedAt.current = null;
+    lastCount.current = 0;
     active.current = true;
     phaseRef.current = 'active';
-    patch({ phase: 'active', countdown: null, guide: null, status: 'Go!' });
+    patch({ phase: 'active', countdown: null, idleCountdown: null, guide: null, status: 'Go!' });
     say('Go');
   }, [patch]);
 
@@ -407,15 +434,22 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions) {
       });
     }, 500);
 
-    // Battle sets end by themselves: timed at the duration, max reps after a pause (or the cap).
+    // Ordinary sets and max-reps share the idle rule. Timed attempts still end only at the duration.
     const clock = setInterval(() => {
-      const b = battleRef.current;
-      if (!b || !active.current) return;
-      const now = Date.now();
-      const reason = battleEndReason(b, now, startedAt.current, lastRepAt.current);
-      const text = battleClockText(b, now, startedAt.current, lastRepAt.current);
-      if (reason) active.current = false;
-      setState((s) => (s.battleClock === text && s.autoEnd === reason ? s : { ...s, battleClock: text, autoEnd: reason ?? s.autoEnd }));
+      if (!active.current) return;
+      const tick = sessionClockTick({
+        now: Date.now(),
+        goAt: startedAt.current,
+        lastCountedAt: lastCountedAt.current,
+        idle: idleRef.current,
+        battle: battleRef.current,
+      });
+      if (tick.autoEnd) active.current = false;
+      setState((s) =>
+        s.battleClock === tick.battleClock && s.autoEnd === (tick.autoEnd ?? s.autoEnd) && s.idleCountdown === tick.idleCountdown
+          ? s
+          : { ...s, battleClock: tick.battleClock, autoEnd: tick.autoEnd ?? s.autoEnd, idleCountdown: tick.idleCountdown },
+      );
     }, 250);
 
     return () => {
@@ -434,8 +468,7 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions) {
   }, [onRep, onLocked, startCalibration, startPlacing, patch]);
 
   const finish = useCallback((): Promise<SessionRecord> => {
-    if (!finishing.current) {
-      finishing.current = (async (): Promise<SessionRecord> => {
+    return singleFlight(finishing, () => (async (): Promise<SessionRecord> => {
         cancelled.current = true;
         active.current = false;
         guide.current = null;
@@ -471,9 +504,7 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions) {
         await historyStore.add(record).catch(() => {});
         notifyHistoryChanged();
         return record;
-      })();
-    }
-    return finishing.current;
+      })());
   }, [patch]);
 
   return { state, finish, live, recalibrate, faceViewShown };

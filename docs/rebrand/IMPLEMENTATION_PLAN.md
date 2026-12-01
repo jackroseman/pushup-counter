@@ -49,22 +49,22 @@ Updated 2026-11-26, 9:35 AM ET (America/New_York). The status column in §6 is t
 
 - PR 15 release only: the `dev` → `main` release and the one approved production build of 1.3.0, on an explicit go. Cleanup itself is in [#61](https://github.com/jackroseman/pushup-counter/pull/61) (and earlier in #52 and #56).
 
-**Decisions from PR 1 review (Sunny, 2026-11-25, America/New_York):**
+**Decisions from PR 1 review (Jack, 2026-11-25, America/New_York):**
 1. **Shallow stays graphite** in the shim (the plan mapping). The near-invisible Shallow number on today's Set analysis and the in-set badge are dev-only; they go away when PRs 7/8 rebuild those screens.
 2. **Splash and notification colour go in PR 4** (native): splash `backgroundColor` `#000000`, expo-notifications `color` `#FFFFFF` (today: navy `#0B0F1A` / amber `#FFB020`). Changing them now would change the fingerprint.
 3. **Mockups win on two token values:** the ring track is 12 % white (`rgba(255,255,255,0.12)`), not graphite; caption is 12/400, not 12/500. The code already used the mockup ring track; the caption token is 400 in #31.
 4. **`Countdown`** is the 3-2-1 Get ready ring (frame 8). The league "ends in 4d 7h" label is plain text in PR 9.
 5. **Flaky `test:db` case** "switching on a later day closes yesterday": test-file-only fix, no backend logic. Fixed in [#33](https://github.com/jackroseman/pushup-counter/pull/33) and cherry-picked onto #31 and #32 so evening CI can pass before #33 merges. The assertion now compares `ended_on` to today in the profile time zone (user D is Europe/Paris by that point in the suite), not to JavaScript's America/New_York date via UTC `isoDate()`.
 
-**Decisions from PR 3 review (Sunny, 2026-11-25, America/New_York):**
+**Decisions from PR 3 review (Jack, 2026-11-25, America/New_York):**
 1. **Native tabs ship on in PR 3** (`NATIVE_TABS = true` in `src/navigation/tabs.ts`). A brief had put them in PR 4; the plan is the source of truth. This is JS-only (already-installed `react-native-screens` Tabs), so the fingerprint is unchanged and flipping the flag remains an OTA. Web and Android still use the JS tab bar. The full Liquid Glass look arrives with the PR 4 iOS 26 SDK build.
 2. **Today's leftover "Account" link stays until PR 5**, which removes it. Frame 04 has no such link; Settings is reached from the You gear. In PR 3 the link already opens Settings.
 
-**Decisions from PR 4 review (Sunny, 2026-11-25, America/New_York):**
+**Decisions from PR 4 review (Jack, 2026-11-25, America/New_York):**
 1. **The RR app icon ships in this build.** Artwork from the brand board / frame 01 (`/workspace/design/pr4/icon-candidate-1024.png`): RR monogram under a thin three-point line, white on black. `assets/icon.png` is 1024×1024 RGB, no alpha (sRGB). Android adaptive-icon `backgroundColor` is `#000000`; the foreground and monochrome layers are the same mark on a transparent field (Expo placeholder layers replaced).
 2. **The launch screen is explicitly black.** `expo-splash-screen` is added with `npx expo install` and configured `backgroundColor: '#000000'` with no image. (Without a splash config, the generated launch screen was already black via `systemBackgroundColor` in forced Dark mode; this makes the colour explicit and does not depend on the system colour.)
 
-**Decisions from the cleanup PR (Sunny, 2026-11-26, America/New_York):**
+**Decisions from the cleanup PR (Jack, 2026-11-26, America/New_York):**
 1. **No dev-only code ships.** No diagnostics, debug switches or test hooks in screens. Kept on purpose: `app.config.ts` `APP_VARIANT` / `IS_DEV` (build and OTA variant), `expo-constants` / `expo-updates` metadata in `backend/identity.ts` (device registration), `TraceRecorder` (synced feature), `resetPushRegistrationCache` (backend test reset helper, not used by screens). No `__DEV__` checks remain in `src`.
 2. **Deviation from frame 6 (lay flat):** the screen shows only the level (dial, crosshairs, target ring, dot) and the title "Lay your phone flat". The subtitle "Screen up, on the floor under your chest." and the "Tilt closer to center" pill are removed (`levelHint` deleted).
 3. **Big numerals:** a `lineHeight` below the font size clipped the top of the digits on iOS (Today ring count, 3-2-1 countdown, in-set counter, summary reps, You stats). Hero text now uses the full line height (`heroLineHeight` = 1.19 × size) and negative margins (`heroTrim`) for the same 0.92 box, so size and position match the mockups. The in-set counter uses the same fix.
@@ -234,7 +234,7 @@ Every non-native PR's acceptance criteria include "native fingerprint unchanged"
 | 9 | New week, everyone at 0 | `my_league` already returns every accepted friend with 0 | Derive; detect all-zero on the client. |
 | 10 | In-set "31 to beat Brett", post-set challenge progress | `Battle.participants` (cached) | Derive; the server stays the source of truth after upload. |
 | 11 | "New best set" / "First set" without false positives on a new phone | `my_progress.sets` + local history | Derive with `mergeWorkouts` before `celebrate()`. |
-| 12 | Head-to-head W–L on **every** Friends row | Only `friend_challenge_record(p_user)`, one call per friend | v1: show this week's reps from `my_league` on rows, and W–L on the Friend page. **Only real API candidate:** an additive, read-only `my_friend_records()` batch RPC, if Sunny insists on W–L per row. Not proposed now. |
+| 12 | Head-to-head W–L on **every** Friends row | Only `friend_challenge_record(p_user)`, one call per friend | v1: show this week's reps from `my_league` on rows, and W–L on the Friend page. **Only real API candidate:** an additive, read-only `my_friend_records()` batch RPC, if Jack insists on W–L per row. Not proposed now. |
 | 13 | "Invite friends" personal link (frame 28) | Invite tokens exist only per challenge | v1: share text with the App Store link + "add me @username". A friend-invite token would be a backend feature, so it's out of scope. |
 | 14 | Username availability while typing | `username_available` | Exists. |
 | 15 | "Sets backed up" status row | `useIdentity().sync` | Exists. |
@@ -249,7 +249,7 @@ Every non-native PR's acceptance criteria include "native fingerprint unchanged"
 
 ## 6. PR breakdown (into `dev`, in order). OTA unless marked
 
-Each PR has to pass CI (`lint --max-warnings 16` with the count never going up, `jest`, `test:db`, `tsc`, `expo export`), a native-fingerprint check (unchanged, except PR 4), and include before/after screenshots compared with the mockups. After a merge to `dev`, and only after that merge commit's `checks` job is green, eas-ship publishes an OTA to Pushup Dev (PR 4 started the approved dev build instead). Device checks are listed per PR; foundation PRs are tested on Sunny's phone before the next one starts.
+Each PR has to pass CI (`lint --max-warnings 16` with the count never going up, `jest`, `test:db`, `tsc`, `expo export`), a native-fingerprint check (unchanged, except PR 4), and include before/after screenshots compared with the mockups. After a merge to `dev`, and only after that merge commit's `checks` job is green, eas-ship publishes an OTA to Pushup Dev (PR 4 started the approved dev build instead). Device checks are listed per PR; foundation PRs are tested on Jack's phone before the next one starts.
 
 | PR | Scope | Acceptance criteria | Tests | Ships | Status |
 |---|---|---|---|---|---|
@@ -271,7 +271,7 @@ Each PR has to pass CI (`lint --max-warnings 16` with the count never going up, 
 
 ## Execution strategy
 
-Foundation work is sequential: tokens and shared components, then the tab shell and navigation, then the single native PR. Each of those is tested on Sunny's phone before the next starts.
+Foundation work is sequential: tokens and shared components, then the tab shell and navigation, then the single native PR. Each of those is tested on Jack's phone before the next starts.
 
 After the foundation is in, two or three agents can work at the same time on mutually exclusive areas (Today, set flow, Compete, You/Settings). Each agent works on its own branch and uses the shared components without editing them. If a shared change is needed, it goes in its own small PR first and lands before the feature PR that depends on it.
 
@@ -279,7 +279,7 @@ Every PR must pass CI, a no-native-change fingerprint check (except PR 4, the on
 
 | Stage | PRs | How |
 |---|---|---|
-| 1 · Foundation (sequential) | 1 Tokens + primitives, then 2 Copy + removals, then 3 Navigation shell, then 4 Native | One PR at a time. Each is tested on Sunny's phone before the next starts. The native dependency list is frozen before PR 4. After PR 4, anything native waits for a later release. |
+| 1 · Foundation (sequential) | 1 Tokens + primitives, then 2 Copy + removals, then 3 Navigation shell, then 4 Native | One PR at a time. Each is tested on Jack's phone before the next starts. The native dependency list is frozen before PR 4. After PR 4, anything native waits for a later release. |
 | 2 · Parallel feature lanes | Today: 5, 6. Set flow: 7, 8. Compete: 9–12. You/Settings: 13 (the You home restyle, frames 14, E5, and E6, ships in this lane with PR 13 or a small sibling PR; the You tab shell is already in PR 3) | Two or three agents at a time, on separate branches, in areas that do not overlap. A lane does not start until the foundation it needs has landed. The You/Settings reminder work waits for the PR 4 dev build. |
 | 3 · Finish (sequential) | 14 Motion, then 15 Cleanup + release | Motion lands after the screens it animates (shared motion helpers, if any, go in a small PR first). Cleanup is last, then the `dev` → `main` release and the one production build. |
 
@@ -300,7 +300,7 @@ Kept untouched: `src/core/**` (rep detection, calibration, tilt), `useSession` l
 
 1. **Unstable native tabs API** (`@react-navigation/bottom-tabs/unstable`): may change on upgrade. Mitigation: one flag, JS fallback ready, pinned versions.
 2. **One native shot.** A missed native need after PR 4 costs a build. Mitigation: dependency list frozen in this plan; fingerprint check on every PR.
-3. **iOS 26 minimum** drops iPhone X / XS / XR (no iOS 26) from updates; they keep 1.2.x. A lower floor with blur fallback would keep them; Sunny chose 26.
+3. **iOS 26 minimum** drops iPhone X / XS / XR (no iOS 26) from updates; they keep 1.2.x. A lower floor with blur fallback would keep them; Jack chose 26.
 4. **EAS image must have Xcode 26 / iOS 26 SDK** for Liquid Glass. Check the build image on the PR 4 build log.
 5. **RootNavigator refactor**: it holds goal/nudge sync and the reminder scheduler. Mitigation: move routes only (no logic edits) in PR 3; keep `AppStateContext`.
 6. **Session UI is device-only to verify** (TrueDepth, Core Motion). Web renders aren't representative. Every set-flow PR needs an on-device check.
@@ -311,7 +311,7 @@ Kept untouched: `src/core/**` (rep detection, calibration, tilt), `useSession` l
 
 ## Review follow-ups (2026-11-26)
 
-Sunny's answers to the held review questions, done as separate PRs into `dev` (JS-only, fingerprint `c3f1457f…` unchanged). Screenshots: `rebrand/review-assets` › `followups/`.
+Jack's answers to the held review questions, done as separate PRs into `dev` (JS-only, fingerprint `c3f1457f…` unchanged). Screenshots: `rebrand/review-assets` › `followups/`.
 
 | PR | Scope | What changed |
 | --- | --- | --- |
@@ -321,7 +321,7 @@ Sunny's answers to the held review questions, done as separate PRs into `dev` (J
 
 Held / skipped: activity feed, result sharing and friend streak tile are skipped (no placeholders existed). Personal invite links were later approved and built (see Friend invite links below). No Clear history.
 
-Sunny later confirmed: keep the 1-day default, no recap time picker, Count out loud on by default. The New challenge header stays the mockup's Cancel + centered title.
+Jack later confirmed: keep the 1-day default, no recap time picker, Count out loud on by default. The New challenge header stays the mockup's Cancel + centered title.
 
 Follow-up PR #57 (into `dev`, after #54–#56 merged):
 - League (i) copy is exactly "Every push-up you do this week counts. Most reps wins." and "The board starts fresh every week." (the Improvement/points line is removed).

@@ -6,7 +6,7 @@ author: "Grok Bot"
 created: 2026-11-30
 updated: 2026-11-30
 issues: [123]
-owner: "Sunny (Jack Roseman)"
+owner: "Jack Roseman"
 ---
 
 # RFC 0008: Show who has accepted a challenge, and void it if no one does
@@ -19,13 +19,13 @@ The standing mark is one pill-shaped tag that always reads **Not accepted**. It 
 
 Pending-not-accepted challenges are never hidden from the owner. They sort below open challenges the user can act on, and above finished ones. That order comes from `my_open_challenges`, not from the client. Invites the user still needs to accept stay at the top. These rows stay out of win and loss records.
 
-This is the design for [#123](https://github.com/jackroseman/pushup-counter/issues/123), from Sunny, including the answers recorded in [Decisions](#decisions). The back end already voids a never-accepted 1-on-1 when the invite expires. The gap is the UI, which can say **You lead** while the other person has not joined, and the long invite window on new challenges, which today stays open until the challenge ends.
+This is the design for [#123](https://github.com/jackroseman/pushup-counter/issues/123), from Jack, including the answers recorded in [Decisions](#decisions). The back end already voids a never-accepted 1-on-1 when the invite expires. The gap is the UI, which can say **You lead** while the other person has not joined, and the long invite window on new challenges, which today stays open until the challenge ends.
 
 This is an over-the-air app change plus an `app_settings` and `create_challenge` migration. It does not need a new native build. Production stays untouched until a later release to `main`.
 
 ## Problem and evidence
 
-[#123](https://github.com/jackroseman/pushup-counter/issues/123) is a feature request and a presentation bug, from Sunny (owner) in the production app:
+[#123](https://github.com/jackroseman/pushup-counter/issues/123) is a feature request and a presentation bug, from Jack (owner) in the production app:
 
 > Also this challenge that I have with Jesse in prod. He hasn't accepted yet? It's not really clear. Write up a ticket to improve this. I think at a minimum it should tell the user if the challenge was accepted by the other users in the challenge. Perhaps with an expiration. Like what would happen if he never accepts? Would that count as a win? We wouldn't want that to
 
@@ -182,11 +182,11 @@ Place the pill consistently: trailing on list rows (Today Waiting, Challenges Wa
 
 A token test should lock white on `destructiveSoft` over `bg`, `surface`, and `elevated` at 4.5:1 or higher. The RFC mockups, quantized to 256 colors, measure about 12.5:1 for white on the rendered pill fill, which is still AAA.
 
-**Alternatives considered.** A status line only, such as **Waiting for Jesse · 27 days left**, was the earlier copy in this RFC. Sunny asked for a highlighted tag instead. A solid `#FF453A` pill with white text is a hard color, which he ruled out, and it also fails AA. A neutral `color.fill.pill` capsule is the earlier mockup and does not read as a warning. The translucent destructive pill is the one that matches his GitHub-tag note, stays on the style guide, and keeps readable type.
+**Alternatives considered.** A status line only, such as **Waiting for Jesse · 27 days left**, was the earlier copy in this RFC. Jack asked for a highlighted tag instead. A solid `#FF453A` pill with white text is a hard color, which he ruled out, and it also fails AA. A neutral `color.fill.pill` capsule is the earlier mockup and does not read as a warning. The translucent destructive pill is the one that matches his GitHub-tag note, stays on the style guide, and keeps readable type.
 
 ## Opponent names
 
-Sunny asked to always see the opponent's name on challenge rows, including when there is more than one opponent. The list already has the names in the RPC. It just does not show them.
+Jack asked to always see the opponent's name on challenge rows, including when there is more than one opponent. The list already has the names in the RPC. It just does not show them.
 
 The title stays `private.challenge_title`. That string is the kind and the duration, for example **Most reps · 30 days**. Do not put names in the title. A long title already shares a row with **Start a set**, and a group of names would be the first part to truncate.
 
@@ -212,7 +212,7 @@ The own-line layout is the one that keeps names visible without crowding the tit
 
 ## Visibility and sort
 
-Sunny asked whether pending-not-accepted challenges should be hidden in any existing view, or sorted to the bottom. This section answers that, after reading the list surfaces and the RPCs that feed them.
+Jack asked whether pending-not-accepted challenges should be hidden in any existing view, or sorted to the bottom. This section answers that, after reading the list surfaces and the RPCs that feed them.
 
 `my_open_challenges` (`supabase/migrations/20261127220000_challenge_open_and_records.sql`) is the list of `pending` and `active` challenges where you are `invited` or `accepted`. It already returns `sortRank` 0 for `in_action` and 1 otherwise, and it orders by `in_action`, then `needs_response`, then `ends_at`, then `created_at`. Today, an owner with window reps is `in_action`, so the pending Jesse row lands in **Your turn**. This RFC keeps `canDoPushUps` true, sets `isMyTurn` / `in_action` false for `waiting_to_accept`, and replaces that order with the buckets below.
 
@@ -330,19 +330,19 @@ Client tests for `formatStatusLine`, `friendChallengeRows`, `YourTurnList`, `tod
 - `countingTitle` stays **Challenge · 0:42**. The pill is a separate mark in the set bar.
 - White on `color.fill.destructiveSoft`, composited over `bg`, `surface`, and `elevated`, is at least 4.5:1.
 
-No native build is required for the list and detail copy. A preview build is needed only to check the pill on a phone, and only after Sunny agrees to one.
+No native build is required for the list and detail copy. A preview build is needed only to check the pill on a phone, and only after Jack agrees to one.
 
 ## Rollout and migration
 
 - The `invite_accept_days` setting and the `create_challenge` change land on staging when this work merges to `dev`, and on production when the release merges to `main`.
 - Do not backfill `invite_expires_at` on existing rows. The two pending production challenges keep their current end-of-window expiry.
 - Older app versions keep showing **You lead** until they receive the OTA. They already treat an expired 1-on-1 as Expired once `finalize_challenges` runs, so records do not regress for people who have not updated.
-- The change is OTA-safe. It does not change the native fingerprint. Do not start an EAS build unless Sunny agrees to one.
+- The change is OTA-safe. It does not change the native fingerprint. Do not start an EAS build unless Jack agrees to one.
 - No new notification copy is needed. The existing **New challenge** and **Challenge ended** pushes stay as they are. The app only needs the OTA for the badge and the sort fields.
 
 ## Alternatives
 
-- **Status and badge only, keep invites open until the challenge ends.** This already voids a never-accepted 1-on-1 at the end date. It leaves a 30-day window where the contest looks live unless the badge is very clear. Sunny chose a 3-day invite cap for new challenges instead, and kept end-of-window expiry only for the two already-pending production challenges.
+- **Status and badge only, keep invites open until the challenge ends.** This already voids a never-accepted 1-on-1 at the end date. It leaves a 30-day window where the contest looks live unless the badge is very clear. Jack chose a 3-day invite cap for new challenges instead, and kept end-of-window expiry only for the two already-pending production challenges.
 - **Do nothing in the UI.** The creator can already cancel a pending challenge, and the record will be Expired at the end. This leaves the **You lead** line in place.
 - **Treat a no-show as a forfeit win.** Rejected. A never-accepted challenge must not be a win or a loss.
 - **Block the creator from logging window sets until someone accepts.** That would make the badge clearer, but it would also drop most-reps that they already did in a window that started at local midnight. The proposal keeps those sets and stops calling them a lead.
@@ -373,7 +373,7 @@ Run the new finalize, `my_open_challenges` order, and records coverage cases on 
 
 ## Decisions
 
-Sunny answered the open questions on 2026-11-30, including later notes on the badge and on visibility.
+Jack answered the open questions on 2026-11-30, including later notes on the badge and on visibility.
 
 1. **Invite length.** Invites expire after 3 days, or at the challenge end if that comes first. Store this as `invite_accept_days` on `async_battle_defaults`, seeded at 3. The two already-pending production challenges keep their current `invite_expires_at` values, which are the challenge ends. For the Jesse most-reps challenge that is December 28, 2026, 12:00 AM ET. That does not conflict with the new default, because the migration does not rewrite existing rows.
 2. **Cancel.** The owner can cancel only while the challenge is `pending`. Cancel stays blocked once the challenge is `active`.
@@ -392,12 +392,12 @@ None.
 | Date | Decision | By |
 | --- | --- | --- |
 | 2026-11-30 | RFC opened from [#123](https://github.com/jackroseman/pushup-counter/issues/123). | Grok Bot |
-| 2026-11-30 | Invites expire after 3 days, or at the challenge end if that comes first. Do not change `invite_expires_at` on the two already-pending production challenges. | Sunny |
-| 2026-11-30 | The owner can cancel only while the challenge is `pending`. | Sunny |
-| 2026-11-30 | The invitee gets one midpoint reminder (1.5 days on a 3-day invite, or the midpoint of a shorter window). Keep the existing **Challenge ended** push. No repeating "still waiting" push to the owner. | Sunny |
-| 2026-11-30 | Correction: no midpoint reminder to the invitee. Keep the existing **Challenge ended** push. No repeating "still waiting" push to the owner. | Sunny |
-| 2026-11-30 | In a group, people who accepted play on with a real result. People who never accepted are not winners or losers. The badge reads **Waiting for [names]**. | Sunny |
-| 2026-11-30 | The pending tag is one pill that says **Not accepted**, using the destructive red token at low opacity and white text. Time left stays outside the pill. | Sunny |
-| 2026-11-30 | Correction: the row pill is **Not accepted**, not **Waiting for [names]**. Per-person status lives on the detail screen. | Sunny |
-| 2026-11-30 | Pending-not-accepted challenges are never hidden from the owner. They sort below actionable open challenges and above finished ones, in the database RPC. Invites the user must accept stay first. They stay out of win and loss records. | RFC, from Sunny's question |
-| 2026-11-30 | Challenge rows always show opponent names on their own line. 1-on-1 shows one name. Groups and teams use **Brett, Lizzy** or **Brett, Lizzy +2**. Names come from the RPC. The client only formats them. | Sunny |
+| 2026-11-30 | Invites expire after 3 days, or at the challenge end if that comes first. Do not change `invite_expires_at` on the two already-pending production challenges. | Jack |
+| 2026-11-30 | The owner can cancel only while the challenge is `pending`. | Jack |
+| 2026-11-30 | The invitee gets one midpoint reminder (1.5 days on a 3-day invite, or the midpoint of a shorter window). Keep the existing **Challenge ended** push. No repeating "still waiting" push to the owner. | Jack |
+| 2026-11-30 | Correction: no midpoint reminder to the invitee. Keep the existing **Challenge ended** push. No repeating "still waiting" push to the owner. | Jack |
+| 2026-11-30 | In a group, people who accepted play on with a real result. People who never accepted are not winners or losers. The badge reads **Waiting for [names]**. | Jack |
+| 2026-11-30 | The pending tag is one pill that says **Not accepted**, using the destructive red token at low opacity and white text. Time left stays outside the pill. | Jack |
+| 2026-11-30 | Correction: the row pill is **Not accepted**, not **Waiting for [names]**. Per-person status lives on the detail screen. | Jack |
+| 2026-11-30 | Pending-not-accepted challenges are never hidden from the owner. They sort below actionable open challenges and above finished ones, in the database RPC. Invites the user must accept stay first. They stay out of win and loss records. | RFC, from Jack's question |
+| 2026-11-30 | Challenge rows always show opponent names on their own line. 1-on-1 shows one name. Groups and teams use **Brett, Lizzy** or **Brett, Lizzy +2**. Names come from the RPC. The client only formats them. | Jack |

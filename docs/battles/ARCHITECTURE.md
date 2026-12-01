@@ -313,7 +313,7 @@ Things to check before that build so we don't need another:
 
 | phase | scope | ships as | exit criteria |
 |---|---|---|---|
-| **0. Design** | this PR: spec, schema draft, architecture | docs | Sunny approves the decisions / answers the open questions |
+| **0. Design** | this PR: spec, schema draft, architecture | docs | Jack approves the decisions / answers the open questions |
 | **1. Backend foundation** ✅ (PR `feat/battles-phase-1`) | Staging + prod Supabase projects, `supabase/` migrations (applied to both, advisors fixed), DB tests in CI `checks`, `supabase-deploy.yml`, GitHub environments `staging`/`production`, EAS env vars, server-side `app_settings` | backend only | migrations apply cleanly in CI and on staging; RLS tests green |
 | **2a. Native batch** ✅ (same PR) | All native deps from §8, `expo install --check` fixes, version 1.2.0, URL scheme, Sign in with Apple + push entitlements, React Navigation, Supabase client, optional sign-in prompt after solo sets | **3 builds** (dev, preview, TestFlight internal) once merged | dev build signs in with Apple against staging |
 | **2b. Identity** ✅ (PR `feat/battles-phase-2b`) | Username picker, profile, solo set sync (upload queue + backfill), account deletion, push token registration, `notify` Edge Function (test push) | OTA | sets show in Supabase staging, a test push arrives |

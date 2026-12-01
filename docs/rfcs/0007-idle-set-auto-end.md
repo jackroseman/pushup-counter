@@ -85,7 +85,29 @@ When the countdown reaches 0, the set ends the same way a tap on **End set** (or
 
 A timed challenge attempt is unchanged. It still shows the duration countdown and ends when that clock runs out. The 10-minute max-reps cap is also unchanged. A max-reps attempt with no counted rep no longer auto-ends 15 seconds after Go. It stays open until the person taps **Finish attempt**, the phone tilts, or the 10-minute cap is reached.
 
-No MOCKUP frames are attached. The only new visible behavior on the counting screen is the existing `Ends in N…` line, now used on ordinary sets as well as max-reps, and only during the 5-second countdown.
+The pictures below are MOCKUP frames. They use the counting and summary layouts from `SessionScreen` and `SummaryScreen`, the colors and type sizes in `src/ui/tokens.ts`, and the existing `Ends in N…` line from `battleClockText`. Inter stands in for SF Pro, as in the rebrand frames. The native iPhone chrome (status bar icons, home indicator) is drawn, not captured from a device. Regenerate them with `node docs/rfcs/assets/0007/src/capture.js`.
+
+After Go, and during the 3-second quiet period after the last counted rep, the set bar still shows the elapsed time. Nothing else on the screen changes.
+
+![MOCKUP: An ordinary set with no idle warning. The title is Set 3 · 0:42.](assets/0007/mockup-ordinary-counting.png)
+
+After 3 seconds with no counted push-up, the elapsed time in the set bar is replaced by the existing countdown line, starting at `Ends in 5…`. The counter, the live depth chart, and **End set** stay as they are. There is no extra banner, color shift, or new copy.
+
+![MOCKUP: An ordinary set during the idle countdown. The title is Set 3 · Ends in 5…](assets/0007/mockup-ordinary-ends-in-5.png)
+
+The number in that line counts down once a second, through `Ends in 1…`.
+
+![MOCKUP: The ordinary-set title bar counting down from Ends in 5… to Ends in 1…](assets/0007/mockup-ordinary-countdown-strip.png)
+
+A max-reps attempt uses the same countdown in the same place. The title is `Challenge · Ends in 5…`, the button is **Finish attempt**, and the "N to beat" line still appears when it would today.
+
+![MOCKUP: A max-reps challenge attempt during the idle countdown. The title is Challenge · Ends in 5…, and the button is Finish attempt.](assets/0007/mockup-challenge-ends-in-5.png)
+
+When the countdown reaches 0, the set ends through the existing **End set** path. The person sees the normal summary for that set. The phone already speaks `Done. N pushups` when a set finishes. There is no haptic, and the countdown itself is silent. A spoken countdown or a light haptic on each remaining second is an optional later addition, not part of this RFC.
+
+![MOCKUP: The normal set summary after the idle countdown reaches 0.](assets/0007/mockup-summary.png)
+
+A zero-rep discard has no screen. Under the accepted start rule, an idle auto-end always has at least one counted rep, so it always opens this summary. If an ordinary set ended with no counted reps some other way, the session would close with no summary.
 
 ## Proposal
 

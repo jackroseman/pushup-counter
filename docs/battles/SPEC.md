@@ -366,7 +366,7 @@ and `notify` drains it (kicked by the app right after an action, plus a once-a-m
 push carries a `url` the app routes to. Pushes are batched per Expo's limits, and dead
 tokens are disabled when Expo returns `DeviceNotRegistered`.
 
-## 11. Open questions for Sunny
+## 11. Open questions for Jack
 
 1. ~~**Default minimum quality**~~ **Resolved:** only Good-or-better reps count in
    battles (Good + Full; never Shallow). Enforced in the schema. See §1 "Which reps count".

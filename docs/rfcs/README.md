@@ -51,11 +51,11 @@ status label on the RFC PR).
    and open a PR **into `dev`**. The RFC must link the issue or issues that
    prompted it. Do not start implementation in the RFC PR.
 4. **Review.** Status moves from Draft to In review when the write-up is ready
-   for Sunny. Keep the same status in the RFC front-matter and in the PR labels.
-   The PR description is the reading copy (see below). Sunny can answer the
+   for Jack. Keep the same status in the RFC front-matter and in the PR labels.
+   The PR description is the reading copy (see below). Jack can answer the
    numbered questions in one PR comment (for example, "1 library only, 2 no")
    or comment inline on the file.
-5. **Decision.** Sunny accepts or rejects the RFC. Update the front-matter and
+5. **Decision.** Jack accepts or rejects the RFC. Update the front-matter and
    labels, then merge the RFC PR (including rejected RFCs, so the number and the
    decision stay in the repo). If the RFC is rejected, close its source issues
    as **not planned**, with a comment that names the RFC and the reason.
@@ -92,7 +92,7 @@ implementation PR, not only after the RFC merges).
 | Status in front-matter | PR label | Color | Meaning |
 | --- | --- | --- | --- |
 | Draft | `rfc:draft` | `#D4C5F9` | Write-up in progress |
-| In review | `rfc:in-review` | `#F9D0C4` | Ready for Sunny to decide |
+| In review | `rfc:in-review` | `#F9D0C4` | Ready for Jack to decide |
 | Accepted | `rfc:accepted` | `#0E8A16` | Agreed; implementation not started |
 | Rejected | `rfc:rejected` | `#B60205` | Will not be built, with the reason in the RFC |
 | Implemented | `rfc:implemented` | `#006B75` | The accepted work has been built (on `dev` or later) |
@@ -161,9 +161,9 @@ nothing is printed, the next RFC is `0001`.
 
 ## Who decides
 
-Sunny (Jack Roseman) accepts or rejects RFCs. Anyone can log feedback, open a
+Jack Roseman accepts or rejects RFCs. Anyone can log feedback, open a
 feature or bug issue, label an issue `rfc-needed`, and draft an RFC PR. Do not
-merge an RFC PR unless Sunny has asked you to.
+merge an RFC PR unless Jack has asked you to.
 
 There are no time estimates in an RFC. Do not add a schedule, effort, or "when
 this will ship" section.
@@ -349,6 +349,6 @@ gh issue close N --repo jackroseman/pushup-counter --reason "not planned" \
 ```
 
 When the write-up is ready, switch the label from `rfc:draft` to `rfc:in-review`
-and mark the PR ready for review. After Sunny decides, set the front-matter and
+and mark the PR ready for review. After Jack decides, set the front-matter and
 the status label to Accepted or Rejected, then merge only if he has asked you
 to.

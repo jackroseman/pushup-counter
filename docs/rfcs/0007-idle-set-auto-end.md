@@ -6,7 +6,7 @@ author: "Grok Bot"
 created: 2026-11-30
 updated: 2026-11-30
 issues: [121]
-owner: "Sunny (Jack Roseman)"
+owner: "Jack Roseman"
 ---
 
 # RFC 0007: End a set after a configurable idle time with no push-ups
@@ -17,13 +17,13 @@ End an ordinary set, and a max-reps challenge attempt, after 3 seconds with no c
 
 The two durations live in `public.app_settings` as `set_idle_warn_after_s` (3) and `set_idle_countdown_s` (5), with bundled fallbacks in `src/backend/appSettings.ts`. The phone still ends the set, because that has to happen during the session. The existing max-reps key, `async_battle_defaults.max_reps_idle_end_s` (15), is retired. The hard cap, `max_reps_cap_s` (10 minutes), stays.
 
-This is the design for [#121](https://github.com/jackroseman/pushup-counter/issues/121), from Sunny, including the answers recorded in [Decisions](#decisions).
+This is the design for [#121](https://github.com/jackroseman/pushup-counter/issues/121), from Jack, including the answers recorded in [Decisions](#decisions).
 
 This is an over-the-air app change plus an `app_settings` migration. It does not need a new native build. Production stays untouched until a later release to `main`.
 
 ## Problem and evidence
 
-[#121](https://github.com/jackroseman/pushup-counter/issues/121) is a feature request from Sunny (owner):
+[#121](https://github.com/jackroseman/pushup-counter/issues/121) is a feature request from Jack (owner):
 
 > I want to create an issue that sets should end after no pushups are done after X seconds where X is stored in a config file along with the rest of the configs.
 
@@ -85,7 +85,7 @@ When the countdown reaches 0, the set ends the same way a tap on **End set** (or
 
 A timed challenge attempt is unchanged. It still shows the duration countdown and ends when that clock runs out. The 10-minute max-reps cap is also unchanged. A max-reps attempt with no counted rep no longer auto-ends 15 seconds after Go. It stays open until the person taps **Finish attempt**, the phone tilts, or the 10-minute cap is reached.
 
-The pictures below are MOCKUP frames. They use `SessionScreen`, `SummaryScreen`, and the real `Countdown` geometry and motion (`Ring` with `kind="sweep"`, `RollingNumber` at 180 ms, `sweepTarget`, size 250, stroke 4, hero digit at 160 pt). The heading is `type.title2` (22 / 28 / 700). The hint is `type.subhead` (15 / 20 / 400) in `color.secondary`. Inter stands in for SF Pro, as in the rebrand frames. The native iPhone chrome is drawn, not captured from a device. A first pass put `Ends in N…` in the set bar. Sunny said that was not obvious enough and asked for a big countdown with the same animation as the Get ready timer. After that countdown landed, he asked for this copy around the ring. These frames include it. Regenerate them with `node docs/rfcs/assets/0007/src/capture.js`.
+The pictures below are MOCKUP frames. They use `SessionScreen`, `SummaryScreen`, and the real `Countdown` geometry and motion (`Ring` with `kind="sweep"`, `RollingNumber` at 180 ms, `sweepTarget`, size 250, stroke 4, hero digit at 160 pt). The heading is `type.title2` (22 / 28 / 700). The hint is `type.subhead` (15 / 20 / 400) in `color.secondary`. Inter stands in for SF Pro, as in the rebrand frames. The native iPhone chrome is drawn, not captured from a device. A first pass put `Ends in N…` in the set bar. Jack said that was not obvious enough and asked for a big countdown with the same animation as the Get ready timer. After that countdown landed, he asked for this copy around the ring. These frames include it. Regenerate them with `node docs/rfcs/assets/0007/src/capture.js`.
 
 After Go, and during the 3-second quiet period after the last counted rep, the set looks as it does today.
 
@@ -204,20 +204,20 @@ Device cases once a preview is available, in Pushup Dev: leave the phone flat af
 ## Rollout and migration
 
 - The `app_settings` changes land on staging when the implementation merges to `dev`, and on production when the release merges to `main`. This RFC PR has no migration.
-- **OTA-safe.** This is JavaScript session behavior plus settings rows. It does not add or change native modules or the app config, so the native fingerprint should not change. Do not start an EAS build unless something unexpected in implementation would change native code, and only with Sunny's OK.
+- **OTA-safe.** This is JavaScript session behavior plus settings rows. It does not add or change native modules or the app config, so the native fingerprint should not change. Do not start an EAS build unless something unexpected in implementation would change native code, and only with Jack's OK.
 - Already-installed builds that have not received the update keep today's behavior. Ordinary sets end only by **End set** or tilt. Max-reps attempts still use a 15-second pause from Go (or from the last detected rep), because those clients still bundle `maxRepsIdleEndS: 15` and will fall back to it once the server key is gone. New clients use the two new keys when present, and the bundled 3 and 5 when they are not. They do not read the old key.
 - After the update, every new ordinary set and every new max-reps attempt uses the shared rule. Attempts already uploaded stay as recorded. Open challenges are not grandfathered onto the old 15-second rule. The idle value is not stored on the challenge, and this RFC does not add a snapshot. See [Blast radius](#blast-radius).
 - Production is unchanged until a later `dev` → `main` release. The completing implementation PR, and the release PR, should say `Closes #121`. This RFC PR must not.
 
 ## Alternatives
 
-- **Do nothing.** People keep ending ordinary sets by hand or by picking up the phone, and max-reps stays at 15 seconds from Go. Rejected. Sunny asked for auto-end, then chose the 3-plus-5 shared rule.
-- **Leave `max_reps_idle_end_s` at 15 and add a separate ordinary-set key.** This was the first recommendation in the draft RFC. Superseded the same day. Sunny chose to share the 3-plus-5 rule and retire the old key.
+- **Do nothing.** People keep ending ordinary sets by hand or by picking up the phone, and max-reps stays at 15 seconds from Go. Rejected. Jack asked for auto-end, then chose the 3-plus-5 shared rule.
+- **Leave `max_reps_idle_end_s` at 15 and add a separate ordinary-set key.** This was the first recommendation in the draft RFC. Superseded the same day. Jack chose to share the 3-plus-5 rule and retire the old key.
 - **Put the durations only in `detectorConfig.json`.** That file is detector algorithm parameters. `maxGapMs` is already easy to mistake for an idle timeout. Rejected.
-- **Start the timer at Go, as max-reps does today.** A casual set often has a pause after "Go" while the person gets into position. Rejected. Sunny chose to start after the first counted rep, and to use that same start rule for max-reps.
-- **Reset the clock on every detected rep, including shallow ones.** That is what `lastRepAt` does today. Rejected. Sunny chose counted reps only.
-- **Add `endReason: 'idle'`.** That would need a check-constraint change, Edge Function validation, and a `toSetPayload` update, for analytics only, unless we also want a distinct summary screen. Rejected. Sunny chose to keep `'user'`.
-- **A Settings slider for the durations.** Sunny asked for config values with the rest of the product defaults, not a user-facing control. Out of scope.
+- **Start the timer at Go, as max-reps does today.** A casual set often has a pause after "Go" while the person gets into position. Rejected. Jack chose to start after the first counted rep, and to use that same start rule for max-reps.
+- **Reset the clock on every detected rep, including shallow ones.** That is what `lastRepAt` does today. Rejected. Jack chose counted reps only.
+- **Add `endReason: 'idle'`.** That would need a check-constraint change, Edge Function validation, and a `toSetPayload` update, for analytics only, unless we also want a distinct summary screen. Rejected. Jack chose to keep `'user'`.
+- **A Settings slider for the durations.** Jack asked for config values with the rest of the product defaults, not a user-facing control. Out of scope.
 - **Snapshot the old 15-second rule onto open max-reps challenges.** That would need a new column or a per-challenge copy of the idle settings, which do not exist today. Rejected. New attempts after the update use the shared rule.
 
 ## Blast radius
@@ -235,12 +235,12 @@ Proved against current tests on `origin/dev` (`a0662ab`): `__tests__/battles.tes
 
 ## Decisions
 
-Sunny answered the open questions on 2026-11-30, and then chose to share the new rule with max-reps and retire `max_reps_idle_end_s`.
+Jack answered the open questions on 2026-11-30, and then chose to share the new rule with max-reps and retire `max_reps_idle_end_s`.
 
 1. **Timing.** After 3 seconds with no counted push-up, show a 5-second warning, then end the set through the existing **End set** path. Total idle is 8 seconds. The warning is the big Get ready `Countdown`, not a title-bar line. See decision 4.
 2. **Start.** The clock does not run until the first counted rep. A set does not auto-end while the person is getting into position.
 3. **What resets the clock.** Only counted reps. Shallow detected reps do not start or reset it.
-4. **Countdown.** Yes, and it has to be obvious. A first design reused the max-reps `Ends in N…` title line. After reviewing those mockups, Sunny asked for a big countdown with the same animation as the 3-2-1 Get ready timer. The warning is `Countdown` (the 250 pt ring and rolling 160 pt digit). "Ending set" (or "Ending attempt" on a max-reps attempt) sits above the ring in `title2`. "Do a push-up to keep going" sits below it in `subhead` secondary. The live total stays visible under the hint. The title-bar `Ends in N…` line is not used for idle, including on max-reps attempts.
+4. **Countdown.** Yes, and it has to be obvious. A first design reused the max-reps `Ends in N…` title line. After reviewing those mockups, Jack asked for a big countdown with the same animation as the 3-2-1 Get ready timer. The warning is `Countdown` (the 250 pt ring and rolling 160 pt digit). "Ending set" (or "Ending attempt" on a max-reps attempt) sits above the ring in `title2`. "Do a push-up to keep going" sits below it in `subhead` secondary. The live total stays visible under the hint. The title-bar `Ends in N…` line is not used for idle, including on max-reps attempts.
 5. **Zero-rep sets.** An ordinary set with no counted reps is discarded with no summary. Under decision 2, an idle auto-end always has a counted rep, so it is saved. Challenge attempts with no counted reps are still uploaded, because they use the attempt.
 6. **`endReason`.** Keep `'user'`, recorded the same way as **End set**.
 7. **Settings keys.** Use two top-level `app_settings` keys, with bundled fallbacks: `set_idle_warn_after_s` = 3 and `set_idle_countdown_s` = 5. Max-reps challenges use this same rule. Retire `max_reps_idle_end_s` (15). Do not leave a dead key or a code path that still reads it. `max_reps_cap_s` stays.
@@ -254,14 +254,14 @@ None.
 | Date | Decision | By |
 | --- | --- | --- |
 | 2026-11-30 | RFC opened from [#121](https://github.com/jackroseman/pushup-counter/issues/121). | Grok Bot |
-| 2026-11-30 | After 3 seconds with no counted push-up, show a 5-second `Ends in N…` countdown, then end the set. Total idle is 8 seconds. | Sunny |
-| 2026-11-30 | The idle clock starts only after the first counted rep, not at Go. | Sunny |
-| 2026-11-30 | Only counted reps start or reset the clock. Shallow detected reps do not. | Sunny |
-| 2026-11-30 | Show the existing `Ends in N…` countdown line. **Superseded the same day:** the warning is the big Get ready `Countdown`, after Sunny said the title line was not obvious enough. | Sunny |
-| 2026-11-30 | The idle warning is the existing `Countdown` component (250 pt sweep ring, 160 pt `RollingNumber`, 1000 ms linear sweep, 180 ms roll), counting from 5 to 1 in the center of the set screen. A counted rep dismisses it at once. The set bar keeps the elapsed time. | Sunny |
-| 2026-11-30 | The idle countdown shows "Ending set" above the ring on an ordinary set, "Ending attempt" on a max-reps attempt, and "Do a push-up to keep going" below the ring. The live total stays visible under the hint. | Sunny |
-| 2026-11-30 | An ordinary set with no counted reps is discarded with no summary. Idle auto-end does not hit this path, because the clock starts after the first counted rep. Challenge 0-rep uploads stay. | Sunny |
-| 2026-11-30 | Idle auto-end uses `endReason: 'user'`, the same as **End set**. | Sunny |
-| 2026-11-30 | Store the rule as `set_idle_warn_after_s` (3) and `set_idle_countdown_s` (5). Max-reps uses the same keys. Retire `max_reps_idle_end_s`. Timed challenges and `max_reps_cap_s` are unchanged. Open challenges are not grandfathered onto the old 15-second rule. | Sunny |
-| 2026-11-30 | Accepted by merging [PR #122](https://github.com/jackroseman/pushup-counter/pull/122) into `dev`. | Sunny |
+| 2026-11-30 | After 3 seconds with no counted push-up, show a 5-second `Ends in N…` countdown, then end the set. Total idle is 8 seconds. | Jack |
+| 2026-11-30 | The idle clock starts only after the first counted rep, not at Go. | Jack |
+| 2026-11-30 | Only counted reps start or reset the clock. Shallow detected reps do not. | Jack |
+| 2026-11-30 | Show the existing `Ends in N…` countdown line. **Superseded the same day:** the warning is the big Get ready `Countdown`, after Jack said the title line was not obvious enough. | Jack |
+| 2026-11-30 | The idle warning is the existing `Countdown` component (250 pt sweep ring, 160 pt `RollingNumber`, 1000 ms linear sweep, 180 ms roll), counting from 5 to 1 in the center of the set screen. A counted rep dismisses it at once. The set bar keeps the elapsed time. | Jack |
+| 2026-11-30 | The idle countdown shows "Ending set" above the ring on an ordinary set, "Ending attempt" on a max-reps attempt, and "Do a push-up to keep going" below the ring. The live total stays visible under the hint. | Jack |
+| 2026-11-30 | An ordinary set with no counted reps is discarded with no summary. Idle auto-end does not hit this path, because the clock starts after the first counted rep. Challenge 0-rep uploads stay. | Jack |
+| 2026-11-30 | Idle auto-end uses `endReason: 'user'`, the same as **End set**. | Jack |
+| 2026-11-30 | Store the rule as `set_idle_warn_after_s` (3) and `set_idle_countdown_s` (5). Max-reps uses the same keys. Retire `max_reps_idle_end_s`. Timed challenges and `max_reps_cap_s` are unchanged. Open challenges are not grandfathered onto the old 15-second rule. | Jack |
+| 2026-11-30 | Accepted by merging [PR #122](https://github.com/jackroseman/pushup-counter/pull/122) into `dev`. | Jack |
 | 2026-11-30 | Implemented in [PR #126](https://github.com/jackroseman/pushup-counter/pull/126). | |

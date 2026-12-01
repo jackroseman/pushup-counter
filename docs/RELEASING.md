@@ -89,8 +89,14 @@ The EAS workflows in `.eas/workflows/` have **no push trigger**. They only run w
      have a store build is left alone, so it cannot double-bump. Development
      builds are not started. You do not bump the version by hand.
 3. Wait for `checks` (and for the version bump to land, if one was needed), then
-   merge it (**merge commit**, not squash). Issues listed in `Closes #N` close
-   automatically when this merge lands on `main`.
+   merge it (**merge commit**, not squash). On this release PR, the required
+   `checks` job includes a production migrations dry run (`supabase db push
+   --dry-run`, never `--include-all`, nothing is applied), using the repo
+   secret `SUPABASE_ACCESS_TOKEN` and the repo variable `PROD_PROJECT_REF`.
+   It cannot use the `production` GitHub environment, which only allows the
+   `main` branch. After merge, a separate `prod-migrations-dry-run` job runs
+   on `main` in that environment and must pass before ship. Issues listed in
+   `Closes #N` close automatically when this merge lands on `main`.
 4. Watch **Actions -> CI** (the merge commit's `checks`, then `ship` if the change is
    shippable) and **Actions -> EAS ship** on GitHub. If `checks` is red, nothing is
    published and no build is started.

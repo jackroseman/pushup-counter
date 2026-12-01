@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RFC 0008 mockup</title>
+<style>
+@font-face{font-family:Inter;src:url("file:///workspace/pushup-guide-mockups/fonts/Inter.ttf") format("truetype");font-weight:100 900;font-style:normal;font-display:block}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:402px;height:874px;overflow:hidden;background:#000}
+body{font-family:Inter,sans-serif;color:#fff;-webkit-font-smoothing:antialiased;font-feature-settings:"tnum","ss01"}
+.screen{position:absolute;inset:0;background:#000}
+.sb{position:absolute;top:0;left:0;right:0;height:54px;z-index:50;display:flex;align-items:center;justify-content:space-between;padding:14px 28px 0 32px;font-weight:600;font-size:16px;color:#fff}
+.sb .time{padding-left:8px}
+.sb-icons{display:flex;align-items:center;gap:7px}
+.island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:124px;height:37px;background:#000;border-radius:20px;z-index:51;pointer-events:none}
+.home{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:140px;height:5px;border-radius:3px;background:#fff;z-index:90;opacity:.9}
+.mk{position:absolute;z-index:99;right:16px;left:auto;transform:none;top:54px;font:600 8.5px Inter;letter-spacing:.14em;padding:2px 7px;border-radius:4px;background:rgba(255,255,255,.12);color:rgba(235,235,245,.6);white-space:nowrap}
+.content{position:absolute;top:54px;left:0;right:0;bottom:0;padding:0 20px 20px;display:flex;flex-direction:column}
+.content.with-tabs{bottom:83px;padding-bottom:16px}
+.content.with-footer{padding-bottom:0}
+.navbar{height:44px;display:flex;align-items:center;justify-content:space-between;position:relative;flex:none}
+.title{position:absolute;left:56px;right:56px;text-align:center;font-size:13px;line-height:18px;font-weight:500;color:rgba(235,235,245,0.60);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.title.strong{font-size:17px;line-height:22px;font-weight:600;color:#fff}
+.circ{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.10);color:#fff;flex:none}
+.circ svg{display:block}
+.scroll{flex:1;min-height:0;overflow:hidden}
+.footer{flex:none;padding:8px 0 34px}
+.btn{height:56px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:600;width:100%}
+.btn.primary{background:#fff;color:#000}
+.btn.gray{background:#1C1C1E;color:#fff}
+.btn.small{height:36px;padding:0 14px;font-size:15px;font-weight:600;width:auto;flex:none}
+.card{background:#111113;border-radius:16px}
+.list{background:#111113;border-radius:14px;overflow:hidden}
+.row{display:flex;align-items:center;min-height:52px;padding:0 16px;gap:8px}
+.row + .row{border-top:1px solid rgba(255,255,255,0.10)}
+.row .k{font-size:17px;line-height:22px;font-weight:400;color:#fff;flex:1}
+.row .v{font-size:17px;line-height:22px;font-weight:400;color:rgba(235,235,245,0.60)}
+.sec{font-size:13px;line-height:18px;font-weight:400;color:rgba(235,235,245,0.60);margin:18px 16px 6px;letter-spacing:0}
+.tabh{padding-top:4px}
+.tabh h1{font-size:34px;line-height:41px;font-weight:700}
+.tabh .sub{margin-top:2px;font-size:15px;line-height:20px;color:rgba(235,235,245,0.60)}
+.tabh .row{min-height:0;padding:0;gap:12px;border:0;align-items:center}
+.chip{height:28px;padding:0 10px;border-radius:999px;background:rgba(255,255,255,0.10);font-size:13px;line-height:18px;font-weight:600;display:flex;align-items:center;gap:4px;color:#fff}
+.hero-num{font-size:80px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-2px;line-height:95px;text-align:center;margin-top:12px}
+.hero-cap{font-size:15px;line-height:20px;color:rgba(235,235,245,0.60);text-align:center;margin-top:2px}
+.start{margin-top:16px}
+.avatar{border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+.avatar.me{background:#fff;color:#000}
+.avatar.them{background:#1C1C1E;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.10)}
+.badge{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;background:rgba(255,255,255,0.10);font-size:12px;line-height:16px;font-weight:600;color:#fff;white-space:nowrap}
+.action-card{background:#111113;border-radius:16px;padding:12px 14px}
+.action-head{display:flex;align-items:center;gap:12px}
+.action-title{font-size:15px;line-height:20px;font-weight:600;color:#fff}
+.action-line{font-size:13px;line-height:18px;color:rgba(235,235,245,0.60);margin-top:1px}
+.action-grow{flex:1;min-width:0}
+.wait-row{padding:12px 16px}
+.wait-top{display:flex;align-items:center;gap:8px}
+.wait-title{font-size:15px;line-height:20px;font-weight:600;color:#fff;flex:1}
+.wait-left{font-size:13px;line-height:18px;color:rgba(235,235,245,0.60)}
+.wait-sub{margin-top:2px;font-size:13px;line-height:18px;color:rgba(235,235,245,0.60)}
+.tabs{position:absolute;left:0;right:0;bottom:0;height:83px;background:#111113;border-top:1px solid rgba(255,255,255,0.10);display:flex;padding:6px 0 28px;z-index:40}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;color:rgba(235,235,245,0.60);font-size:10px;font-weight:500}
+.tab.on{color:#fff}
+.tab svg{display:block}
+.duel{padding:22px 16px 16px}
+.duel-row{display:flex;justify-content:space-around;align-items:flex-start}
+.player{align-items:center;min-width:96px;display:flex;flex-direction:column;text-align:center}
+.player-name{margin-top:8px;font-size:17px;line-height:22px;font-weight:600}
+.player-score{margin-top:8px;font-size:52px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-1.5px;line-height:62px;color:#fff}
+.player-score.none{color:rgba(235,235,245,0.30)}
+.player-note{margin-top:2px;font-size:13px;line-height:18px;color:rgba(235,235,245,0.60)}
+.vs{font-size:13px;line-height:18px;font-weight:500;color:#fff;padding-top:52px}
+.duel-line{margin-top:16px;text-align:center;font-size:13px;line-height:18px;color:rgba(235,235,245,0.60)}
+.info{margin-top:8px}
+.note-card{background:#111113;border-radius:16px;padding:14px 16px;margin-top:16px}
+.note-card .h{font-size:17px;line-height:22px;font-weight:600}
+.note-card .p{margin-top:2px;font-size:13px;line-height:18px;color:rgba(235,235,245,0.60)}
+.setbar{height:44px;display:flex;align-items:center;justify-content:space-between;position:relative;flex:none}
+.setbar .t{position:absolute;left:56px;right:56px;text-align:center;font-size:15px;line-height:20px;font-weight:400;color:#fff}
+.count{font-size:180px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-4px;line-height:214px;margin:-24px 0;color:#fff;text-align:center}
+.center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0}
+.meta{display:flex;align-items:center;gap:10px;margin-top:10px}
+.reps-label{font-size:15px;line-height:20px;font-weight:500;color:rgba(235,235,245,0.60)}
+.pill{display:inline-flex;align-items:center;justify-content:center;height:28px;padding:0 10px;border-radius:999px;font-size:13px;line-height:18px;font-weight:600;background:rgba(48,209,88,0.14);color:#30D158}
+.chart{background:#111113;border-radius:16px;align-self:stretch;margin-top:26px;padding:14px 16px}
+.chart-head{display:flex;justify-content:space-between;align-items:center}
+.chart-head .k{font-size:13px;line-height:18px;font-weight:500}
+.chart-head .v{font-size:12px;line-height:16px;color:#30D158}
+.chart-body{margin-top:8px;height:148px;position:relative;overflow:hidden}
+.wave{width:100%;height:100%}
+.result-head{align-items:center;display:flex;flex-direction:column;margin-top:34px}
+.result-title{margin-top:16px;font-size:28px;line-height:34px;font-weight:700;text-align:center}
+.result-sub{margin-top:4px;font-size:17px;line-height:22px;color:rgba(235,235,245,0.60);text-align:center}
+.friend-id{align-items:center;display:flex;flex-direction:column;margin-top:8px}
+.friend-name{margin-top:12px;font-size:28px;line-height:34px;font-weight:700}
+.friend-user{margin-top:2px;font-size:15px;line-height:20px;color:rgba(235,235,245,0.60)}
+.tiles{display:flex;gap:8px;margin-top:20px}
+.tile{flex:1;background:#111113;border-radius:16px;padding:12px;text-align:center}
+.tile .l{font-size:13px;line-height:18px;font-weight:500;color:rgba(235,235,245,0.60)}
+.tile .n{margin-top:4px;font-size:28px;line-height:34px;font-weight:700}
+.chev{color:rgba(235,235,245,0.30);flex:none}
+.friend-row{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 16px}
+.friend-row + .friend-row{border-top:1px solid rgba(255,255,255,0.10)}
+.friend-row .nm{flex:1;font-size:17px;line-height:22px;min-width:0}
+.friend-row .st{font-size:13px;line-height:18px;color:rgba(235,235,245,0.60);white-space:nowrap}
+.push-wrap{position:absolute;inset:0;background:#000;display:flex;align-items:flex-start;justify-content:center;padding:70px 16px 0}
+.push{width:100%;background:rgba(28,28,30,0.92);border-radius:22px;padding:12px 14px;display:flex;gap:10px;align-items:flex-start;backdrop-filter:blur(20px);box-shadow:0 8px 30px rgba(0,0,0,.4)}
+.push-icon{width:38px;height:38px;border-radius:10px;background:#000;display:flex;align-items:center;justify-content:center;flex:none;border:1px solid rgba(255,255,255,0.12)}
+.push-body{flex:1;min-width:0}
+.push-top{display:flex;justify-content:space-between;align-items:center}
+.push-app{font-size:13px;line-height:16px;font-weight:600;color:rgba(235,235,245,0.60);letter-spacing:.02em;text-transform:uppercase}
+.push-when{font-size:13px;color:rgba(235,235,245,0.60)}
+.push-title{margin-top:1px;font-size:15px;line-height:20px;font-weight:600}
+.push-text{font-size:15px;line-height:20px;color:rgba(235,235,245,0.90)}
+.seg{height:32px;border-radius:9px;background:rgba(118,118,128,0.24);display:flex;padding:2px;margin-top:10px}
+.seg i{flex:1;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:rgba(235,235,245,0.60)}
+.seg i.on{background:#5A5A5E;color:#fff}
+</style>
+</head>
+<body>
+<div class="screen" id="root"></div>
+<script>
+const params = new URLSearchParams(location.search);
+const mode = params.get('mode') || 'detail';
+
+const ICO = {
+  back: '<svg width="12" height="20" viewBox="0 0 12 20" fill="none"><path d="M10.5 1.5L2 10l8.5 8.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  more: '<svg width="18" height="4" viewBox="0 0 18 4" fill="#fff"><circle cx="2" cy="2" r="2"/><circle cx="9" cy="2" r="2"/><circle cx="16" cy="2" r="2"/></svg>',
+  close: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>',
+  speaker: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M3 9h4l5-4v14l-5-4H3z" fill="#fff"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>',
+  flame: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1 3.2-1.6 5-1.6 7.6 0 1.4 1 2.4 2.1 2.4 1.6 0 2.4-1.5 2-3.6 2.6 1.8 4.5 4.6 4.5 7.6A7 7 0 0 1 12 23a7 7 0 0 1-7-7c0-5 4.6-7.6 7-14z"/></svg>',
+  crown: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M3 7.5l4.6 3.6L12 4l4.4 7.1L21 7.5l-1.8 10.5H4.8z"/><rect x="4.8" y="19.2" width="14.4" height="2.2" rx="1.1"/></svg>',
+  person: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4.2"/><path d="M3.8 21c.6-4.4 4-7 8.2-7s7.6 2.6 8.2 7z"/></svg>',
+  people: '<svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><circle cx="9" cy="8" r="3.6"/><path d="M2 20c.5-3.8 3.4-6 7-6s6.5 2.2 7 6z"/><circle cx="17" cy="9" r="2.8" opacity=".7"/><path d="M17.5 13.5c2.6.3 4.2 2.2 4.5 5h-4.4c-.2-1.9-.9-3.6-2.1-4.8.6-.2 1.3-.2 2-.2z" opacity=".7"/></svg>',
+  chev: '<svg width="8" height="13" viewBox="0 0 8 13" fill="none"><path d="M1 1.5l5.5 5-5.5 5" stroke="rgba(235,235,245,0.30)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  app: '<svg width="22" height="22" viewBox="0 0 22 22" fill="none"><circle cx="11" cy="11" r="9" stroke="#fff" stroke-width="1.6"/><path d="M11 6v6l4 2" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>'
+};
+
+function sb(t) {
+  return `<div class="sb"><div class="time">${t}</div>
+    <div class="sb-icons">
+      <svg width="19" height="12" viewBox="0 0 19 12" fill="#fff"><rect x="0" y="7" width="3" height="5" rx="0.5"/><rect x="4.5" y="5" width="3" height="7" rx="0.5"/><rect x="9" y="2.5" width="3" height="9.5" rx="0.5"/><rect x="13.5" y="0" width="3" height="12" rx="0.5"/></svg>
+      <svg width="17" height="12" viewBox="0 0 17 12" fill="none"><path d="M8.5 11.2c3.6-3 5.9-5.5 6.9-7.4A8.6 8.6 0 0 0 8.5.8 8.6 8.6 0 0 0 1.6 3.8c1 1.9 3.3 4.4 6.9 7.4z" fill="#fff"/></svg>
+      <svg width="27" height="13" viewBox="0 0 27 13"><rect x="0.5" y="0.5" width="22" height="12" rx="3.5" stroke="#fff" stroke-opacity=".4"/><rect x="2" y="2" width="17.2" height="9" rx="2" fill="#fff"/><path d="M24 4.5v4c1.2-.7 1.2-3.3 0-4z" fill="#fff" fill-opacity=".4"/></svg>
+    </div></div><div class="island"></div>`;
+}
+function home(){return `<div class="home"></div>`}
+function mark(label){return `<div class="mk">${label}</div>`}
+function tabs(on){
+  return `<div class="tabs">
+    <div class="tab ${on==='Today'?'on':''}">${ICO.flame}<span>Today</span></div>
+    <div class="tab ${on==='Compete'?'on':''}">${ICO.crown}<span>Compete</span></div>
+    <div class="tab ${on==='You'?'on':''}">${ICO.person}<span>You</span></div>
+  </div>`;
+}
+function av(letter, kind, size){
+  return `<div class="avatar ${kind}" style="width:${size}px;height:${size}px;font-size:${Math.round(size*0.38)}px">${letter}</div>`;
+}
+
+const DETAIL_LIST = `<div class="list info">
+  <div class="row"><div class="k">Kind</div><div class="v">Most reps</div></div>
+  <div class="row"><div class="k">Ends</div><div class="v">Dec 28, 12:00 AM</div></div>
+</div>`;
+
+function detail({status, note, counted}) {
+  const noteHtml = note ? `<div class="player-note">${note}</div>` : '';
+  const countedHtml = counted ? `<div class="note-card"><div class="h">193 reps counted</div></div>` : '';
+  return `${sb('8:13')}${mark('MOCKUP')}
+    <div class="content with-footer">
+      <div class="navbar">
+        <div class="circ">${ICO.back}</div>
+        <div class="title">Most reps</div>
+        <div class="circ">${ICO.more}</div>
+      </div>
+      <div class="scroll">
+        ${countedHtml}
+        <div class="card" style="margin-top:16px">
+          <div class="duel">
+            <div class="duel-row">
+              <div class="player">${av('J','me',56)}<div class="player-name">You</div><div class="player-score">193</div></div>
+              <div class="vs">vs</div>
+              <div class="player">${av('J','them',56)}<div class="player-name">Jesse Gold</div><div class="player-score none">–</div>${noteHtml}</div>
+            </div>
+            <div class="duel-line">${status}</div>
+          </div>
+        </div>
+        ${DETAIL_LIST}
+      </div>
+      <div class="footer"><div class="btn primary">Start a set</div></div>
+    </div>${home()}`;
+}
+
+function today() {
+  return `${sb('8:13')}${mark('MOCKUP')}
+    <div class="content with-tabs">
+      <div class="tabh">
+        <div class="row"><h1>Today</h1><div class="chip">4 day streak</div></div>
+        <div class="sub">Monday, November 30</div>
+      </div>
+      <div class="hero-num">45</div>
+      <div class="hero-cap">push-ups today</div>
+      <div class="btn primary start">Start a set</div>
+      <div class="sec">Waiting</div>
+      <div class="action-card">
+        <div class="action-head">
+          ${av('J','them',38)}
+          <div class="action-grow">
+            <div style="display:flex;align-items:center;gap:8px">
+              <div class="action-title">Most reps</div>
+              <div class="badge">Not accepted</div>
+            </div>
+            <div class="action-line">Waiting for Jesse · 27 days left</div>
+          </div>
+        </div>
+      </div>
+    </div>${tabs('Today')}${home()}`;
+}
+
+function challenges() {
+  return `${sb('8:13')}${mark('MOCKUP')}
+    <div class="content with-tabs">
+      <div class="tabh">
+        <div class="row"><h1>Compete</h1><div class="circ" style="width:36px;height:36px">${ICO.people}</div></div>
+      </div>
+      <div class="seg"><i>League</i><i class="on">Challenges</i></div>
+      <div class="sec">Waiting</div>
+      <div class="list">
+        <div class="wait-row">
+          <div class="wait-top">
+            <div class="wait-title">Most reps</div>
+            <div class="wait-left">27 days left</div>
+          </div>
+          <div class="wait-sub">Waiting for Jesse</div>
+        </div>
+      </div>
+    </div>${tabs('Compete')}${home()}`;
+}
+
+function friend() {
+  return `${sb('8:13')}${mark('MOCKUP')}
+    <div class="content with-footer">
+      <div class="navbar">
+        <div class="circ">${ICO.back}</div>
+        <div class="title"></div>
+        <div class="circ">${ICO.more}</div>
+      </div>
+      <div class="scroll">
+        <div class="friend-id">${av('J','them',76)}<div class="friend-name">Jesse Gold</div><div class="friend-user">jessegold6</div></div>
+        <div class="tiles">
+          <div class="tile"><div class="l">Played</div><div class="n">0</div></div>
+          <div class="tile"><div class="l">Won</div><div class="n">0</div></div>
+          <div class="tile"><div class="l">Lost</div><div class="n">0</div></div>
+        </div>
+        <div class="sec">In progress</div>
+        <div class="list">
+          <div class="friend-row">
+            <div class="nm">Most reps</div>
+            <div class="st">Not accepted yet</div>
+            <div class="chev">${ICO.chev}</div>
+          </div>
+        </div>
+      </div>
+      <div class="footer"><div class="btn primary">Challenge Jesse</div></div>
+    </div>${home()}`;
+}
+
+function session() {
+  return `${sb('8:13')}${mark('MOCKUP')}
+    <div class="content">
+      <div class="setbar">
+        <div class="circ">${ICO.close}</div>
+        <div class="t">Waiting for Jesse · 0:42</div>
+        <div class="circ">${ICO.speaker}</div>
+      </div>
+      <div class="center">
+        <div class="count">12</div>
+        <div class="meta"><div class="reps-label">reps</div><div class="pill">Full</div></div>
+        <div class="chart">
+          <div class="chart-head"><div class="k">Live depth</div><div class="v">Face centered</div></div>
+          <div class="chart-body">
+            <svg class="wave" viewBox="0 0 320 148" preserveAspectRatio="none">
+              <path d="M0 90 C 20 90, 30 40, 50 40 S 80 110, 100 110 S 140 30, 160 30 S 200 100, 220 100 S 260 50, 280 50 S 310 80, 320 80" fill="none" stroke="#30D158" stroke-width="2"/>
+              <path d="M0 110 C 40 110, 80 110, 320 110" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+      <div class="btn gray" style="margin-bottom:14px">End set</div>
+    </div>${home()}`;
+}
+
+function expired() {
+  return `${sb('8:13')}${mark('MOCKUP')}
+    <div class="content">
+      <div class="navbar">
+        <div class="circ">${ICO.back}</div>
+        <div class="title strong">Result</div>
+        <div style="width:36px"></div>
+      </div>
+      <div class="scroll">
+        <div class="result-head">
+          ${av('J','them',76)}
+          <div class="result-title">Expired</div>
+          <div class="result-sub">Jesse didn't accept.</div>
+        </div>
+        <div class="list" style="margin-top:28px">
+          <div class="row"><div class="k">You</div><div class="v">193</div></div>
+          <div class="row"><div class="k">Jesse Gold</div><div class="v">Not accepted</div></div>
+        </div>
+      </div>
+    </div>${home()}`;
+}
+
+function push() {
+  return `${sb('8:13')}${mark('MOCKUP')}
+    <div class="push-wrap">
+      <div class="push">
+        <div class="push-icon">${ICO.app}</div>
+        <div class="push-body">
+          <div class="push-top"><div class="push-app">Rep Royale</div><div class="push-when">now</div></div>
+          <div class="push-title">Challenge invite</div>
+          <div class="push-text">Sunny challenged you to most reps. 5 days left to accept.</div>
+        </div>
+      </div>
+    </div>${home()}`;
+}
+
+const root = document.getElementById('root');
+const views = {
+  detail: () => detail({status:'Waiting for Jesse · 27 days left', note:'Not accepted yet'}),
+  'post-set': () => detail({status:'Waiting for Jesse · 27 days left', note:'Not accepted yet', counted:true}),
+  today,
+  challenges,
+  friend,
+  session,
+  expired,
+  push,
+};
+root.innerHTML = (views[mode] || views.detail)();
+</script>
+</body>
+</html>

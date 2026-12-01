@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 
 import { SessionScreen } from '../../screens/SessionScreen';
+import { useBackend } from '../../backend/BackendProvider';
 import { useIdentity } from '../../backend/IdentityProvider';
 import { deviceTimeZone } from '../../backend/profile';
 import { challengeCount } from '../../progress/counted';
@@ -13,6 +14,7 @@ import type { Props } from '../types';
 
 export function SessionRoute({ navigation, route }: Props<'Session'>) {
   const { settings } = useAppState();
+  const { appSettings } = useBackend();
   const { deviceId } = useIdentity();
   const battle = route.params?.battle;
   const [setNumber, setSetNumber] = useState<number | null>(null);
@@ -33,6 +35,7 @@ export function SessionRoute({ navigation, route }: Props<'Session'>) {
     <SessionScreen
       settings={settings}
       battle={battle}
+      idle={{ warnAfterS: appSettings.setIdleWarnAfterS, countdownS: appSettings.setIdleCountdownS }}
       setNumber={setNumber}
       onFinished={(record) => {
         if (!battle) return navigation.replace('Summary', { record, from: 'session' });

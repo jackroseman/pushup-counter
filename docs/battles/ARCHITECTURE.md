@@ -373,14 +373,13 @@ it goes out as an OTA update. Live battles are phase 4.
   parses those links. Universal links still need the native batch (see below).
 * **Settings** (`app_settings`, read by the app at start): `async_battle_defaults`
   (deadline 24 h with 6/24/72 h choices and a 168 h max, invite expiry 24 h, timed
-  presets, 1 attempt, link uses, max-reps auto end: 15 s without a rep or 10 min) and
-  `notifications` (reminders 2 h before the deadline and at half time).
+  presets, 1 attempt, link uses, and a 10-minute max-reps cap) and
+  `notifications` (reminders 2 h before the deadline and at half time). Shared idle auto-end for ordinary sets and max-reps lives in `set_idle_warn_after_s` (3) and `set_idle_countdown_s` (5).
 * **Battle sets** go through the `submit-set` Edge Function (validates the payload, then
   `submit_set` as the service role). The app queues them on the phone first
   (`battleUploads.v1`), so an attempt recorded offline uploads when the app comes back
   (the server still accepts it up to 5 minutes after the deadline). Battle sets are
-  not sent through the solo backup queue. Max-reps sets end by themselves after 15 s
-  without a rep; timed sets stop at the time.
+  not sent through the solo backup queue. Max-reps sets end by themselves after 3 seconds with no counted rep and a 5-second countdown; timed sets stop at the time.
 * **Which reps count** (bug report on staging set `4b9620bb…`: 12 Full + 3 Good showed
   `good_reps = 3`): the battle count was already right. `battle_entries` counts
   `quality >= 'good'` and plausible, which includes Full. The confusion was the name:

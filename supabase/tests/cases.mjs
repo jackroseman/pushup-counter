@@ -2160,3 +2160,22 @@ Object.assign(checks, {
   'rfc0003: service_role can still look up a published config': (r) => ok(r[0][0].ok === true, JSON.stringify(r[0])),
   'rfc0003: signed-in submit_set still queues a notification for a published config': (r) => ok(r[0][0] && Object.values(r[0][0])[0] === true, JSON.stringify(r[0])),
 });
+
+steps.push(
+  ['rfc0007: idle settings are published and the old max-reps idle key is gone',
+   `select key, value::text as value from app_settings where key in ('set_idle_warn_after_s', 'set_idle_countdown_s') order by key;
+    select value ? 'max_reps_idle_end_s' as has_old, value ? 'max_reps_cap_s' as has_cap,
+           description not like '%idle_end_s%' as desc_ok
+      from app_settings where key = 'async_battle_defaults';
+    set role anon;
+    select key, value::text as value from app_settings where key in ('set_idle_warn_after_s', 'set_idle_countdown_s') order by key;
+    reset role;`],
+);
+Object.assign(checks, {
+  'rfc0007: idle settings are published and the old max-reps idle key is gone': (r) => {
+    ok(r[0].length === 2 && r[0][0].key === 'set_idle_countdown_s' && r[0][0].value === '5'
+      && r[0][1].key === 'set_idle_warn_after_s' && r[0][1].value === '3', 'keys ' + JSON.stringify(r[0]));
+    ok(r[1][0].has_old === false && r[1][0].has_cap === true && r[1][0].desc_ok === true, 'defaults ' + JSON.stringify(r[1]));
+    ok(r[2].length === 2 && r[2][0].value === '5' && r[2][1].value === '3', 'anon ' + JSON.stringify(r[2]));
+  },
+});

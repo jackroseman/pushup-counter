@@ -1,7 +1,7 @@
 ---
 rfc: 7
 title: "End a set after a configurable idle time with no push-ups"
-status: In review
+status: Accepted
 author: "Grok Bot"
 created: 2026-11-30
 updated: 2026-11-30
@@ -263,3 +263,4 @@ None.
 | 2026-11-30 | An ordinary set with no counted reps is discarded with no summary. Idle auto-end does not hit this path, because the clock starts after the first counted rep. Challenge 0-rep uploads stay. | Sunny |
 | 2026-11-30 | Idle auto-end uses `endReason: 'user'`, the same as **End set**. | Sunny |
 | 2026-11-30 | Store the rule as `set_idle_warn_after_s` (3) and `set_idle_countdown_s` (5). Max-reps uses the same keys. Retire `max_reps_idle_end_s`. Timed challenges and `max_reps_cap_s` are unchanged. Open challenges are not grandfathered onto the old 15-second rule. | Sunny |
+| 2026-11-30 | Accepted by merging [PR #122](https://github.com/jackroseman/pushup-counter/pull/122) into `dev`. | Sunny |

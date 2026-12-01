@@ -70,7 +70,6 @@ export function BattleRoute({ navigation, route }: Props<'Battle'>) {
                 battleId: b.id,
                 format: b.durationS ? 'timed' : 'max_reps',
                 durationS: b.durationS,
-                idleEndS: d.maxRepsIdleEndS,
                 capS: d.maxRepsCapS,
               },
             })

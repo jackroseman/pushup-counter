@@ -4,7 +4,9 @@ import { LiveDistanceChart } from '../components/charts';
 import { LevelView } from '../components/level';
 import { FaceCentering } from '../session/FaceCentering';
 import { countdownProgress, countingTitle, toBeatLine } from '../session/sessionView';
+import { DEFAULT_APP_SETTINGS } from '../backend/appSettings';
 import { BattleSessionOptions, COUNTDOWN_SECONDS, LIVE_WINDOW_MS, setVoiceOn, useSession } from '../session/useSession';
+import { type IdleRule } from '../session/idleEnd';
 import { rememberedBattle } from '../battles/battleCache';
 import { SessionRecord } from '../storage/history';
 import { Settings } from '../storage/settings';
@@ -22,6 +24,11 @@ function SetBar({ title, onClose, right }: { title: string; onClose: () => void;
   );
 }
 
+const DEFAULT_IDLE: IdleRule = {
+  warnAfterS: DEFAULT_APP_SETTINGS.setIdleWarnAfterS,
+  countdownS: DEFAULT_APP_SETTINGS.setIdleCountdownS,
+};
+
 export function SessionScreen({
   settings,
   onFinished,
@@ -29,6 +36,7 @@ export function SessionScreen({
   battle,
   setNumber = null,
   onHowItWorks,
+  idle = DEFAULT_IDLE,
 }: {
   settings: Settings;
   battle?: BattleSessionOptions;
@@ -36,8 +44,9 @@ export function SessionScreen({
   onFinished: (record: SessionRecord) => void;
   onCancel: () => void;
   onHowItWorks?: () => void;
+  idle?: IdleRule;
 }) {
-  const { state, finish, live, recalibrate, faceViewShown } = useSession(settings, battle);
+  const { state, finish, live, recalibrate, faceViewShown } = useSession(settings, battle, idle);
   const [voice, setVoice] = useState(true);
   const [elapsedMs, setElapsedMs] = useState(0);
   const lastQuality = state.lastQuality;
@@ -152,37 +161,60 @@ export function SessionScreen({
         right={<IconButton icon="speaker" onPress={toggleVoice} accessibilityLabel={voice ? 'Mute voice' : 'Unmute voice'} style={!voice && styles.muted} />}
       />
       <View style={styles.center}>
-        <View accessible accessibilityLabel={`${state.count} reps`} accessibilityLiveRegion="polite">
-          <RollingNumber
-            value={state.count}
-            distance={Math.round(type.counter.fontSize * 0.13)}
-            render={(n) => (
-              <Text style={styles.count} allowFontScaling={false}>
-                {n}
-              </Text>
-            )}
-          />
-        </View>
+        {state.idleCountdown != null ? (
+          <>
+            <Text variant="title2" align="center" style={styles.idleTitle}>
+              {battle ? 'Ending attempt' : 'Ending set'}
+            </Text>
+            <Countdown
+              value={state.idleCountdown}
+              progress={countdownProgress(state.idleCountdown, idle.countdownS)}
+              total={idle.countdownS}
+            />
+            <Text variant="subhead" tone="secondary" align="center" style={styles.idleHint}>
+              Do a push-up to keep going
+            </Text>
+          </>
+        ) : (
+          <View accessible accessibilityLabel={`${state.count} reps`} accessibilityLiveRegion="polite">
+            <RollingNumber
+              value={state.count}
+              distance={Math.round(type.counter.fontSize * 0.13)}
+              render={(n) => (
+                <Text style={styles.count} allowFontScaling={false}>
+                  {n}
+                </Text>
+              )}
+            />
+          </View>
+        )}
         <View style={styles.meta}>
+          {state.idleCountdown != null ? (
+            <Text variant="subhead" weight="700">
+              {state.count}
+            </Text>
+          ) : null}
           <Text variant="subhead" tone="secondary" weight="500">
-            reps
+            {state.idleCountdown != null ? ' reps' : 'reps'}
           </Text>
           {lastQuality ? <QualityPill quality={lastQuality} /> : null}
           {toBeat ? <Text variant="footnote">· {toBeat}</Text> : null}
         </View>
-        <Card style={styles.chartCard}>
-          <View style={styles.chartHead}>
-            <Text variant="footnote" weight="500">
-              Live depth
-            </Text>
-            <Text variant="caption" tone={state.faceVisible ? 'signal' : 'secondary'}>
-              {state.faceVisible ? 'Face centered' : "Can't see your face"}
-            </Text>
-          </View>
-          <View style={styles.chart}>
-            <LiveDistanceChart source={live} windowMs={LIVE_WINDOW_MS} fps={12} />
-          </View>
-        </Card>
+        {state.idleCountdown == null ? (
+          <Card style={styles.chartCard}>
+            <View style={styles.chartHead}>
+              <Text variant="footnote" weight="500">
+                Live depth
+              </Text>
+              <Text variant="caption" tone={state.faceVisible ? 'signal' : 'secondary'}>
+                {state.faceVisible ? 'Face centered' : "Can't see your face"}
+              </Text>
+            </View>
+            <View style={styles.chart}>
+              <LiveDistanceChart source={live} windowMs={LIVE_WINDOW_MS} fps={12} />
+            </View>
+          </Card>
+        ) : null}
       </View>
       {state.phase === 'active' && state.detected === 0 ? <Button title="Start over" kind="plain" onPress={recalibrate} /> : null}
       <Button title={battle ? 'Finish attempt' : 'End set'} kind="gray" onPress={end} />
@@ -213,4 +245,6 @@ const styles = StyleSheet.create({
   chartHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   chart: { marginTop: space.xs },
   muted: { opacity: 0.4 },
+  idleTitle: { marginBottom: space.md },
+  idleHint: { marginTop: space.sm, maxWidth: 300 },
 });

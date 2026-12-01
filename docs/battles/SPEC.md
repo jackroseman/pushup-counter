@@ -27,7 +27,7 @@ And three **formats**:
 
 | format | rule | async | live |
 |---|---|---|---|
-| **Max reps** | One set, as many reps as you can. The set ends when you stop (auto-end after about 15 s without a rep, hard cap 10 min). | yes | yes |
+| **Max reps** | One set, as many reps as you can. The set ends when you stop (3 seconds with no counted rep, then a 5-second countdown, hard cap 10 min). | yes | yes |
 | **Timed** | As many reps as possible in **60 s** or **120 s** (any 30–600 s is allowed in the data model). Reps completed after the clock runs out don't count. | yes | yes |
 | **Multi-day total** | Total valid reps over a window of 1–14 days (for example "most push-ups this week"). Every set you do inside the window counts. | yes | no |
 
@@ -182,7 +182,7 @@ Lobby (both join) → each calibrates → Ready → server sets start time → 3
     ARCHITECTURE §6).
 * **Ending**:
   * timed: at the clock
-  * max reps: when you stop (about 15 s with no rep), or tap Done
+  * max reps: when you stop (3 seconds with no counted rep, then a 5-second countdown), or tap Finish attempt
   * After that you see "Waiting for Bob…" until the opponent finishes, then the results.
 * **Disconnects** (network drops, app backgrounded, phone call):
   * Counting never depends on the network, so a disconnect only affects the *display* of

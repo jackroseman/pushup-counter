@@ -26,7 +26,6 @@ export interface AsyncBattleDefaults {
   timedDurationsS: number[];
   attemptsAllowed: number;
   linkMaxUses: number;
-  maxRepsIdleEndS: number;
   maxRepsCapS: number;
   claimSetMaxAgeS: number;
   multiDayWindowDays: number;
@@ -61,6 +60,8 @@ export interface AppSettings {
   leagueWeights: LeagueWeights;
   inviteLinks: InviteLinkSettings;
   asyncBattleDefaults: AsyncBattleDefaults;
+  setIdleWarnAfterS: number;
+  setIdleCountdownS: number;
   notifications: NotificationSettings;
   challengeCustomMaxDays: number;
   streakLengths: StreakLengths;
@@ -75,6 +76,8 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   uploadGraceS: 900,
   leagueWeights: DEFAULT_LEAGUE_WEIGHTS,
   inviteLinks: { scheme: 'pushupcounter', webBaseUrl: null },
+  setIdleWarnAfterS: 3,
+  setIdleCountdownS: 5,
   asyncBattleDefaults: {
     deadlineHours: 24,
     deadlineOptionsHours: [24, 72, 168],
@@ -83,7 +86,6 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
     timedDurationsS: [60, 120],
     attemptsAllowed: 1,
     linkMaxUses: 7,
-    maxRepsIdleEndS: 15,
     maxRepsCapS: 600,
     claimSetMaxAgeS: 1800,
     multiDayWindowDays: 7,
@@ -128,7 +130,6 @@ export function parseAsyncBattleDefaults(v: unknown, fallback = DEFAULT_APP_SETT
     timedDurationsS: intList(v.timed_durations_s, 10, 3600) ?? fallback.timedDurationsS,
     attemptsAllowed: int(v.attempts_allowed, 1, 10) ?? fallback.attemptsAllowed,
     linkMaxUses: int(v.link_max_uses, 1, 50) ?? fallback.linkMaxUses,
-    maxRepsIdleEndS: int(v.max_reps_idle_end_s, 5, 120) ?? fallback.maxRepsIdleEndS,
     maxRepsCapS: int(v.max_reps_cap_s, 30, 7200) ?? fallback.maxRepsCapS,
     claimSetMaxAgeS: int(v.claim_set_max_age_s, 60, 86400) ?? fallback.claimSetMaxAgeS,
     ...multiDayWindow(v, fallback),
@@ -225,6 +226,12 @@ export function parseAppSettings(rows: readonly AppSettingRow[] | null | undefin
         break;
       case 'async_battle_defaults':
         s.asyncBattleDefaults = parseAsyncBattleDefaults(value);
+        break;
+      case 'set_idle_warn_after_s':
+        s.setIdleWarnAfterS = int(value, 1, 60) ?? s.setIdleWarnAfterS;
+        break;
+      case 'set_idle_countdown_s':
+        s.setIdleCountdownS = int(value, 1, 60) ?? s.setIdleCountdownS;
         break;
       case 'notifications':
         if (isObj(value)) {

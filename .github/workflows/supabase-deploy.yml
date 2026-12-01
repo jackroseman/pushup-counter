@@ -23,6 +23,7 @@ on:
 
 permissions:
   contents: read
+  issues: write
 
 concurrency:
   group: supabase-deploy-${{ github.ref }}
@@ -43,17 +44,13 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Check secrets
-        id: secrets
         run: |
           if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_PROJECT_REF" ]; then
-            echo "::warning::SUPABASE_ACCESS_TOKEN or SUPABASE_PROJECT_REF is not set; skipping the migration deploy."
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
+            echo "::error::SUPABASE_ACCESS_TOKEN or SUPABASE_PROJECT_REF is not set; refusing to skip the deploy."
+            exit 1
           fi
 
       - uses: supabase/setup-cli@v1
-        if: steps.secrets.outputs.ready == 'true'
         with:
           # Pinned: `latest` asks the GitHub API for the newest release on every run (rate
           # limited, and it silently changes flags under us). Bump on purpose, after reading
@@ -62,13 +59,29 @@ jobs:
 
       # Every command names its project with --remote=<ref>, so there is no `supabase link`
       # step and no deprecated --linked / --project-ref flags.
+      #
+      # Staging only: --include-all applies a local file whose version is earlier
+      # than the remote's newest applied migration (the #126 / #128 history hole).
+      # Production never gets this flag. An out-of-order file on main must fail
+      # the dry run (and the prod-migrations-dry-run job in ci.yml) instead of
+      # being inserted into prod history.
       - name: Pending migrations (dry run)
-        if: steps.secrets.outputs.ready == 'true'
-        run: supabase db push --remote="$SUPABASE_PROJECT_REF" --dry-run
+        run: |
+          set -euo pipefail
+          extra=()
+          if [ "${GITHUB_REF_NAME}" = "dev" ]; then
+            extra+=(--include-all)
+          fi
+          supabase db push --remote="$SUPABASE_PROJECT_REF" --dry-run "${extra[@]}"
 
       - name: Apply migrations
-        if: steps.secrets.outputs.ready == 'true'
-        run: supabase db push --remote="$SUPABASE_PROJECT_REF" --yes
+        run: |
+          set -euo pipefail
+          extra=()
+          if [ "${GITHUB_REF_NAME}" = "dev" ]; then
+            extra+=(--include-all)
+          fi
+          supabase db push --remote="$SUPABASE_PROJECT_REF" --yes "${extra[@]}"
 
       # Fail on a new WARN/ERROR not in supabase/advisor-allowlist.json. Uses the same
       # access token as db push. Calls GET /v1/projects/{ref}/advisors/security and
@@ -76,7 +89,6 @@ jobs:
       # Auth settings; today's leaked-password warning is allowlisted until those
       # settings are changed on purpose.
       - name: Advisor allowlist (staging or production)
-        if: steps.secrets.outputs.ready == 'true'
         run: node supabase/tests/advisor-check.mjs
 
       # Order is safe either way. This job applies the migration first, then the functions.
@@ -92,14 +104,12 @@ jobs:
       # CLI v3 will not deploy in CI unless --yes is passed: there is no terminal to
       # confirm, and the default answer is no (nothing is uploaded).
       - name: Deploy Edge Functions
-        if: steps.secrets.outputs.ready == 'true'
         run: supabase functions deploy --remote="$SUPABASE_PROJECT_REF" --no-verify-jwt --use-api --yes
 
       # Wake `notify` once so it registers its URL with the database (public.register_notify_url).
       # Until that happens the pg_cron safety net ('notify-drain') has no URL and does nothing.
       # Harmless when already registered: it only sends notifications that are already queued.
       - name: Register the notify function with pg_cron
-        if: steps.secrets.outputs.ready == 'true'
         run: |
           code=$(curl -sS -o /tmp/notify.json -w '%{http_code}' -X POST \
             "https://${SUPABASE_PROJECT_REF}.supabase.co/functions/v1/notify" \
@@ -108,3 +118,40 @@ jobs:
           if [ "$code" != "200" ]; then
             echo "::warning::notify did not answer 200; the notify-drain cron job stays idle until the app first calls notify."
           fi
+
+  # A red migrate job must not stay buried in the Actions tab. Opens (or
+  # comments on) a `deploy-failed` issue and mentions @jackroseman.
+  report-failure:
+    name: report deploy failure
+    if: failure() && !cancelled()
+    needs: migrate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Open or comment on a deploy-failed issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ "$BRANCH" = "main" ]; then
+            ENV_NAME=production
+          else
+            ENV_NAME=staging
+          fi
+          SUBJECT="$(git log -1 --format=%s "$SHA" || true)"
+          python3 .github/scripts/report-deploy-failure.py --apply \
+            --repo "$REPO" \
+            --env "$ENV_NAME" \
+            --branch "$BRANCH" \
+            --sha "$SHA" \
+            --run-url "$RUN_URL" \
+            --subject "$SUBJECT"

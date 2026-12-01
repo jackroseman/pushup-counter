@@ -11,6 +11,10 @@ owner: "Sunny (Jack Roseman)"
 
 # RFC 0005: Launch Rep Royale on the App Store
 
+## In plain words
+
+This is the plan for listing Rep Royale on the public App Store. The app is already on TestFlight, but it has never been submitted for App Store review, and the store listing is still mostly empty. Accepting this RFC does not submit the app, start a build, or change anything in the app you use today. Each irreversible store step still needs Jack's OK.
+
 ## Summary
 
 This is the go-live plan and checklist for listing Rep Royale on the public App Store. It is a process and compliance RFC, not a new feature. It records the current Apple requirements, with links to official sources, and an audit of the repo and App Store Connect as of the afternoon of November 29, 2026 (America/New_York).

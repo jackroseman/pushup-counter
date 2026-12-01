@@ -1,7 +1,7 @@
 ---
 rfc: 8
 title: "Show who has accepted a challenge, and void it if no one does"
-status: In review
+status: Accepted
 author: "Grok Bot"
 created: 2026-11-30
 updated: 2026-11-30

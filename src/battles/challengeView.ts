@@ -1,14 +1,9 @@
-/**
- * Challenge labels, standings formatting, and empty states.
- * Turn state, results, and whether to show a head-to-head card come from the RPCs.
- */
 import { formatCount, formatFriendlyDay } from '../progress';
 import { Battle, isOpen, Participant, personName, streakDayCount } from './model';
 
 const DAY = 86_400_000;
 const time = (iso: string | null | undefined) => (iso ? new Date(iso).getTime() : Number.NaN);
 
-/** The kind on its own: "Best set", "Most reps", "Streak", "Team goal". */
 export function kindLabel(b: Pick<Battle, 'kind'>): string {
   if (b.kind === 'best_set') return 'Best set';
   if (b.kind === 'total') return 'Most reps';
@@ -18,7 +13,6 @@ export function kindLabel(b: Pick<Battle, 'kind'>): string {
 
 const WINDOW_WORD = { day: 'day', week: 'week', month: 'month' } as const;
 
-/** The challenge's name: "Best set", "Most reps this week", "7-day streak", "Team week". */
 export function challengeName(b: Pick<Battle, 'kind' | 'windowUnit' | 'startsAt' | 'endsAt'>): string {
   if (b.kind === 'best_set') return 'Best set';
   if (b.kind === 'total') {
@@ -45,7 +39,6 @@ export function lengthLabel(b: Pick<Battle, 'kind' | 'windowUnit' | 'startsAt' |
   return null;
 }
 
-/** "1 day left", "3 days left", "5 h left", "20 min left". */
 export function shortTimeLeft(iso: string | null | undefined, now: number): string {
   const ms = time(iso) - now;
   if (!Number.isFinite(ms)) return '';
@@ -58,11 +51,9 @@ export function shortTimeLeft(iso: string | null | undefined, now: number): stri
   return `${days} day${days === 1 ? '' : 's'} left`;
 }
 
-/** People still in it (not declined, not an expired invite). */
 const inIt = (p: Participant) => p.status === 'accepted' || p.status === 'invited' || p.status === 'forfeited';
 const nameOf = (p: Participant) => (p.isMe ? 'You' : personName(p));
 
-/** "Brett", "Brett and Jack", "Brett +2". Other people only. */
 export function opponents(b: Pick<Battle, 'participants'>): string {
   const others = b.participants.filter((p) => !p.isMe && inIt(p)).map(personName);
   if (others.length === 0) return 'no one yet';
@@ -71,21 +62,18 @@ export function opponents(b: Pick<Battle, 'participants'>): string {
   return `${others[0]} +${others.length - 1}`;
 }
 
-/** "You, Jack, Brett": everyone in it, the user first. */
 export function playersLine(b: Pick<Battle, 'participants'>): string {
   const people = b.participants.filter(inIt);
   const mine = people.filter((p) => p.isMe);
   return [...mine, ...people.filter((p) => !p.isMe)].map(nameOf).join(', ');
 }
 
-/** Shared total and target on a team goal. */
 export function teamProgress(b: Battle): { total: number; target: number } {
   const total = b.participants.find((p) => p.teamTotal != null)?.teamTotal ?? 0;
   const target = b.targetReps ?? b.participants.find((p) => p.teamTarget != null)?.teamTarget ?? 0;
   return { total, target };
 }
 
-/** Day N of a streak, 1-based, capped at its length. */
 export function streakDay(b: Battle, now: number): { day: number; of: number } | null {
   const of = streakDayCount(b);
   const start = time(b.startsAt);
@@ -93,8 +81,6 @@ export function streakDay(b: Battle, now: number): { day: number; of: number } |
   return { day: Math.min(of, Math.max(1, Math.floor((now - start) / DAY) + 1)), of };
 }
 
-/** Who is ahead on a most-reps or best-set challenge: "Brett leads", "You lead", "Tied". */
-/** "Won · Most reps", "Goal reached · Team week". Labels come from the RPC. */
 export function finishedTitle(b: Battle): string {
   const name = b.kind === 'team' || b.kind === 'streak' ? challengeName(b) : kindLabel(b);
   if (b.myOutcomeLabel) return `${b.myOutcomeLabel} · ${name}`;
@@ -109,7 +95,6 @@ function endedAt(b: Battle): string | null {
   return Number.isFinite(ms) ? new Date(ms - 1).toISOString() : null;
 }
 
-/** "Most reps this week · ended Sunday". */
 export function resultSubtitle(b: Battle, now: number, timeZone: string): string {
   const at = endedAt(b);
   if (!at) return challengeName(b);
@@ -117,24 +102,20 @@ export function resultSubtitle(b: Battle, now: number, timeZone: string): string
   return `${challengeName(b)} · ended ${day === 'Today' || day === 'Yesterday' ? day.toLowerCase() : day}`;
 }
 
-/** E10 / E11: which empty state, if any. Friends unknown (still loading) shows none. */
 export function challengesEmpty(battles: readonly Battle[] | null, friendCount: number | null): 'none' | 'noFriends' | null {
   if (!battles || battles.length > 0 || friendCount == null) return null;
   return friendCount === 0 ? 'noFriends' : 'none';
 }
 
-/** A standings row: rank (if any), name, score text. */
 export interface StandingRow {
   userId: string;
   rank: number | null;
   name: string;
   score: string;
   me: boolean;
-  /** Second line: invited, out, not played yet. */
   note: string | null;
 }
 
-/** Everyone in it, ordered by the server's rank (then score, then name). */
 export function standings(b: Battle): StandingRow[] {
   const cap = b.attemptsAllowed ?? 1;
   const people = b.participants.filter((p) => p.status !== 'declined' && p.status !== 'expired');
@@ -155,7 +136,6 @@ export function standings(b: Battle): StandingRow[] {
   });
 }
 
-/** Score shown on the head-to-head card: "–" until they have played. */
 export function headScore(b: Battle, p: Participant): string {
   if (p.status === 'invited') return '–';
   if (b.kind === 'best_set' && p.attemptsUsed === 0) return '–';

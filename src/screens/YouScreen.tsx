@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Avatar, Button, Card, Icon, IconButton, ListGroup, ListRow, Pill, ProgressBar, SectionHeader, Segmented, StatTile, TabHeader, Text, color, gutter, radius, space } from '../ui';
+import { Avatar, Button, Card, Icon, IconButton, ListGroup, ListRow, Pill, ProgressBar, SectionHeader, Segmented, StatTile, TabHeader, Text, color, gutter, radius, space, type } from '../ui';
 import { formatCount } from '../progress';
 import { formatSetDateTime } from '../progress/format';
 import type { YouModel, YouRecentRow } from '../progress/you';
@@ -10,11 +10,9 @@ import { PeriodPicker } from './PeriodPicker';
 
 export interface YouIdentity {
   name: string;
-  /** `@sunny · Since October`. */
   line: string;
 }
 
-/** The user's own space (frame 14): profile, records, milestone and recent sets. Empty states E5 and E6. */
 export function YouScreen({
   model,
   identity,
@@ -37,9 +35,7 @@ export function YouScreen({
   onRecordPeriod,
 }: {
   model: YouModel;
-  /** Signed in with a username. */
   identity: YouIdentity | null;
-  /** Signed in without a username yet. */
   pickUsername: (() => void) | null;
   banner?: string | null;
   timeZone: string;
@@ -97,7 +93,7 @@ export function YouScreen({
       {segment === 'challenges' ? (
         <ChallengeStats rec={challengeRecord ?? null} onOpen={onOpenChallenge} onOpenFriend={onOpenFriend} periods={recordPeriods ?? []} period={recordPeriod ?? null} onPeriod={onRecordPeriod} />
       ) : model.empty ? (
-        <Card padding={20} style={styles.emptyCard}>
+        <Card padding={space.lg} style={styles.emptyCard}>
           <View style={styles.emptyIcon}>
             <Icon name="trophy" size={26} color={color.label} />
           </View>
@@ -125,7 +121,7 @@ export function YouScreen({
       {segment === 'sets' && model.showGoalRow ? <PromptCard icon="target" title="Set a daily goal" subtitle="Track streaks and a daily target" onPress={onSetGoal} /> : null}
 
       {segment === 'sets' && model.milestone ? (
-        <Card padding={16} style={styles.milestone}>
+        <Card padding={space.md} style={styles.milestone}>
           <View
             style={styles.milestoneHead}
             accessible
@@ -177,7 +173,6 @@ function RecentRow({ row, timeZone, nowMs, onPress }: { row: YouRecentRow; timeZ
   );
 }
 
-/** Card row for E5 Sign in and E6 Set a daily goal. */
 function PromptCard({
   avatar,
   icon,
@@ -241,7 +236,7 @@ function ChallengeStats({
   return (
     <>
       <PeriodPicker periods={periods} selected={period} onChange={(p) => onPeriod?.(p)} style={styles.period} />
-      <Card padding={16} style={styles.wtlCard}>
+      <Card padding={space.md} style={styles.wtlCard}>
         <View style={styles.wtl} accessible accessibilityLabel={`${wins} won, ${ties} tied, ${losses} lost`}>
           <View style={styles.wtlItem}>
             <Text variant="hero" size={34} tone={wins ? undefined : 'secondary'}>
@@ -319,47 +314,45 @@ function ChallengeStats({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.bg },
-  content: { paddingHorizontal: gutter, paddingBottom: 32 },
-  banner: { marginTop: 6 },
-  profile: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14 },
+  content: { paddingHorizontal: gutter, paddingBottom: space.xxl },
+  banner: { marginTop: space.tight },
+  profile: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.inset },
   grow: { flex: 1, minWidth: 0 },
-  grid: { gap: 8, marginTop: 18 },
-  gridRow: { flexDirection: 'row', gap: 8 },
-  milestone: { paddingTop: 14, paddingBottom: 14, marginTop: 10 },
+  grid: { gap: space.xs, marginTop: space.loose },
+  gridRow: { flexDirection: 'row', gap: space.xs },
+  milestone: { paddingTop: space.inset, paddingBottom: space.inset, marginTop: space.compact },
   milestoneHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  milestoneLabel: { fontSize: 15 },
-  bar: { marginTop: 10 },
+  milestoneLabel: { fontSize: type.subhead.fontSize },
+  bar: { marginTop: space.compact },
   recentReps: { width: 44 },
   prompt: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
+    gap: space.sm,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.inset,
     backgroundColor: color.surface,
     borderRadius: radius.card,
     borderWidth: 1,
     borderColor: color.separator,
   },
-  promptTop: { marginTop: 14 },
-  promptGoal: { marginTop: 10 },
+  promptTop: { marginTop: space.inset },
+  promptGoal: { marginTop: space.compact },
   pressed: { opacity: 0.8 },
   promptTile: { width: 30, height: 30, borderRadius: radius.tile, alignItems: 'center', justifyContent: 'center', backgroundColor: color.elevated },
-  promptTitleSmall: { fontSize: 15 },
-  // 12 pt under the profile, same gap Compete uses between its title and segments.
-  // Content below (tiles, empty card, period picker) keeps its own top margin.
+  promptTitleSmall: { fontSize: type.subhead.fontSize },
   segment: { marginTop: space.sm },
-  period: { marginTop: 18 },
+  period: { marginTop: space.loose },
   wtlCard: { marginBottom: space.sm },
   wtl: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' },
   wtlItem: { alignItems: 'center', flex: 1 },
   wtlRule: { width: StyleSheet.hairlineWidth, height: 36, backgroundColor: color.separator },
   forfeitNote: { marginBottom: space.md, marginTop: space.xs },
   statsEmptyTitle: { marginTop: space.xl },
-  statsEmptyText: { marginTop: 6 },
-  emptyCard: { marginTop: 18, paddingTop: 26, paddingBottom: 26, alignItems: 'center' },
-  emptyIcon: { width: 56, height: 56, borderRadius: 28, backgroundColor: color.elevated, alignItems: 'center', justifyContent: 'center' },
-  emptyTitle: { marginTop: 14 },
-  emptyText: { marginTop: 6 },
-  emptyButton: { marginTop: 18, alignSelf: 'stretch' },
+  statsEmptyText: { marginTop: space.tight },
+  emptyCard: { marginTop: space.loose, paddingTop: space.mid, paddingBottom: space.mid, alignItems: 'center' },
+  emptyIcon: { width: 56, height: 56, borderRadius: radius.avatar, backgroundColor: color.elevated, alignItems: 'center', justifyContent: 'center' },
+  emptyTitle: { marginTop: space.inset },
+  emptyText: { marginTop: space.tight },
+  emptyButton: { marginTop: space.loose, alignSelf: 'stretch' },
 });

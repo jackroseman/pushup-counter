@@ -80,7 +80,6 @@ function clockOf(value: unknown): string | null {
   return match ? `${match[1]}:${match[2]}` : null;
 }
 
-/** A notification_prefs row. Null when the account has no row yet. */
 export function prefsFromServer(raw: unknown): NudgePrefs | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const row = raw as Record<string, unknown>;
@@ -135,7 +134,6 @@ export function decideNudgeSync(input: {
   return { action: { type: 'none' }, next: { userId: input.userId, settled: true } };
 }
 
-/** Step a clock by whole minutes, wrapping the day. */
 export function shiftClock(hhmm: string, deltaMinutes: number): string {
   const safe = CLOCK.test(hhmm) ? hhmm : DEFAULT_NUDGE_PREFS.nudgeLocalTime;
   const [h, m] = safe.split(':').map(Number);
@@ -188,7 +186,6 @@ function zoneOffsetMinutes(utcMs: number, timeZone: string): number {
   return Math.round((asUtc - utcMs) / 60_000);
 }
 
-/** The UTC instant when a calendar date shows `HH:MM` in `timeZone`. */
 export function zonedTime(isoDate: string, hhmm: string, timeZone: string): Date {
   const [y, m, d] = isoDate.split('-').map(Number);
   const [hh, mm] = hhmm.split(':').map(Number);
@@ -289,10 +286,6 @@ function ordinal(n: number): string {
   return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`;
 }
 
-/**
- * Sunday 00:00 through Monday 12:00 local. The card is the week that contains
- * that Sunday. Ranks need an account and at least one friend.
- */
 export function weekCard(input: {
   now: number;
   timeZone: string;

@@ -27,7 +27,6 @@ export type ExpoTicket =
   | { status: 'ok'; id: string }
   | { status: 'error'; message: string; details?: { error?: string } };
 
-/** One message per distinct valid token. */
 export function buildMessages(tokens: readonly string[], content: PushContent): ExpoMessage[] {
   return [...new Set(tokens.filter(isExpoPushToken))].map((to) => ({ to, sound: 'default', priority: 'high', ...content }));
 }
@@ -38,7 +37,6 @@ export function chunk<T>(items: readonly T[], size = EXPO_BATCH): T[][] {
   return out;
 }
 
-/** Tokens Expo says are dead (app uninstalled / notifications revoked): disable them. */
 export function tokensToDisable(messages: readonly ExpoMessage[], tickets: readonly ExpoTicket[]): string[] {
   const out: string[] = [];
   tickets.forEach((t, i) => {
@@ -55,7 +53,6 @@ export function parseSecretKeys(secretKeysJson: string | undefined, legacyServic
       const o = JSON.parse(secretKeysJson);
       if (o && typeof o === 'object') for (const v of Object.values(o)) if (typeof v === 'string' && v) keys.push(v);
     } catch {
-      // ignore malformed env
     }
   }
   if (legacyServiceRole) keys.push(legacyServiceRole);

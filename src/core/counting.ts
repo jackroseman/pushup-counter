@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG, DetectorConfig, Rep, RepQuality } from './types';
+import { DEFAULT_CONFIG, DetectorConfig, DetectorGrade, CountedQuality, parseRepNumber, Rep, RepNumber, RepQuality } from './types';
 import type { TracePoint } from './trace';
 
 /**
@@ -23,7 +23,6 @@ export type NotCountedReason =
 
 export type CountingConfig = Pick<DetectorConfig, 'floorDistance' | 'fullRatio' | 'goodRatio' | 'minCountRatio' | 'minRepIntervalMs'>;
 
-/** A rep as the database stores it: ms since the set start, rounded; distances as float4. */
 export interface StoredRep {
   index: number;
   completedMs: number;
@@ -39,26 +38,30 @@ export interface StoredRep {
 export interface StoredSet {
   reps: StoredRep[];
   calibratedTop: number | null;
-  /** ended - started, ms. Null while the set is still running. */
   durationMs: number | null;
   trace: { resolutionMs: number; points: TracePoint[] } | null;
-  /** A challenge attempt: every rep's bottom must also be in the trace. */
   challenge: boolean;
-  /** Null for a version 1 set (no depth scale stored with it). */
   config: CountingConfig | null;
 }
 
-export interface RepVerdict {
-  index: number;
-  quality: RepQuality | null;
-  depthRatio: number | null;
-  reason: NotCountedReason | null;
-  /** Completed this long after the set start, ms (as stored). */
-  completedMs: number;
-  counts: boolean;
-}
+export type RepVerdict =
+  | {
+      index: RepNumber;
+      quality: CountedQuality;
+      depthRatio: number | null;
+      reason: null;
+      completedMs: number;
+      counts: true;
+    }
+  | {
+      index: RepNumber;
+      quality: DetectorGrade | null;
+      depthRatio: number | null;
+      reason: NotCountedReason | null;
+      completedMs: number;
+      counts: false;
+    };
 
-/** The fields of a saved set judgeSet needs (a SessionRecord has them). */
 export interface RecordedSet {
   startedAt: number;
   endedAt?: number | null;
@@ -73,7 +76,6 @@ const f32 = Math.fround;
 const dist = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v > 0 && v < 2 ? v : null);
 const time = (v: unknown, min: number): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= min ? v : null);
 
-/** A rep as it is uploaded: out-of-range sensor values become null rather than failing the set. */
 export interface UploadRep {
   index: number;
   timestamp: number;
@@ -86,7 +88,6 @@ export interface UploadRep {
   quality: RepQuality;
 }
 
-/** The reps submit_set receives for a set (also what judgeSet scores). */
 export function uploadReps(r: Pick<RecordedSet, 'startedAt' | 'reps'>): UploadRep[] {
   return r.reps
     .filter((rep) => Number.isFinite(rep.timestamp) && rep.timestamp >= r.startedAt)
@@ -121,7 +122,6 @@ export function uploadTrace(trace: readonly TracePoint[] | undefined): TracePoin
     .map(([t, d]) => [Math.round(t), d] as TracePoint);
 }
 
-/** Bucket size of a trace (it doubles when long sets are downsampled). */
 export function traceResolution(trace: readonly (readonly (number | null)[])[]): number {
   let min = Infinity;
   for (let i = 1; i < trace.length; i++) {
@@ -131,7 +131,6 @@ export function traceResolution(trace: readonly (readonly (number | null)[])[]):
   return Number.isFinite(min) ? Math.min(10000, Math.max(50, Math.round(min))) : 100;
 }
 
-/** The calibrated top submit_set receives (null when out of range). */
 export function uploadTop(top: number | null | undefined): number | null {
   return typeof top === 'number' && top >= 0.15 && top <= 1.2 ? top : null;
 }
@@ -167,19 +166,17 @@ export function storedSet(r: RecordedSet, opts: { challenge?: boolean; config?: 
   };
 }
 
-/** SQL depth_ratio(): null without a usable scale, otherwise clamped to 0..1. */
 function storedDepthRatio(top: number | null, bottom: number | null, floor: number | null): number | null {
   if (top === null || bottom === null || floor === null || !(top - floor > 0)) return null;
   return Math.max(0, Math.min(1, (top - bottom) / (top - floor)));
 }
 
-/** Per-rep quality, reason and whether it counts, exactly as rep_metrics computes them. */
 export function judgeSet(set: StoredSet): RepVerdict[] {
   const cfg = set.config;
   const reps = [...set.reps].sort((a, b) => a.index - b.index);
   const points = set.trace?.points ?? [];
   const window = Math.max(300, 2 * (set.trace?.resolutionMs ?? 0));
-  return reps.map((rep, i) => {
+  return reps.flatMap((rep, i): RepVerdict[] => {
     const prev = i > 0 ? reps[i - 1] : null;
     const interval = prev ? rep.completedMs - prev.completedMs : null;
     // Depth is measured against the set's calibrated top, as in rep_metrics.
@@ -211,12 +208,15 @@ export function judgeSet(set: StoredSet): RepVerdict[] {
     )
       reason = 'not_in_trace';
 
-    const counts = reason === null && (quality === 'good' || quality === 'full');
-    return { index: rep.index, quality, depthRatio: ratio, reason, completedMs: rep.completedMs, counts };
+    const index = parseRepNumber(rep.index);
+    if (index === null) return [];
+    if (reason === null && (quality === 'good' || quality === 'full')) {
+      return [{ index, quality, depthRatio: ratio, reason: null, completedMs: rep.completedMs, counts: true }];
+    }
+    return [{ index, quality, depthRatio: ratio, reason, completedMs: rep.completedMs, counts: false }];
   });
 }
 
-/** Judges a saved set with the bundled config. */
 export function judgeRecord(r: RecordedSet, opts: { challenge?: boolean } = {}): RepVerdict[] {
   return judgeSet(storedSet(r, opts));
 }

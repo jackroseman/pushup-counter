@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 
-import { Button, Card, IconButton, ListGroup, ListRow, Text } from '../ui';
+import { Button, Card, IconButton, ListGroup, ListRow, Text, space } from '../ui';
 import { color, gutter } from '../ui/tokens';
 import { DEFAULT_PROGRAM, goalSummary, openEnrollment } from '../ui/models/goal';
 import { CUSTOM_GOAL, type GoalChoice, type GoalEnrollment, type ProgramId } from '../progress';
@@ -14,7 +14,6 @@ import { GoalPicker } from './goal/GoalPicker';
 
 type Mode = 'summary' | 'pick' | 'custom';
 
-/** Frame 5: the daily goal sheet. With no goal it opens on the program picker. */
 export function GoalSheet({
   enrollments,
   today,
@@ -33,7 +32,6 @@ export function GoalSheet({
   const [custom, setCustom] = useState(open?.customDailyReps ?? summary?.dailyTarget ?? CUSTOM_GOAL.suggested);
   const [saving, setSaving] = useState(false);
   const draft: GoalChoice = mode === 'custom' ? { customDailyReps: custom } : { programId };
-  // A draft only exists while picking; going back to the summary drops it.
   const gd: GoalDraft = 'customDailyReps' in draft ? { kind: 'custom', customDailyReps: draft.customDailyReps } : { kind: 'program', programId: draft.programId };
   const canSave = mode !== 'summary' && goalDirty(open, gd);
   const leave = useDiscardGuard(useNavigation(), mode !== 'summary' && goalEdited(open, gd, DEFAULT_PROGRAM));
@@ -61,7 +59,7 @@ export function GoalSheet({
       <ScrollView style={styles.flex} contentContainerStyle={styles.content}>
         {mode === 'summary' && summary ? (
           <>
-            <Card padding={16} elevated style={styles.first}>
+            <Card padding={space.md} elevated style={styles.first}>
               <View style={styles.row}>
                 <View style={styles.grow}>
                   <Text variant="headline">{summary.title}</Text>
@@ -107,14 +105,14 @@ export function GoalSheet({
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.surface },
   flex: { flex: 1 },
-  header: { height: 44, marginTop: 18, paddingHorizontal: gutter, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  header: { height: 44, marginTop: space.loose, paddingHorizontal: gutter, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   title: { flex: 1 },
-  content: { paddingHorizontal: gutter, paddingBottom: 16 },
-  first: { marginTop: 10 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  content: { paddingHorizontal: gutter, paddingBottom: space.md },
+  first: { marginTop: space.compact },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.inset },
   grow: { flex: 1, minWidth: 0 },
-  gap: { marginTop: 2 },
-  group: { marginTop: 12 },
-  note: { marginTop: 12, marginHorizontal: 4 },
-  footer: { paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 8 },
+  gap: { marginTop: space.hair },
+  group: { marginTop: space.sm },
+  note: { marginTop: space.sm, marginHorizontal: space.xxs },
+  footer: { paddingHorizontal: gutter, paddingTop: space.xs, paddingBottom: space.xs },
 });

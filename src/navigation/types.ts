@@ -34,22 +34,17 @@ export type RootStackParamList = {
     share?: boolean;
     justPlayed?: { reps: number; counted: number; phoneMoved?: boolean };
     promptAttempt?: boolean;
-    /** Created, accepted, or joined this challenge on the way here. */
     promptNotifications?: boolean;
   };
   NewBattle: { friendIds?: string[]; fromSet?: SessionRecord; offer?: ChallengeOffer; rematchChallengeId?: string } | undefined;
-  /** The league's (i) sheet: how Total and Improvement work. */
   LeagueInfo: undefined;
   Friends: { search?: boolean } | undefined;
   Friend: { friend: Friend };
   Invite: { token: string };
-  /** Someone's personal invite link (pushupcounter://i/<code> or https://<web host>/i/<code>). */
   FriendInvite: { code: string };
-  /** Your own invite link: Share, Copy, QR code, Reset. */
   InviteLink: undefined;
   InviteQr: { code: string };
 };
 
 export type Props<T extends keyof RootStackParamList> = NativeStackScreenProps<RootStackParamList, T>;
-/** Tab screens get the same navigation API from the JS and the native tab navigator. */
 export type TabProps<T extends keyof TabParamList> = CompositeScreenProps<BottomTabScreenProps<TabParamList, T>, NativeStackScreenProps<RootStackParamList>>;

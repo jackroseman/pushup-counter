@@ -1,7 +1,6 @@
 import type { KeyValueStore, SessionRecord } from '../storage/history';
 import { queueSetDelete } from './sync';
 
-/** Delete set (Set details): gone from this phone at once, and from the backup when online. */
 export type DeleteSetResult = { ok: true } | { ok: false; reason: 'challenge' };
 
 /** A set that belongs to a challenge stays: challenge results must not change under other players. */
@@ -9,11 +8,9 @@ export const isChallengeSet = (r: Pick<SessionRecord, 'challengeId' | 'battleId'
 
 export async function deleteSet(opts: {
   record: SessionRecord;
-  /** Signed-in account, or null. */
   userId: string | null;
   kv: KeyValueStore;
   removeLocal: (id: string) => Promise<unknown>;
-  /** Whether the backup copy is in a challenge (a set used as a best-set try). Throws when offline. */
   inChallenge: ((userId: string, id: string) => Promise<boolean>) | null;
 }): Promise<DeleteSetResult> {
   const { record, userId, kv } = opts;

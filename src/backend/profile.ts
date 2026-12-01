@@ -16,7 +16,6 @@ export function normalizeUsername(input: string): string {
   return input.trim().toLowerCase().replace(/\s+/g, '_');
 }
 
-/** A short message for an invalid username, or null when it is valid. Expects normalized input. */
 export function usernameError(username: string): string | null {
   if (username.length < 3) return 'At least 3 characters.';
   if (username.length > 20) return 'At most 20 characters.';
@@ -28,7 +27,6 @@ export function displayNameError(name: string): string | null {
   return name.trim().length > DISPLAY_NAME_MAX ? `At most ${DISPLAY_NAME_MAX} characters.` : null;
 }
 
-/** A valid starting suggestion from the Apple name (if any), e.g. "Jack Roseman" -> "jackroseman_482". */
 export function suggestUsername(name: string | null | undefined, random: () => number = Math.random): string {
   const base = (name ?? '')
     .normalize('NFD')
@@ -52,7 +50,6 @@ export function deviceTimeZone(): string {
 type Row = { id: string; username: string; display_name: string | null; time_zone: string };
 const fromRow = (r: Row): Profile => ({ id: r.id, username: r.username, displayName: r.display_name, timeZone: r.time_zone });
 
-/** The signed-in user's profile, or null if they have not picked a username yet. Throws on network errors. */
 export async function fetchProfile(client: SupabaseClient, userId: string): Promise<Profile | null> {
   const { data, error } = await client
     .from('profiles')
@@ -94,7 +91,6 @@ export async function syncProfileTimeZone(client: SupabaseClient, profile: Profi
   return fromRow(data);
 }
 
-/** Create (first time) or update the caller's profile. */
 export async function saveProfile(
   client: SupabaseClient,
   p: { id: string; username: string; displayName: string; timeZone?: string },

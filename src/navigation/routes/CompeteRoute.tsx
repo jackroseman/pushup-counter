@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { IconButton, Segmented, TabHeader, gutter } from '../../ui';
+import { IconButton, Segmented, TabHeader, gutter, space } from '../../ui';
 import { Frame } from '../frame';
 import type { CompeteSegment, TabProps } from '../types';
 import { ChallengesBody, LeagueBody } from './CompeteBodies';
@@ -43,7 +43,7 @@ export function CompeteRoute({ navigation, route }: TabProps<'Compete'>) {
 }
 
 const styles = StyleSheet.create({
-  head: { paddingHorizontal: gutter, gap: 12 },
+  head: { paddingHorizontal: gutter, gap: space.sm },
   body: { flex: 1 },
   hidden: { display: 'none' },
 });

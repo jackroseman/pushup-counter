@@ -7,7 +7,7 @@ import * as Linking from 'expo-linking';
 import * as Notifications from 'expo-notifications';
 
 import { useBackend } from '../backend/BackendProvider';
-import { useIdentity } from '../backend/IdentityProvider';
+import { useIdentity, isReadyProfile, readyProfile } from '../backend/IdentityProvider';
 import { DEFAULT_SETTINGS, Settings, loadSettings, saveSettings } from '../storage/settings';
 import { historyStore } from '../session/useSession';
 import { color } from '../ui/tokens';
@@ -68,10 +68,8 @@ export type { RootStackParamList, TabParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
-/** Web invite links (https://<domain>/b/<token>, once a domain exists) are mapped to the scheme form. */
 let webBaseUrl: string | null = null;
 
-/** Frame 5: the goal sheet, a native form sheet (grabber, 34 pt corners). */
 const GOAL_SHEET: NativeStackNavigationOptions = {
   presentation: 'formSheet',
   sheetAllowedDetents: [0.62, 1],
@@ -80,7 +78,6 @@ const GOAL_SHEET: NativeStackNavigationOptions = {
   contentStyle: { backgroundColor: color.surface },
 };
 
-/** Frame 21: New challenge, a full-height native form sheet with its own Cancel / title row. */
 const NEW_CHALLENGE_SHEET: NativeStackNavigationOptions = {
   presentation: 'formSheet',
   sheetAllowedDetents: [1],
@@ -89,7 +86,6 @@ const NEW_CHALLENGE_SHEET: NativeStackNavigationOptions = {
   contentStyle: { backgroundColor: color.surface },
 };
 
-/** The league's (i): how the two boards work, a short native sheet. */
 const LEAGUE_INFO_SHEET: NativeStackNavigationOptions = {
   presentation: 'formSheet',
   sheetAllowedDetents: 'fitToContents',
@@ -98,7 +94,6 @@ const LEAGUE_INFO_SHEET: NativeStackNavigationOptions = {
   contentStyle: { backgroundColor: color.surface },
 };
 
-/** Invite sheets (invite frames a3, a6, b1–b6): native form sheets sized to their content. */
 const INVITE_SHEET: NativeStackNavigationOptions = {
   presentation: 'formSheet',
   sheetAllowedDetents: 'fitToContents',
@@ -118,7 +113,6 @@ const normalizeUrl = (url: string | null | undefined): string | null => {
 
 const navigationRef = createNavigationContainerRef<RootStackParamList>();
 
-/** Screens where a held invite waits instead of opening its sheet on top. */
 const HOLD_INVITE_ON: ReadonlySet<string> = new Set(['FriendInvite', 'Welcome', 'GoalPick', 'HowItWorks', 'ProfileSetup', 'Session', 'GoalSetup']);
 const pushUrl = (r: Notifications.NotificationResponse | null | undefined) =>
   r ? notificationLink(r.notification.request.content.data, webBaseUrl) : null;
@@ -170,7 +164,7 @@ export function RootNavigator() {
   webBaseUrl = appSettings.inviteLinks.webBaseUrl;
 
   // An invite held while signing in or picking a username opens again once there is one.
-  const hasProfile = !!session && !!profile;
+  const hasProfile = !!session && isReadyProfile(profile);
   const resumeInvite = useCallback(() => {
     const invite = pendingInvite.get();
     if (!invite || !hasProfile || !navigationRef.isReady()) return;
@@ -247,7 +241,7 @@ export function RootNavigator() {
     setNudges(prefs);
     saveNudges(AsyncStorage, prefs).catch(() => {});
     const userId = sessionRef.current?.user.id;
-    if (!userId || !profileRef.current || !supabase) return;
+    if (!userId || !readyProfile(profileRef.current) || !supabase) return;
     const settled = { userId, settled: true };
     nudgeSyncRef.current = settled;
     AsyncStorage.setItem(NUDGE_SYNC_KEY, JSON.stringify(settled)).catch(() => {});
@@ -256,7 +250,7 @@ export function RootNavigator() {
 
   useEffect(() => {
     const userId = session?.user.id;
-    if (!nudgesReady || !userId || !profile || !supabase) return undefined;
+    if (!nudgesReady || !userId || !isReadyProfile(profile) || !supabase) return undefined;
     const gen = nudgeGen.current;
     const client = supabase;
     let alive = true;

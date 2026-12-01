@@ -1,14 +1,12 @@
 import { formatCount, type Badge, type ProgressModel, type ShelfRecord } from './progress';
 import { formatFriendlyDay } from './format';
 
-/** One records tile on You (frame 14, E6). */
 export interface YouTile {
   label: string;
   value: string;
   caption: string;
 }
 
-/** The milestone card: "Next milestone 1,371 / 10,000" (frame 14) or "First milestone 0 / 1,000" (E5). */
 export interface YouMilestone {
   label: 'First milestone' | 'Next milestone';
   current: number;
@@ -27,12 +25,9 @@ export interface YouRecentRow extends YouRecentInput {
 }
 
 export interface YouModel {
-  /** E5: no sets anywhere. One card replaces the records grid and recent sets. */
   empty: boolean;
-  /** E6: no daily goal. The streak tile becomes "Sets", and a "Set a daily goal" row replaces the milestone. */
   noGoal: boolean;
   tiles: YouTile[];
-  /** Null when every milestone is reached, and on E6. */
   milestone: YouMilestone | null;
   showGoalRow: boolean;
   recent: YouRecentRow[];
@@ -40,7 +35,6 @@ export interface YouModel {
 
 export const RECENT_SETS = 3;
 
-/** First milestone not reached yet, or null when all are reached. */
 export function nextMilestone(badges: readonly Badge[], lifetime: number): YouMilestone | null {
   const sorted = [...badges].sort((a, b) => a.milestone - b.milestone);
   const next = sorted.find((badge) => badge.earnedOn == null && lifetime < badge.milestone);
@@ -59,10 +53,6 @@ function recordCaption(record: ShelfRecord | null, nowMs: number, timeZone: stri
   return record ? formatFriendlyDay(record.date, nowMs, timeZone) : '';
 }
 
-/**
- * Everything the You tab decides (frame 14, E5, E6). Pure, so the rules are unit-tested.
- * `hasGoal`: a daily goal covers today (no goal = E6).
- */
 export function buildYou(input: {
   view: ProgressModel;
   lifetimeReps: number;

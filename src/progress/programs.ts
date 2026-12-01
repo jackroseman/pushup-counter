@@ -8,7 +8,6 @@ export interface ProgramSegment {
   dailyTarget: number;
   /** ISO weekday that is a rest day, or null. 7 is Sunday. */
   restWeekday: number | null;
-  /** Celebration threshold for one set. The ring still uses dailyTarget. */
   setMarker: number | null;
 }
 
@@ -39,7 +38,6 @@ const week = (
   setMarker,
 });
 
-/** Bundled starters. Targets are the seed in the design spec. A different ramp is a new id. */
 export const PROGRAMS: readonly Program[] = [
   {
     id: 'first_20',
@@ -99,7 +97,6 @@ export function segmentsCoverRamp(program: Program): boolean {
   return program.segments.length > 0 && program.segments[0].dayFrom === 1;
 }
 
-/** Counted reps if every scheduled day in the ramp is hit, from a start date. */
 export function scheduledReps(program: Program, startDate: string): number {
   const last = program.segments[program.segments.length - 1].dayTo;
   let total = 0;
@@ -113,7 +110,6 @@ export function scheduledReps(program: Program, startDate: string): number {
   return total;
 }
 
-/** What the goal screen shows for the week this day number falls in. */
 export function currentTargetLabel(program: Program, dayNumber: number): string {
   const seg = segmentForDay(program, Math.max(1, dayNumber));
   if (!seg) return program.name;

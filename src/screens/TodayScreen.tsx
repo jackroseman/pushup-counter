@@ -1,13 +1,11 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { AvatarStack, Button, Card, Icon, Ring, RollingNumber, StreakChip, TabHeader, Text, WeekStrip } from '../ui';
-import { color, gutter, radius } from '../ui/tokens';
+import { AvatarStack, Button, Card, Icon, Ring, RollingNumber, StreakChip, TabHeader, Text, WeekStrip, color, gutter, type, space, radius } from '../ui';
 import { todayActionRows, type OpenChallenge } from '../battles/openChallenges';
 import { YourTurnList } from './compete/YourTurnList';
 import { heroLabel, type TodayChallengeCard, type TodayHero, type TodayView } from '../ui/models/today';
 
-/** A ring at 0 still shows its start as a dot (E1, E3). */
 const RING_START = 0.0001;
 
 export function TodayScreen({
@@ -32,7 +30,6 @@ export function TodayScreen({
   /** "Wednesday, November 25". */
   date: string;
   banner?: string | null;
-  /** Rare one-line note under the ring (time-zone change). */
   note?: string | null;
   /** False on iPhones without a Face ID camera: no Start button. */
   depth: boolean;
@@ -45,9 +42,7 @@ export function TodayScreen({
   onHowItWorks: () => void;
   onSeeAll?: () => void;
   openRows?: OpenChallenge[] | null;
-  /** Soft-nudge to turn on notifications, after Not now or an iOS denial. */
   optInBanner?: React.ReactNode;
-  /** False while Today is behind another screen: the ring and count wait to animate until it is back. */
   active?: boolean;
 }) {
   // Keep showing the last hero while Today is hidden, so the fill and roll play once it is visible.
@@ -260,36 +255,36 @@ function ChallengeRow({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.bg },
-  content: { paddingHorizontal: gutter, paddingBottom: 32 },
-  banner: { marginTop: 8 },
-  ringWrap: { alignSelf: 'center', marginTop: 16 },
-  ringCaption: { marginTop: 6 },
-  count: { alignItems: 'center', marginTop: 46 },
-  countCaption: { marginTop: 8, fontSize: 17, lineHeight: 22 },
+  content: { paddingHorizontal: gutter, paddingBottom: space.xxl },
+  banner: { marginTop: space.xs },
+  ringWrap: { alignSelf: 'center', marginTop: space.md },
+  ringCaption: { marginTop: space.tight },
+  count: { alignItems: 'center', marginTop: space[46] },
+  countCaption: { marginTop: space.xs, fontSize: type.body.fontSize, lineHeight: type.body.lineHeight },
   goalPill: {
-    marginTop: 14,
+    marginTop: space.inset,
     height: 30,
-    paddingHorizontal: 14,
+    paddingHorizontal: space.inset,
     borderRadius: radius.capsule,
     backgroundColor: color.fill.pill,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: space[5],
   },
   pressed: { opacity: 0.7 },
-  line: { marginTop: 12 },
-  note: { marginTop: 6 },
-  start: { marginTop: 18 },
-  startAfterCount: { marginTop: 34 },
-  optIn: { marginTop: 12 },
-  firstCard: { marginTop: 12 },
-  card: { marginTop: 10 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14 },
-  rowRoomy: { paddingVertical: 14, paddingHorizontal: 14 },
+  line: { marginTop: space.sm },
+  note: { marginTop: space.tight },
+  start: { marginTop: space.loose },
+  startAfterCount: { marginTop: space.sheet },
+  optIn: { marginTop: space.sm },
+  firstCard: { marginTop: space.sm },
+  card: { marginTop: space.compact },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm, paddingHorizontal: space.inset },
+  rowRoomy: { paddingVertical: space.inset, paddingHorizontal: space.inset },
   grow: { flex: 1, minWidth: 0 },
-  cardTitle: { marginTop: 3 },
-  small: { fontSize: 15, lineHeight: 20 },
-  circle: { width: 36, height: 36, borderRadius: 18, backgroundColor: color.elevated, alignItems: 'center', justifyContent: 'center' },
-  circleLarge: { width: 40, height: 40, borderRadius: 20 },
+  cardTitle: { marginTop: space[3] },
+  small: { fontSize: type.subhead.fontSize, lineHeight: type.subhead.lineHeight },
+  circle: { width: 36, height: 36, borderRadius: radius.bubble, backgroundColor: color.elevated, alignItems: 'center', justifyContent: 'center' },
+  circleLarge: { width: 40, height: 40, borderRadius: radius.track },
   tile: { width: 30, height: 30, borderRadius: radius.tile, backgroundColor: color.elevated, alignItems: 'center', justifyContent: 'center' },
 });

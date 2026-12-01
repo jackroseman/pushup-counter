@@ -31,14 +31,12 @@ export const linkingConfig: Config = {
   },
 };
 
-/** Old tab paths that now open a Compete segment. */
 const SEGMENT_PATHS: Record<string, CompeteSegment> = {
   league: 'league',
   challenges: 'challenges',
   battles: 'challenges',
 };
 
-/** Where Back goes when a link opens a screen on a cold start (matches the old in-screen fallbacks). */
 const BACK_TO: Partial<Record<keyof RootStackParamList, RootStackParamList['Main']>> = {
   Battle: { screen: 'Compete', params: { segment: 'challenges' } },
   Friends: { screen: 'Compete', params: { segment: 'challenges' } },

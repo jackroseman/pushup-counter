@@ -13,13 +13,10 @@ export interface SessionRecord {
   depthTracking: boolean;
   /** 2 = depth-only counting with timing + trace. Missing on sets saved by older versions. */
   version?: number;
-  /** Downsampled (~10 Hz) face-distance trace: [ms since startedAt, meters | null]. */
   trace?: TracePoint[];
-  /** Set recorded as a battle attempt; uploaded through submit-set, not the solo backup. */
   battleId?: string;
   /** Set when this attempt belongs to a best-set challenge. Older rows used battleId. */
   challengeId?: string;
-  /** Seconds the timer ran, when this set was timed. Absent on an untimed set. */
   timerDurationS?: number;
   /** IANA zone of the phone at End set. Missing on sets saved before this was recorded. */
   timeZone?: string;
@@ -29,7 +26,6 @@ export interface SessionRecord {
   faceSampleHz?: number;
 }
 
-/** Minimal async key-value interface (AsyncStorage satisfies it) so this is testable. */
 export interface KeyValueStore {
   getItem(key: string): Promise<string | null>;
   setItem(key: string, value: string): Promise<void>;
@@ -53,7 +49,6 @@ export class HistoryStore {
     }
   }
 
-  /** Newest first. Sessions with zero reps are not saved. */
   async add(record: SessionRecord): Promise<SessionRecord[]> {
     const all = await this.load();
     if (record.summary.totalReps === 0) return all;

@@ -1,14 +1,9 @@
-/**
- * Today screen rules (frames 4 and 13, empty states E1–E3). Pure: no React, no I/O.
- * See docs/rebrand/IMPLEMENTATION_PLAN.md §3 (frame 4) and the empty-state table.
- */
 import type { Battle } from '../../battles/model';
 import type { LeagueBoard, LeagueTotalRow } from '../../backend/leagueClient';
 import { addCalendarDays, weekStart, weekdayName } from '../../progress/calendar';
 import type { DayBucket } from '../../progress/progress';
 import type { WeekDay, WeekDayState } from '../WeekStrip';
 
-/** Ring, plain count (no goal) or rest day. */
 export type TodayHero =
   | { kind: 'ring'; reps: number; target: number; progress: number; done: boolean }
   | { kind: 'count'; reps: number }
@@ -30,9 +25,7 @@ export type TodayChallengeCard = { kind: 'challenge_friend'; title: string; deta
 
 export interface TodayView {
   hero: TodayHero;
-  /** The line under the ring ("28 to go", "Goal done · 13-day streak", "Your first set starts here."). */
   line: TodayLine | null;
-  /** Streak chip number; null hides the chip. */
   streak: number | null;
   primary: { title: string; kind: 'primary' | 'gray' };
   league: TodayLeagueCard | null;
@@ -45,15 +38,11 @@ export interface TodayView {
 export interface TodayInput {
   today: string;
   reps: number;
-  /** Today's target; 0 on a rest day; null with no goal. */
   target: number | null;
   rest: boolean;
   currentStreak: number;
-  /** No sets on this phone or on the server. */
   dayOne: boolean;
-  /** The recent day buckets (oldest first). Days missing from it count as empty. */
   days: readonly DayBucket[];
-  /** Target for a date with no bucket (later this week): from the goal schedule. */
   targetFor: (date: string) => number | null;
   signedIn: boolean;
   meId: string | null;
@@ -96,7 +85,6 @@ export function todayLine(hero: TodayHero, dayOne: boolean, streak: number): Tod
   return { text: `${hero.target - hero.reps} to go`, tone: 'secondary' };
 }
 
-/** Monday to Sunday of this week. Only today shows a partial count; a rest day reads "off". */
 export function weekDays(input: Pick<TodayInput, 'today' | 'days' | 'targetFor'>): WeekDay[] {
   const { today, days, targetFor } = input;
   const byDate = new Map(days.map((d) => [d.date, d]));
@@ -118,7 +106,6 @@ export function weekDays(input: Pick<TodayInput, 'today' | 'days' | 'targetFor'>
   });
 }
 
-/** Up to three people around the user (the one ahead, the user, the one behind). */
 function around(rows: readonly LeagueTotalRow[], index: number): LeagueTotalRow[] {
   if (rows.length <= 3) return [...rows];
   const start = Math.max(0, Math.min(index - 1, rows.length - 3));
@@ -131,7 +118,6 @@ function endsLabel(board: LeagueBoard, today: string): string {
   return `League · ends ${weekdayName(board.weekEnd)}`;
 }
 
-/** The league card, or null without a board with at least one friend on it. */
 export function leagueCard(board: LeagueBoard | null, meId: string | null, today: string): TodayLeagueCard | null {
   if (!board || !meId) return null;
   const rows = [...board.total].sort((a, b) => a.rank - b.rank || b.reps - a.reps);
@@ -159,7 +145,6 @@ export function leagueCard(board: LeagueBoard | null, meId: string | null, today
   return { label, title: `${ordinal(me.rank)} this week`, detail, people };
 }
 
-/** "1 day left", "5 h left". Days from the end time, hours under a day. */
 export function leftLabel(endsAt: string | null | undefined, now: number): string {
   if (!endsAt) return '';
   const ms = new Date(endsAt).getTime() - now;
@@ -172,7 +157,6 @@ export function leftLabel(endsAt: string | null | undefined, now: number): strin
 }
 
 
-/** "Challenge a friend" when the Your turn list is empty and the person has friends. Open rows come from the RPC. */
 export function challengeCard(
   _battles: readonly Battle[] | null,
   hasFriends: boolean,
@@ -203,7 +187,6 @@ export function buildTodayView(input: TodayInput): TodayView {
   };
 }
 
-/** VoiceOver label for the hero. */
 export function heroLabel(hero: TodayHero): string {
   if (hero.kind === 'count') return `${hero.reps} push-ups today`;
   if (hero.kind === 'rest') return `${hero.reps} push-ups today, rest day`;

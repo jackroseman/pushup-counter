@@ -12,6 +12,7 @@ import {
   timeLeft,
 } from '../src/battles/model';
 import { battleClockText, battleEndReason, BattleRules } from '../src/battles/battleClock';
+import { repNumber } from '../src/core';
 import { challengeCount } from '../src/progress/counted';
 import {
   BATTLE_QUEUE_KEY,
@@ -117,7 +118,7 @@ describe('battle clock', () => {
 
 describe('counted reps (what the battle will count)', () => {
   const rep = (i: number, quality: Rep['quality'], t: number): Rep => ({
-    index: i,
+    index: repNumber(i),
     timestamp: t,
     quality,
     bottomDistance: 0.15,

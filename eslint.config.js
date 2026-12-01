@@ -1,6 +1,6 @@
-// https://docs.expo.dev/guides/using-eslint/
 const { defineConfig } = require('eslint/config');
 const expoConfig = require('eslint-config-expo/flat');
+const noHardcodedStyleTokens = require('./eslint-rules/no-hardcoded-style-tokens');
 
 module.exports = defineConfig([
   expoConfig,
@@ -9,7 +9,11 @@ module.exports = defineConfig([
     ignores: ['dist/*', 'supabase/functions/**', 'modules/*/build/**'],
   },
   {
+    plugins: {
+      'rep-royale': { rules: { 'no-hardcoded-style-tokens': noHardcodedStyleTokens } },
+    },
     rules: {
+      'rep-royale/no-hardcoded-style-tokens': 'error',
       // A web (HTML) rule: React Native <Text> renders quotes and apostrophes literally.
       'react/no-unescaped-entities': 'off',
       // React Compiler diagnostics. The app does not use the React Compiler, so these are

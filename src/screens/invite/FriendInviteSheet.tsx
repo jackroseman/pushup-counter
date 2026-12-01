@@ -2,7 +2,7 @@ import React from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Avatar, Button, Icon, Text, color, gutter, space } from '../../ui';
+import { Avatar, Button, Icon, Text, color, gutter, space, type, radius } from '../../ui';
 
 export type FriendInviteState =
   | { kind: 'loading' }
@@ -19,11 +19,9 @@ export type FriendInviteActions = {
   onShare: () => void;
   onSearch: () => void;
   onRetry: () => void;
-  /** Not now / Done. */
   onClose: () => void;
 };
 
-/** A friend's invite link opened in the app (invite frames b1–b6). */
 export function FriendInviteSheet({ state, ...a }: { state: FriendInviteState } & FriendInviteActions) {
   const { bottom } = useSafeAreaInsets();
   return (
@@ -164,29 +162,29 @@ function ErrorLine({ text }: { text: string }) {
 }
 
 const styles = StyleSheet.create({
-  root: { backgroundColor: color.surface, paddingHorizontal: gutter, paddingTop: 33 },
-  loading: { marginVertical: 80 },
+  root: { backgroundColor: color.surface, paddingHorizontal: gutter, paddingTop: space[33] },
+  loading: { marginVertical: space[80] },
   art: { alignItems: 'center' },
-  title: { marginTop: 18 },
-  sub: { marginTop: 4 },
-  subLarge: { marginTop: 6, fontSize: 16, lineHeight: 22 },
+  title: { marginTop: space.loose },
+  sub: { marginTop: space.xxs },
+  subLarge: { marginTop: space.tight, fontSize: type.calloutList.fontSize, lineHeight: type.body.lineHeight },
   actions: { marginTop: 0 },
-  primary: { marginTop: 28 },
-  primaryTight: { marginTop: 26 },
-  plain: { marginTop: 4 },
+  primary: { marginTop: space.section },
+  primaryTight: { marginTop: space.mid },
+  plain: { marginTop: space.xxs },
   badge: {
     position: 'absolute',
     right: -4,
     bottom: -4,
     width: 30,
     height: 30,
-    borderRadius: 15,
+    borderRadius: radius.pill,
     backgroundColor: color.signal,
     borderWidth: 3,
     borderColor: color.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  linkTile: { width: 76, height: 76, borderRadius: 38, backgroundColor: color.elevated, alignItems: 'center', justifyContent: 'center' },
-  error: { marginTop: 12 },
+  linkTile: { width: 76, height: 76, borderRadius: radius.well, backgroundColor: color.elevated, alignItems: 'center', justifyContent: 'center' },
+  error: { marginTop: space.sm },
 });

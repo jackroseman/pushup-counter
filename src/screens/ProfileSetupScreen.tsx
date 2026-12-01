@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useBackend } from '../backend/BackendProvider';
-import { useIdentity } from '../backend/IdentityProvider';
+import { useIdentity, readyProfile } from '../backend/IdentityProvider';
 import { PENDING_DISPLAY_NAME_KEY } from '../backend/auth';
 import { supabase } from '../backend/supabase';
 import {
@@ -18,16 +18,13 @@ import { Avatar, Button, Card, Icon, SectionHeader, Text, color, gutter, radius,
 
 export type ProfileForm = ReturnType<typeof useProfileForm>;
 
-/**
- * State and save for the username screen. Editing an existing profile is a draft: `dirty` / `canSave`
- * drive the header Save button (see ProfileSetupRoute). First-time setup keeps its Continue button.
- */
 export function useProfileForm({ onDone }: { onDone: () => void }) {
   const { session } = useBackend();
   const { profile, setProfile } = useIdentity();
-  const [editing] = useState(() => !!profile); // stays put after the first save, while the screen pops
-  const [username, setUsername] = useState(profile?.username ?? '');
-  const [displayName, setDisplayName] = useState(profile?.displayName ?? '');
+  const me = readyProfile(profile);
+  const [editing] = useState(() => !!me); // stays put after the first save, while the screen pops
+  const [username, setUsername] = useState(me?.username ?? '');
+  const [displayName, setDisplayName] = useState(me?.displayName ?? '');
   const [availability, setAvailability] = useState<Availability>('unknown');
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -46,7 +43,7 @@ export function useProfileForm({ onDone }: { onDone: () => void }) {
   const nameError = displayNameError(displayName);
 
   useEffect(() => {
-    if (!supabase || formatError || !normalized || normalized === profile?.username) {
+    if (!supabase || formatError || !normalized || normalized === me?.username) {
       setAvailability('unknown');
       return;
     }
@@ -59,15 +56,15 @@ export function useProfileForm({ onDone }: { onDone: () => void }) {
       );
     }, 400);
     return () => clearTimeout(t);
-  }, [normalized, formatError, profile?.username]);
+  }, [normalized, formatError, me?.username]);
 
-  const draftState = profile ? profileDraftState(profile, { username, displayName }, availability) : { dirty: false, canSave: false };
+  const draftState = me ? profileDraftState(me, { username, displayName }, availability) : { dirty: false, canSave: false };
 
   const save = async () => {
     if (!supabase || !session || formatError || nameError || !normalized || availability === 'taken') return;
     setSaving(true);
     setMessage(null);
-    const r = await saveProfile(supabase, { id: session.user.id, username: normalized, displayName, timeZone: profile?.timeZone }, !editing);
+    const r = await saveProfile(supabase, { id: session.user.id, username: normalized, displayName, timeZone: me?.timeZone }, !editing);
     setSaving(false);
     if (!r.ok) {
       if (r.reason === 'taken') setAvailability('taken');
@@ -82,7 +79,6 @@ export function useProfileForm({ onDone }: { onDone: () => void }) {
   return { editing, username, setUsername, displayName, setDisplayName, availability, saving, message, formatError, nameError, save, ...draftState };
 }
 
-/** The line under the username field: format problem, checking, taken, or Available. */
 export function usernameStatus(formatError: string | null, availability: Availability): { text: string; tone: 'secondary' | 'signal' | 'destructive' } | null {
   if (formatError) return { text: formatError, tone: 'destructive' };
   if (availability === 'checking') return { text: 'Checking…', tone: 'secondary' };
@@ -91,16 +87,11 @@ export function usernameStatus(formatError: string | null, availability: Availab
   return null;
 }
 
-/**
- * Pick a username (frame 17): required right after signing in. There is no Back on first-time
- * setup. Editing later uses the same fields under a native header with Save.
- */
 export function ProfileSetupScreen({
   form,
   invitedBy,
 }: {
   form: ProfileForm;
-  /** Name of the person whose invite link brought them here (invite frame b7). */
   invitedBy?: string | null;
 }) {
   const { editing, username, setUsername, displayName, setDisplayName, availability, saving, message, formatError, nameError, save } = form;
@@ -189,26 +180,26 @@ export function ProfileSetupScreen({
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.bg },
   content: { paddingHorizontal: gutter, paddingBottom: space.lg },
-  title: { marginTop: 20 },
-  titleInvited: { marginTop: 16 },
+  title: { marginTop: space.lg },
+  titleInvited: { marginTop: space.md },
   invited: {
-    marginTop: 14,
+    marginTop: space.inset,
     height: 30,
     alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.xs,
-    paddingLeft: 4,
-    paddingRight: 10,
+    paddingLeft: space.xxs,
+    paddingRight: space.compact,
     borderRadius: radius.capsule,
     backgroundColor: color.fill.pill,
   },
-  subtitle: { fontSize: 17, lineHeight: 22, marginTop: 6 },
-  field: { marginTop: 24 },
+  subtitle: { fontSize: type.body.fontSize, lineHeight: type.body.lineHeight, marginTop: space.tight },
+  field: { marginTop: space.xl },
   fieldEditing: { marginTop: space.md },
-  row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.md },
-  input: { flex: 1, fontSize: type.body.fontSize, color: color.label, paddingVertical: 14 },
-  status: { marginTop: 8, marginHorizontal: 4 },
+  row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: space.tight, paddingHorizontal: space.md },
+  input: { flex: 1, fontSize: type.body.fontSize, color: color.label, paddingVertical: space.inset },
+  status: { marginTop: space.xs, marginHorizontal: space.xxs },
   section: { marginTop: space.sm },
   footer: { paddingHorizontal: gutter, paddingTop: space.xs, paddingBottom: space.md },
 });

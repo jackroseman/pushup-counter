@@ -1,9 +1,8 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { IconButton, Text } from '../../ui';
+import { IconButton, Text, space } from '../../ui';
 
-/** A sheet's top row: centered title and a close button (invite frames a3 and a6). */
 export function SheetHeader({ title, onClose }: { title: string; onClose: () => void }) {
   return (
     <View style={styles.row}>
@@ -18,7 +17,7 @@ export function SheetHeader({ title, onClose }: { title: string; onClose: () => 
 }
 
 const styles = StyleSheet.create({
-  row: { height: 44, marginTop: 17, justifyContent: 'center' },
-  title: { marginHorizontal: 48 },
+  row: { height: 44, marginTop: space[17], justifyContent: 'center' },
+  title: { marginHorizontal: space.block },
   close: { position: 'absolute', right: 0, top: 4 },
 });

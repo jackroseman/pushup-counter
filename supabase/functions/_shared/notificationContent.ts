@@ -118,7 +118,6 @@ function isWindow(c?: ChallengeFacts): boolean {
   return c?.kind === 'total' || c?.kind === 'streak' || c?.kind === 'team';
 }
 
-/** "most reps this week", "best set · 60 s". */
 export function challengePhrase(c?: ChallengeFacts): string {
   if (!c) return 'a challenge';
   if (c.kind === 'total') {
@@ -133,13 +132,11 @@ export function challengePhrase(c?: ChallengeFacts): string {
   return 'a challenge';
 }
 
-/** A bare number for "is on 28" / "32 to 28". Rep challenges use counted reps. */
 export function standingNumber(s: Score | undefined, metric: string | null | undefined): string {
   if (!metric || metric === 'rep_count') return String(s?.validReps ?? 0);
   return s?.metricValue == null ? '-' : `${Math.round(s.metricValue)}`;
 }
 
-/** "28 reps", or the metric value for score-based challenges. */
 export function scoreText(s: Score | undefined, metric: string | undefined): string {
   if (!s) return '0';
   if (!metric || metric === 'rep_count') {
@@ -149,7 +146,6 @@ export function scoreText(s: Score | undefined, metric: string | undefined): str
   return s.metricValue == null ? '-' : `${Math.round(s.metricValue)}`;
 }
 
-/** "Fri 6:00 PM" in the recipient's time zone (falls back to UTC). */
 export function deadlineText(iso: string | undefined, timeZone: string | undefined): string | null {
   if (!iso) return null;
   const d = new Date(iso);
@@ -169,7 +165,6 @@ export function hoursLeft(iso: string | undefined, now: Date): number | null {
   return Math.max(0, Math.round(ms / 3_600_000));
 }
 
-/** Push text for one outbox row, or null when there is nothing worth sending. */
 export function buildNotification(n: ClaimedNotification, now: Date = new Date()): PushContent | null {
   const f = n.facts ?? {};
   const c = f.challenge;

@@ -1,4 +1,3 @@
-/** Supabase calls for personal invite links (20261126170000_friend_invite_links.sql). */
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export type Inviter = { username: string; displayName: string | null; userId?: string };

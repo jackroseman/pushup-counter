@@ -1,16 +1,12 @@
 import React from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Avatar, Button, Card, EmptyState, Icon, LeaderRow, ListGroup, MenuPicker, Podium, Text, color, gutter, space } from '../../ui';
+import { Avatar, Button, Card, EmptyState, Icon, LeaderRow, ListGroup, MenuPicker, Podium, Text, color, gutter, space, type } from '../../ui';
 import { formatCount } from '../../progress';
 import { LEAGUE_MODE_LABEL, hasCrown, type LeagueMode, type LeaguePerson, type LeagueView as Model } from '../../progress/leagueView';
 
 const MODES: LeagueMode[] = ['total', 'improvement'];
 
-/**
- * League segment of Compete (frames 18, 19, E8, E9). Pure layout over `leagueView()`.
- * `view` is null while the first board loads.
- */
 export function LeagueView({
   view,
   mode,
@@ -28,7 +24,6 @@ export function LeagueView({
   onStart: () => void;
   onInvite: () => void;
   onOpenPerson: (person: LeaguePerson) => void;
-  /** The (i): how Total and Improvement work. */
   onInfo: () => void;
 }) {
   return (
@@ -171,7 +166,6 @@ export function LeagueView({
   );
 }
 
-/** "Total ⌄": a native pull-down menu to switch between the two boards. */
 function ModePicker({ mode, onMode }: { mode: LeagueMode; onMode: (mode: LeagueMode) => void }) {
   return (
     <MenuPicker
@@ -184,7 +178,6 @@ function ModePicker({ mode, onMode }: { mode: LeagueMode; onMode: (mode: LeagueM
   );
 }
 
-/** A board row for the new-week and not-started lists: optional rank, avatar, name (+ crown), score. */
 function PersonRow({ person, rank, dim, onPress }: { person: LeaguePerson; rank?: boolean; dim?: boolean; onPress?: () => void }) {
   const name = person.me ? 'You' : person.name;
   const score = formatCount(person.score);
@@ -230,7 +223,7 @@ function PersonRow({ person, rank, dim, onPress }: { person: LeaguePerson; rank?
 const styles = StyleSheet.create({
   content: { paddingHorizontal: gutter, paddingBottom: space.xxl },
   banner: { marginTop: space.sm },
-  loading: { marginTop: 48 },
+  loading: { marginTop: space.block },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -243,9 +236,9 @@ const styles = StyleSheet.create({
   podium: { marginTop: space.md },
   attached: { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
   podiumBase: { height: 1, backgroundColor: color.separator },
-  startCard: { marginTop: 14 },
-  startInner: { paddingVertical: 22, paddingHorizontal: 18 },
-  startLine: { marginTop: 6 },
+  startCard: { marginTop: space.inset },
+  startInner: { paddingVertical: space.cozy, paddingHorizontal: space.loose },
+  startLine: { marginTop: space.tight },
   group: { marginTop: space.sm },
   meCard: { marginTop: space.sm, borderColor: color.tertiary },
   meInner: {
@@ -253,10 +246,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.sm,
     paddingVertical: space.sm,
-    paddingHorizontal: 14,
+    paddingHorizontal: space.inset,
   },
   meText: { flex: 1, minWidth: 0 },
-  meTitle: { fontSize: 15, lineHeight: 20 },
+  meTitle: { fontSize: type.subhead.fontSize, lineHeight: type.subhead.lineHeight },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -271,9 +264,9 @@ const styles = StyleSheet.create({
     minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: space.tight,
   },
   name: { flexShrink: 1 },
-  crown: { marginTop: -2 },
-  score: { fontSize: 18, lineHeight: 22 },
+  crown: { marginTop: -space.hair },
+  score: { fontSize: type.score.fontSize, lineHeight: type.body.lineHeight },
 });

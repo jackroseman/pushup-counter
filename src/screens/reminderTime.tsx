@@ -2,10 +2,9 @@ import React from 'react';
 import { Platform, Pressable, StyleSheet } from 'react-native';
 import DateTimePicker, { DateTimePickerAndroid, type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 
-import { Card, Text, color, radius } from '../ui';
+import { Card, Text, color, radius, space, type } from '../ui';
 import { clockLabel, clockToDate, dateToClock } from '../progress/settingsView';
 
-/** The native iOS wheel time picker in a card (frame 30). Android uses the system dialog from the time pill. */
 export function TimeWheel({ value, onChange, accessibilityLabel }: { value: string; onChange: (hhmm: string) => void; accessibilityLabel: string }) {
   if (Platform.OS !== 'ios') return null;
   return (
@@ -27,7 +26,6 @@ export function TimeWheel({ value, onChange, accessibilityLabel }: { value: stri
   );
 }
 
-/** Time capsule on the right of a row (`6:00 PM`). On Android it opens the system time dialog. */
 export function TimePill({
   value,
   onChange,
@@ -70,11 +68,11 @@ export function TimePill({
 }
 
 const styles = StyleSheet.create({
-  wheel: { marginTop: 10, overflow: 'hidden', alignItems: 'center' },
+  wheel: { marginTop: space.compact, overflow: 'hidden', alignItems: 'center' },
   picker: { height: 216, alignSelf: 'stretch' },
-  pill: { height: 32, paddingHorizontal: 12, borderRadius: radius.capsule, justifyContent: 'center' },
+  pill: { height: 32, paddingHorizontal: space.sm, borderRadius: radius.capsule, justifyContent: 'center' },
   pillOn: { backgroundColor: color.graphite },
   pillOff: { backgroundColor: color.fill.pill },
-  pillText: { fontSize: 16 },
+  pillText: { fontSize: type.calloutList.fontSize },
 });
 

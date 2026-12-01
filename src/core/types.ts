@@ -1,35 +1,50 @@
 import bundled from './detectorConfig.json';
 
-export type RepQuality = 'full' | 'good' | 'shallow';
+/** 1-based position of a rep in a set. Never 0-based. */
+export type RepNumber = number & { readonly __brand: 'RepNumber' };
+
+export function isRepNumber(n: unknown): n is RepNumber {
+  return typeof n === 'number' && Number.isInteger(n) && n >= 1;
+}
+
+export function parseRepNumber(n: unknown): RepNumber | null {
+  return isRepNumber(n) ? n : null;
+}
+
+export function repNumber(n: unknown): RepNumber {
+  const parsed = parseRepNumber(n);
+  if (parsed === null) {
+    throw new Error(`expected a 1-based rep number, got ${String(n)}`);
+  }
+  return parsed;
+}
+
+/** Depth grade from the detector (or the same scale recomputed in judgeSet). */
+export type DetectorGrade = 'full' | 'good' | 'shallow';
+
+/** Grades that can count when no plausibility check fails. */
+export type CountedQuality = 'full' | 'good';
+
+/** Alias for DetectorGrade, kept for existing imports. */
+export type RepQuality = DetectorGrade;
 
 export interface Rep {
-  /** 1-based rep number within the session. */
-  index: number;
-  /** ms timestamp at which the rep was completed (face back in the top zone). */
+  index: RepNumber;
   timestamp: number;
-  /** The detector's grade from depth alone. Whether the rep counts is judgeReps' call (counting.ts). */
-  quality: RepQuality;
-  /** Smallest face->camera distance seen during the rep (meters), null if never tracked. */
+  /** The detector's grade from depth alone. Whether the rep counts is judgeSet's call (counting.ts). */
+  quality: DetectorGrade;
   bottomDistance: number | null;
-  /** Largest face->camera distance seen before the descent (meters), null if unknown. */
   topDistance: number | null;
-  /** topDistance - bottomDistance in meters, null if unknown. */
   rangeOfMotion: number | null;
-  /** 0..1 fraction of the available depth that was used, null if unknown. */
   depthRatio: number | null;
   /** Face tracking dropped out at the bottom of the rep (common: face too close to the camera). */
   faceLostAtBottom: boolean;
 
   // ---- Timing (added in v2; absent on sets saved by older versions) ----
-  /** ms timestamp when the descent started (last moment in the top zone). */
   startedAt?: number | null;
-  /** ms timestamp of the bottom of the rep. */
   bottomAt?: number | null;
-  /** startedAt -> bottomAt, ms. */
   descentMs?: number | null;
-  /** bottomAt -> timestamp, ms. */
   ascentMs?: number | null;
-  /** Time since the previous rep was completed, ms (null for the first rep). */
   intervalMs?: number | null;
   /**
    * Counted through a tracking gap: the face was heading down when tracking dropped and came
@@ -39,12 +54,10 @@ export interface Rep {
 }
 
 export interface Calibration {
-  /** Face->camera distance with arms extended (top of the pushup), meters. */
   topDistance: number;
 }
 
 export interface DetectorConfig {
-  /** A rep can't complete sooner than this after the previous rep (debounce), ms. */
   minRepIntervalMs: number;
   /**
    * Bottom of the depth scale (meters): the face-anchor distance a full rep reaches. ARKit's
@@ -52,15 +65,11 @@ export interface DetectorConfig {
    * so that shared, reachable distance is the bottom (RFC 0002).
    */
   floorDistance: number;
-  /** depthRatio >= this is Full. */
   fullRatio: number;
-  /** depthRatio >= this is Good (otherwise Shallow). */
   goodRatio: number;
-  /** Reps must reach at least this depthRatio to be counted at all. */
   minCountRatio: number;
   /** depthRatio <= this counts as "at the top" (a rep starts when you leave it and ends when you return). */
   topZoneRatio: number;
-  /** Median filter window (samples) applied to face distance. 1 disables smoothing. */
   smoothingWindow: number;
   /**
    * A rep can count through a tracking gap that lasted at least this long, ms. Gap rules are
@@ -90,7 +99,6 @@ export const DEFAULT_CONFIG: DetectorConfig = {
   maxGapMs: bundled.maxGapMs,
 };
 
-/** Face distance threshold (meters) for a given depth ratio, relative to a calibrated top. */
 export function distanceForRatio(top: number, ratio: number, floorDistance: number = DEFAULT_CONFIG.floorDistance): number {
   return top - ratio * (top - floorDistance);
 }

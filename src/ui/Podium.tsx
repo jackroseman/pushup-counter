@@ -4,7 +4,7 @@ import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { Avatar } from './Avatar';
 import { Icon } from './Icon';
 import { Text } from './Text';
-import { color } from './tokens';
+import { color, radius, space, type } from './tokens';
 
 export type PodiumEntry = { name: string; score: number | string; me?: boolean };
 
@@ -40,9 +40,9 @@ export function Podium({ entries, style }: { entries: readonly PodiumEntry[]; st
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 10 },
+  row: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: space.compact },
   col: { width: 96, alignItems: 'center' },
-  crown: { marginBottom: 4 },
-  name: { fontSize: 14, marginTop: 6 },
-  block: { alignSelf: 'stretch', marginTop: 8, borderTopLeftRadius: 8, borderTopRightRadius: 8, backgroundColor: color.elevated, alignItems: 'center', paddingTop: 8 },
+  crown: { marginBottom: space.xxs },
+  name: { fontSize: type.callout.fontSize, marginTop: space.tight },
+  block: { alignSelf: 'stretch', marginTop: space.xs, borderTopLeftRadius: radius.tile, borderTopRightRadius: radius.tile, backgroundColor: color.elevated, alignItems: 'center', paddingTop: space.xs },
 });

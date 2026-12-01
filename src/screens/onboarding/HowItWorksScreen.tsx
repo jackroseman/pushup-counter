@@ -2,7 +2,7 @@ import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 
-import { Button, Card, Icon, type IconName, Text } from '../../ui';
+import { Button, Card, Icon, type IconName, Text, space, radius } from '../../ui';
 import { color, gutter } from '../../ui/tokens';
 import { OnboardingBar } from './OnboardingBar';
 
@@ -12,7 +12,6 @@ const STEPS: { icon: IconName; title: string; detail: string }[] = [
   { icon: 'speaker', title: 'Listen for the count', detail: 'Reps are counted out loud, so you never need to look.' },
 ];
 
-/** Frame 3: step 3 of 3 on first run; also opened from Today's "How it works" (no dots). */
 export function HowItWorksScreen({
   step,
   onBack,
@@ -24,7 +23,6 @@ export function HowItWorksScreen({
   onBack: () => void;
   onTry: () => void;
   onLater: () => void;
-  /** False on iPhones without a Face ID camera. */
   canTry: boolean;
 }) {
   return (
@@ -76,11 +74,11 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   flex: { flex: 1 },
   pad: { paddingHorizontal: gutter },
-  title: { marginTop: 14 },
-  step: { flexDirection: 'row', gap: 16, marginTop: 26, alignItems: 'flex-start' },
-  tile: { width: 52, height: 52, borderRadius: 14, backgroundColor: color.elevated, alignItems: 'center', justifyContent: 'center' },
+  title: { marginTop: space.inset },
+  step: { flexDirection: 'row', gap: space.md, marginTop: space.mid, alignItems: 'flex-start' },
+  tile: { width: 52, height: 52, borderRadius: radius.list, backgroundColor: color.elevated, alignItems: 'center', justifyContent: 'center' },
   grow: { flex: 1, minWidth: 0 },
-  gap: { marginTop: 2 },
-  art: { marginTop: 30, height: 150, alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' },
-  footer: { paddingTop: 8, paddingBottom: 6 },
+  gap: { marginTop: space.hair },
+  art: { marginTop: space[30], height: 150, alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' },
+  footer: { paddingTop: space.xs, paddingBottom: space.tight },
 });

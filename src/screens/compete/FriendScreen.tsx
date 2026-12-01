@@ -15,7 +15,6 @@ export type FriendMenuItem = { label: string; destructive?: boolean; onPress: ()
 
 const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
-/** A friend's page (frame 27, E14): this week, best set, your record together, challenges, Challenge X. */
 export function FriendScreen({
   friend,
   onChallenge,
@@ -26,7 +25,6 @@ export function FriendScreen({
   friend: Friend;
   onChallenge: (f: Friend) => void;
   onOpenBattle: (id: string) => void;
-  /** After Remove or Block: leave the page. */
   onRemoved: () => void;
   onHeader: (menu: FriendMenuItem[]) => void;
 }) {
@@ -225,7 +223,7 @@ function FriendChallengeItem({
 
 function Tile({ label, value, dim }: { label: string; value: string; dim?: boolean }) {
   return (
-    <Card padding={12} style={styles.tile}>
+    <Card padding={space.sm} style={styles.tile}>
       <Text variant="footnote" weight="500" align="center" accessible accessibilityLabel={`${label}: ${value}`}>
         {label}
       </Text>
@@ -239,19 +237,19 @@ function Tile({ label, value, dim }: { label: string; value: string; dim?: boole
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.bg },
   content: { paddingHorizontal: gutter, paddingBottom: space.xxl },
-  head: { alignItems: 'center', marginTop: 10 },
+  head: { alignItems: 'center', marginTop: space.compact },
   name: { marginTop: space.sm },
-  tiles: { flexDirection: 'row', gap: space.xs, marginTop: 22 },
+  tiles: { flexDirection: 'row', gap: space.xs, marginTop: space.cozy },
   tile: { flex: 1, alignItems: 'center' },
-  tileValue: { marginTop: 6 },
+  tileValue: { marginTop: space.tight },
   note: { marginTop: space.sm },
-  loading: { marginTop: 32 },
+  loading: { marginTop: space.xxl },
   period: { marginTop: space.md, marginBottom: space.xs },
-  record: { marginTop: 10 },
+  record: { marginTop: space.compact },
   recordRow: { flexDirection: 'row', justifyContent: 'space-around', padding: space.md },
   recordSide: { alignItems: 'center', flex: 1 },
   divider: { width: StyleSheet.hairlineWidth, backgroundColor: color.separator },
-  none: { paddingVertical: 22, paddingHorizontal: space.md },
+  none: { paddingVertical: space.cozy, paddingHorizontal: space.md },
   forfeitNote: { paddingBottom: space.sm },
   noneLine: { marginTop: space.xxs },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, minHeight: 52 },

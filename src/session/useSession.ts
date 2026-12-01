@@ -14,6 +14,7 @@ import {
   HINT_MESSAGES,
   Rep,
   RepDetector,
+  RepNumber,
   RepQuality,
   GRAVITY_HZ,
   TiltMonitor,
@@ -29,9 +30,7 @@ import { deviceTimeZone } from '../backend/profile';
 import { BattleRules, EndReason, battleClockText, battleEndReason } from '../battles/battleClock';
 
 const KEEP_AWAKE_TAG = 'pushup-session';
-/** Countdown after calibration locks in (the user can redo it during this time). */
 export const COUNTDOWN_SECONDS = 3;
-/** Guidance UI refresh rate (the guide itself sees every sample). */
 const GUIDE_UI_MS = 100;
 /** Spoken hints: only once a hint has persisted this long, and not more often than SPEAK_GAP_MS. */
 const HINT_SPEAK_AFTER_MS = 1500;
@@ -40,7 +39,6 @@ const FACE_HZ = 30;
 /** How much history the live chart keeps. */
 export const LIVE_WINDOW_MS = 12_000;
 const FACE_LOST_WARNING_MS = 2500;
-/** Shown and spoken while the phone isn't flat yet. */
 export const PLACE_FLAT_MESSAGE = 'Place your phone flat, screen up';
 
 export type SessionPhase = 'starting' | 'placing' | 'calibrating' | 'locked' | 'active' | 'finished' | 'unavailable';
@@ -53,26 +51,21 @@ export interface SessionState {
   detected: number;
   /** Grade of the last rep that counted, or Shallow when the last rep was too shallow to count. */
   lastQuality: RepQuality | null;
-  /** Message shown under the counter (countdown, calibration result, warnings). */
   status: string;
   calibratedTop: number | null;
   faceVisible: boolean;
   /** Live calibration guidance (checks, hold progress); null outside calibration. */
   guide: GuideSnapshot | null;
-  /** Seconds left before counting starts after calibration locked (phase 'locked'). */
   countdown: number | null;
-  /** Battle sets: timer text, and why the set ended by itself (the screen then finishes it). */
   battleClock: string;
   autoEnd: EndReason | null;
   /** The phone is checked for lying flat (false when this build or device can't, then the check is skipped). */
   flatCheck: boolean;
   /** Live level while placing the phone; null otherwise. */
   level: TiltSnapshot | null;
-  /** The phone stopped lying flat during the set: the screen finishes it like End set. */
   endedByTilt: boolean;
 }
 
-/** Present when the set is a battle attempt. */
 export interface BattleSessionOptions extends BattleRules {
   battleId: string;
 }
@@ -81,7 +74,7 @@ export interface BattleSessionOptions extends BattleRules {
 export interface LiveData {
   /** Smoothed face distance samples (meters, null = face not tracked) within LIVE_WINDOW_MS. */
   samples: { t: number; d: number | null }[];
-  reps: { t: number; quality: RepQuality; index: number }[];
+  reps: { t: number; quality: RepQuality; index: RepNumber }[];
   top: number | null;
 }
 
@@ -94,7 +87,6 @@ function say(text: string) {
   Speech.speak(text, { rate: 1.05, useApplicationAudioSession: true });
 }
 
-/** Turns spoken feedback on or off for the rest of this set (stops anything being said). */
 export function setVoiceOn(on: boolean) {
   voiceOn = on;
   if (!on) Speech.stop().catch(() => {});
@@ -130,7 +122,6 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions) {
   const tilt = useRef(new TiltMonitor());
   const motionOn = useRef(false);
   const lastLevelPush = useRef(0);
-  /** Mirrors state.phase for the sensor listeners. */
   const phaseRef = useRef<SessionPhase>('starting');
   const endReason = useRef<SessionEndReason>('user');
 
@@ -213,7 +204,6 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions) {
     [goActive, patch]
   );
 
-  /** Clears everything a set builds up before counting starts. */
   const resetSetup = () => {
     clearCountdown();
     active.current = false;
@@ -227,7 +217,6 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions) {
     tilt.current.reset();
   };
 
-  /** Shows the level until the phone lies flat, screen up; then calibration starts by itself. */
   const startPlacing = useCallback(() => {
     resetSetup();
     guide.current = null;
@@ -246,7 +235,6 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions) {
     say(PLACE_FLAT_MESSAGE);
   }, [patch]);
 
-  /** (Re)starts guided calibration: pose checks gate a 2 s hold-still, then the median locks in. */
   const startCalibration = useCallback(() => {
     resetSetup();
     guide.current = new CalibrationGuide();
@@ -274,7 +262,6 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions) {
     restartFaceTracking(FACE_HZ);
   }, []);
 
-  /** Redo calibration: allowed while locked, or once counting started but before any rep. */
   const recalibrate = useCallback(() => {
     if (cancelled.current) return;
     if (detector.current.reps.length > 0) return;
@@ -404,8 +391,6 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions) {
       motionOn.current = motionOk;
       patch({ flatCheck: motionOk });
 
-      // Place the phone flat, then guided calibration (see CalibrationGuide); locking in starts a
-      // short countdown, then counting.
       if (motionOk) startPlacing();
       else startCalibration();
     })();
@@ -448,50 +433,48 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions) {
     };
   }, [onRep, onLocked, startCalibration, startPlacing, patch]);
 
-  /** Ends the session, persists it (if it has reps) and returns the record. */
   const finish = useCallback((): Promise<SessionRecord> => {
-    // Idempotent: the auto-end and the End button can race.
-    if (!finishing.current) finishing.current = doFinish();
+    if (!finishing.current) {
+      finishing.current = (async (): Promise<SessionRecord> => {
+        cancelled.current = true;
+        active.current = false;
+        guide.current = null;
+        clearCountdown();
+        await PushupSensors.stopFaceDistance().catch(() => {});
+        motionOn.current = false;
+        await stopGravity();
+        phaseRef.current = 'finished';
+        const endedAt = Date.now();
+        const reps = [...detector.current.reps];
+        const faceSampleHz = trace.current?.sampleHz(endedAt) ?? null;
+        const record: SessionRecord = {
+          id: `${startedAt.current}`,
+          startedAt: startedAt.current,
+          endedAt,
+          reps,
+          summary: summarize(reps, startedAt.current, endedAt),
+          calibratedTopDistance: calibratedTop.current,
+          depthTracking: true,
+          version: RECORD_VERSION,
+          trace: trace.current?.finish() ?? [],
+          timeZone: deviceTimeZone(),
+          endReason: endReason.current,
+          ...(faceSampleHz !== null ? { faceSampleHz } : {}),
+          ...(battleRef.current ? { challengeId: battleRef.current.battleId } : {}),
+          ...(battleRef.current?.format === 'timed' && battleRef.current.durationS
+            ? { timerDurationS: battleRef.current.durationS }
+            : {}),
+        };
+        patch({ phase: 'finished' });
+        const counted = phoneCount(record);
+        say(`Done. ${counted} ${counted === 1 ? 'pushup' : 'pushups'}`);
+        await historyStore.add(record).catch(() => {});
+        notifyHistoryChanged();
+        return record;
+      })();
+    }
     return finishing.current;
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const doFinish = async (): Promise<SessionRecord> => {
-    cancelled.current = true;
-    active.current = false;
-    guide.current = null;
-    clearCountdown();
-    await PushupSensors.stopFaceDistance().catch(() => {});
-    motionOn.current = false;
-    await stopGravity();
-    phaseRef.current = 'finished';
-    const endedAt = Date.now();
-    const reps = [...detector.current.reps];
-    const faceSampleHz = trace.current?.sampleHz(endedAt) ?? null;
-    const record: SessionRecord = {
-      id: `${startedAt.current}`,
-      startedAt: startedAt.current,
-      endedAt,
-      reps,
-      summary: summarize(reps, startedAt.current, endedAt),
-      calibratedTopDistance: calibratedTop.current,
-      depthTracking: true,
-      version: RECORD_VERSION,
-      trace: trace.current?.finish() ?? [],
-      timeZone: deviceTimeZone(),
-      endReason: endReason.current,
-      ...(faceSampleHz !== null ? { faceSampleHz } : {}),
-      ...(battleRef.current ? { challengeId: battleRef.current.battleId } : {}),
-      ...(battleRef.current?.format === 'timed' && battleRef.current.durationS
-        ? { timerDurationS: battleRef.current.durationS }
-        : {}),
-    };
-    patch({ phase: 'finished' });
-    const counted = phoneCount(record);
-    say(`Done. ${counted} ${counted === 1 ? 'pushup' : 'pushups'}`);
-    await historyStore.add(record).catch(() => {});
-    notifyHistoryChanged();
-    return record;
-  };
+  }, [patch]);
 
   return { state, finish, live, recalibrate, faceViewShown };
 }

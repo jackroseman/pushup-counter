@@ -15,10 +15,6 @@ import { useAppState } from '../appState';
 import { Frame } from '../frame';
 import type { Props } from '../types';
 
-/**
- * The just-finished set (frame 11, E4), the phone-moved end (frame 10), and Set details (frame 12).
- * `from: 'history'` opens Set details for a saved set (All sets rows and the summary's Set details link).
- */
 export function SummaryRoute({ navigation, route }: Props<'Summary'>) {
   const { enrollments, remote } = useAppState();
   const { session, appSettings } = useBackend();

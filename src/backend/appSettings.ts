@@ -15,7 +15,6 @@ export type FriendsVisibility = 'battle_results_only' | 'league_and_challenge_re
 
 export interface InviteLinkSettings {
   scheme: string;
-  /** Universal-link base (e.g. https://example.vercel.app); null until the web page exists. */
   webBaseUrl: string | null;
 }
 
@@ -27,13 +26,9 @@ export interface AsyncBattleDefaults {
   timedDurationsS: number[];
   attemptsAllowed: number;
   linkMaxUses: number;
-  /** Max-reps battle sets end after this long without a rep... */
   maxRepsIdleEndS: number;
-  /** ...or at this total length. */
   maxRepsCapS: number;
-  /** A solo set can be used as the creator's attempt only if it ended within this many seconds. */
   claimSetMaxAgeS: number;
-  /** Default multi-day window, and the windows the creator can pick (each 1–14 days). */
   multiDayWindowDays: number;
   multiDayWindowOptionsDays: number[];
 }
@@ -62,13 +57,11 @@ export interface AppSettings {
   asyncMaxParticipants: number;
   liveMaxParticipants: number;
   friendsVisibility: FriendsVisibility;
-  /** Seconds after a recorded week ends during which a set can still join that week's league. */
   uploadGraceS: number;
   leagueWeights: LeagueWeights;
   inviteLinks: InviteLinkSettings;
   asyncBattleDefaults: AsyncBattleDefaults;
   notifications: NotificationSettings;
-  /** Longest custom Most-reps or Team window, in days. */
   challengeCustomMaxDays: number;
   streakLengths: StreakLengths;
   teamTargets: TeamTargets;
@@ -256,7 +249,6 @@ export function parseAppSettings(rows: readonly AppSettingRow[] | null | undefin
   return s;
 }
 
-/** Minimal shape of the Supabase query we need (keeps this module free of native imports). */
 export interface SettingsSource {
   from(table: 'app_settings'): {
     select(columns: string): PromiseLike<{ data: AppSettingRow[] | null; error: unknown }>;

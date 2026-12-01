@@ -6,7 +6,6 @@ const TOP = 0.5;
 const cal = { topDistance: TOP };
 const DT = 33;
 
-/** Feed a face-distance trajectory at ~30 Hz starting at t0; returns completed reps and end time. */
 function feedFace(det: RepDetector, distances: (number | null)[], t0: number, dtMs = DT): { reps: Rep[]; t: number } {
   const reps: Rep[] = [];
   let t = t0;
@@ -121,7 +120,6 @@ describe('RepDetector - no rep without a descent (#99)', () => {
   });
 });
 
-/** One untracked sample, as the native module sends at the start of a gap, then nothing. */
 function gap(det: RepDetector, t: number, ms: number): number {
   det.onFaceDistance(null, false, t);
   return t + ms;
@@ -215,7 +213,6 @@ describe('RepDetector - tracking gaps', () => {
     const det = new RepDetector({}, cal);
     let { t } = feedFace(det, [...hold(TOP, 5), ...ramp(TOP, 0.4, 5)], 0);
     t = gap(det, t, 500);
-    // Back at 0.41 m, then down again to 0.38 m (still shallow), then up.
     feedFace(det, [0.41, 0.41, ...ramp(0.41, 0.38, 3), ...ramp(0.38, TOP, 6), ...hold(TOP, 3)], t);
     expect(det.count).toBe(0);
   });

@@ -10,13 +10,12 @@ import { api } from '../../battles/api';
 import { friendRowSubtitle } from '../../battles/friendsView';
 import { Friend, friendlyError, groupFriends, personName } from '../../battles/model';
 import { newFirst, newFriendIds, takeFriendsSeenAt } from '../../invites/newFriends';
-import { Avatar, Button, EmptyState, Icon, ListGroup, ListRow, Pill, SectionHeader, Text, color, gutter, space, MAX_FONT_SIZE_MULTIPLIER } from '../../ui';
+import { Avatar, Button, EmptyState, Icon, ListGroup, ListRow, Pill, SectionHeader, Text, color, gutter, space, MAX_FONT_SIZE_MULTIPLIER, type, radius } from '../../ui';
 
 export interface FriendsScreenHandle {
   focusSearch: () => void;
 }
 
-/** Friends (frame 26, E13): search, requests, friends with this week's reps, invite with a link. */
 export const FriendsScreen = forwardRef<FriendsScreenHandle, { onOpenFriend: (f: Friend) => void; onInvite: () => void }>(
   function FriendsScreen({ onOpenFriend, onInvite }, ref) {
     const [rows, setRows] = useState<Friend[] | null>(null);
@@ -276,13 +275,13 @@ const styles = StyleSheet.create({
     gap: space.xs,
     marginTop: space.sm,
     minHeight: 40,
-    borderRadius: 12,
+    borderRadius: radius.control,
     paddingHorizontal: space.sm,
     backgroundColor: color.elevated,
   },
-  searchInput: { flex: 1, color: color.label, fontSize: 17, paddingVertical: space.xs },
+  searchInput: { flex: 1, color: color.label, fontSize: type.body.fontSize, paddingVertical: space.xs },
   results: { marginTop: space.sm },
   note: { marginTop: space.xs, marginHorizontal: space.xxs },
-  loading: { marginTop: 48 },
+  loading: { marginTop: space.block },
   invite: { marginTop: space.md },
 });

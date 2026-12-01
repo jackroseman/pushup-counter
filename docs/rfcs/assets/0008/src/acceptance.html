@@ -47,7 +47,7 @@ body{font-family:Inter,sans-serif;color:#fff;-webkit-font-smoothing:antialiased;
 .avatar{border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
 .avatar.me{background:#fff;color:#000}
 .avatar.them{background:#1C1C1E;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.10)}
-.badge{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;background:rgba(255,255,255,0.10);font-size:12px;line-height:16px;font-weight:600;color:#fff;white-space:nowrap}
+.badge{display:inline-flex;align-items:center;height:22px;padding:0 10px;border-radius:999px;background:rgba(255,69,58,0.28);border:1px solid rgba(255,69,58,0.40);font-size:11px;line-height:13px;font-weight:600;color:#fff;white-space:nowrap;flex:none}
 .action-card{background:#111113;border-radius:16px;padding:12px 14px}
 .action-head{display:flex;align-items:center;gap:12px}
 .action-title{font-size:15px;line-height:20px;font-weight:600;color:#fff}
@@ -75,8 +75,8 @@ body{font-family:Inter,sans-serif;color:#fff;-webkit-font-smoothing:antialiased;
 .note-card{background:#111113;border-radius:16px;padding:14px 16px;margin-top:16px}
 .note-card .h{font-size:17px;line-height:22px;font-weight:600}
 .note-card .p{margin-top:2px;font-size:13px;line-height:18px;color:rgba(235,235,245,0.60)}
-.setbar{height:44px;display:flex;align-items:center;justify-content:space-between;position:relative;flex:none}
-.setbar .t{position:absolute;left:56px;right:56px;text-align:center;font-size:15px;line-height:20px;font-weight:400;color:#fff}
+.setbar{height:52px;display:flex;align-items:center;justify-content:space-between;position:relative;flex:none}
+.setbar .t{position:absolute;left:56px;right:56px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:15px;line-height:20px;font-weight:400;color:#fff}
 .count{font-size:180px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-4px;line-height:214px;margin:-24px 0;color:#fff;text-align:center}
 .center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0}
 .meta{display:flex;align-items:center;gap:10px;margin-top:10px}
@@ -99,7 +99,9 @@ body{font-family:Inter,sans-serif;color:#fff;-webkit-font-smoothing:antialiased;
 .tile .l{font-size:13px;line-height:18px;font-weight:500;color:rgba(235,235,245,0.60)}
 .tile .n{margin-top:4px;font-size:28px;line-height:34px;font-weight:700}
 .chev{color:rgba(235,235,245,0.30);flex:none}
-.friend-row{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 16px}
+.friend-row{display:flex;align-items:center;gap:8px;min-height:52px;padding:8px 16px}
+.friend-row .meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.friend-row .sub{font-size:13px;line-height:18px;color:rgba(235,235,245,0.60)}
 .friend-row + .friend-row{border-top:1px solid rgba(255,255,255,0.10)}
 .friend-row .nm{flex:1;font-size:17px;line-height:22px;min-width:0}
 .friend-row .st{font-size:13px;line-height:18px;color:rgba(235,235,245,0.60);white-space:nowrap}
@@ -147,6 +149,30 @@ function tabs(on){
 function av(letter, kind, size){
   return `<div class="avatar ${kind}" style="width:${size}px;height:${size}px;font-size:${Math.round(size*0.38)}px">${letter}</div>`;
 }
+function tag(){
+  return `<div class="badge">Not accepted</div>`;
+}
+function yourTurnCard(){
+  return `<div class="action-card">
+        <div class="action-head">
+          ${av('A','them',38)}
+          <div class="action-grow">
+            <div class="action-title">Best set vs Aaron</div>
+            <div class="action-line">12 to beat · 2 hours left</div>
+          </div>
+          <div class="btn primary small">Play</div>
+        </div>
+      </div>`;
+}
+function waitingRow(){
+  return `<div class="wait-row">
+          <div class="wait-top">
+            <div class="wait-title">Most reps</div>
+            ${tag()}
+          </div>
+          <div class="wait-sub">27 days left</div>
+        </div>`;
+}
 
 const DETAIL_LIST = `<div class="list info">
   <div class="row"><div class="k">Kind</div><div class="v">Most reps</div></div>
@@ -154,7 +180,7 @@ const DETAIL_LIST = `<div class="list info">
 </div>`;
 
 function detail({status, note, counted}) {
-  const noteHtml = note ? `<div class="player-note">${note}</div>` : '';
+  const noteHtml = note ? `<div class="player-note">${tag()}</div>` : '';
   const countedHtml = counted ? `<div class="note-card"><div class="h">193 reps counted</div></div>` : '';
   return `${sb('8:13')}${mark('MOCKUP')}
     <div class="content with-footer">
@@ -191,19 +217,10 @@ function today() {
       <div class="hero-num">45</div>
       <div class="hero-cap">push-ups today</div>
       <div class="btn primary start">Start a set</div>
+      <div class="sec">Your turn</div>
+      ${yourTurnCard()}
       <div class="sec">Waiting</div>
-      <div class="action-card">
-        <div class="action-head">
-          ${av('J','them',38)}
-          <div class="action-grow">
-            <div style="display:flex;align-items:center;gap:8px">
-              <div class="action-title">Most reps</div>
-              <div class="badge">Not accepted</div>
-            </div>
-            <div class="action-line">Waiting for Jesse · 27 days left</div>
-          </div>
-        </div>
-      </div>
+      <div class="list">${waitingRow()}</div>
     </div>${tabs('Today')}${home()}`;
 }
 
@@ -214,16 +231,10 @@ function challenges() {
         <div class="row"><h1>Compete</h1><div class="circ" style="width:36px;height:36px">${ICO.people}</div></div>
       </div>
       <div class="seg"><i>League</i><i class="on">Challenges</i></div>
+      <div class="sec">Your turn</div>
+      ${yourTurnCard()}
       <div class="sec">Waiting</div>
-      <div class="list">
-        <div class="wait-row">
-          <div class="wait-top">
-            <div class="wait-title">Most reps</div>
-            <div class="wait-left">27 days left</div>
-          </div>
-          <div class="wait-sub">Waiting for Jesse</div>
-        </div>
-      </div>
+      <div class="list">${waitingRow()}</div>
     </div>${tabs('Compete')}${home()}`;
 }
 
@@ -245,8 +256,11 @@ function friend() {
         <div class="sec">In progress</div>
         <div class="list">
           <div class="friend-row">
-            <div class="nm">Most reps</div>
-            <div class="st">Not accepted yet</div>
+            <div class="meta">
+              <div class="nm">Most reps</div>
+              <div class="sub">27 days left</div>
+            </div>
+            ${tag()}
             <div class="chev">${ICO.chev}</div>
           </div>
         </div>
@@ -260,7 +274,7 @@ function session() {
     <div class="content">
       <div class="setbar">
         <div class="circ">${ICO.close}</div>
-        <div class="t">Waiting for Jesse · 0:42</div>
+        <div class="t">Challenge · 0:42${tag()}</div>
         <div class="circ">${ICO.speaker}</div>
       </div>
       <div class="center">
@@ -305,8 +319,8 @@ function expired() {
 
 const root = document.getElementById('root');
 const views = {
-  detail: () => detail({status:'Waiting for Jesse · 27 days left', note:'Not accepted yet'}),
-  'post-set': () => detail({status:'Waiting for Jesse · 27 days left', note:'Not accepted yet', counted:true}),
+  detail: () => detail({status:'27 days left', note:true}),
+  'post-set': () => detail({status:'27 days left', note:true, counted:true}),
   today,
   challenges,
   friend,

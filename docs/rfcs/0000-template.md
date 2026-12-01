@@ -19,6 +19,11 @@ owner: ""
 
 # RFC 0000: Short descriptive title
 
+## In plain words
+
+A short, jargon-free restatement of what changes for a user and why. Fill this
+in last, after the rest of the draft.
+
 ## Summary
 
 A few sentences: what this proposes, and why now.

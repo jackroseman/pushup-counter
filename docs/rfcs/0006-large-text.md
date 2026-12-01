@@ -11,6 +11,10 @@ owner: "Jack Roseman"
 
 # RFC 0006: Support large text sizes (Dynamic Type)
 
+## In plain words
+
+If your iPhone text size is larger than the default, the app's type no longer grows with it. That stops the overflow that made screens look broken. Type stays at the designed size, including the big numbers like the live counter. Smaller text sizes still shrink.
+
 ## Summary
 
 Cap font scaling at the default iOS size, Large (`maxFontSizeMultiplier={1}`), app-wide. Type does not grow past the designed size, so xLarge through the accessibility sizes (AX1–AX5) render like today's default layout. No layout fixes for xLarge or larger are needed. This is the design for [#98](https://github.com/jackroseman/pushup-counter/issues/98), logged from Jack's mom: she uses very large text and says the app looks terrible.

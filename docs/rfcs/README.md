@@ -48,7 +48,9 @@ status label on the RFC PR).
    typo fixes, obvious bug fixes, and chores do not need an RFC.
 3. **RFC PR.** Branch from `dev` in a new worktree. Copy
    [0000-template.md](0000-template.md) to `docs/rfcs/NNNN-slug.md`, fill it in,
-   and open a PR **into `dev`**. The RFC must link the issue or issues that
+   and open a PR **into `dev`**. The first section after the title is
+   **In plain words**: a short, jargon-free restatement of what changes for a
+   user and why. Write it last. The RFC must link the issue or issues that
    prompted it. Do not start implementation in the RFC PR.
 4. **Review.** Status moves from Draft to In review when the write-up is ready
    for Jack. Keep the same status in the RFC front-matter and in the PR labels.

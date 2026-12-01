@@ -11,6 +11,10 @@ owner: "Jack Roseman"
 
 # RFC 0004: Require account creation during onboarding
 
+## In plain words
+
+You have to sign in with Apple and pick a username before you can use the app. The first screen's main button is Apple's sign-in button, not Get started. If you already used the app without an account, the next launch asks you to sign in, and any sets already on the phone are uploaded after you do. You can no longer skip the username step.
+
 ## Summary
 
 Make Sign in with Apple a required step before anyone can use the app, and make picking a username required right after that. This is the design for [#100](https://github.com/jackroseman/pushup-counter/issues/100). Users reported they didn't know how to make an account when joining; Jack's decision was to require an account instead of only clarifying the current optional flow.

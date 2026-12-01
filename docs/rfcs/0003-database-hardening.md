@@ -11,6 +11,10 @@ owner: "Jack Roseman"
 
 # RFC 0003: Database hardening from Supabase advisor findings
 
+## In plain words
+
+Nothing on screen changes, and push-up counting does not change. The database gets safer defaults and a missing index, and only published counting settings can be saved. Sign in with Apple stays the only way to sign in. Email and password, which the app does not use, will be turned off.
+
 ## Summary
 
 Pin `search_path` on the five functions that still leave it unset, add the missing index on `goal_enrollments(program_id)`, enforce Sign in with Apple as the only sign-in method, and add CI checks so new advisor warnings in our schemas cannot land unnoticed. The intentional exceptions (security-definer RPCs, anonymous invite previews, tables with RLS and no policies, and unused indexes) stay, documented in an allowlist. Leftover execute grants on `private` helpers will be revoked after we confirm the Data API exposes only `public`.

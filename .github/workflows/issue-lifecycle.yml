@@ -1,0 +1,47 @@
+# When a PR into dev uses Closes/Fixes/Resolves #N, move those issues along
+# the lifecycle: in-progress while the PR is open, on-dev when it merges.
+# RFC PRs use Refs, not Closes, so they do not trigger it.
+# Issues stay open until the release PR merges to main.
+name: Issue lifecycle labels
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, ready_for_review, closed]
+    branches: [dev]
+
+concurrency:
+  group: issue-lifecycle-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+jobs:
+  label:
+    name: Update issue lifecycle labels
+    if: >
+      github.event.pull_request.base.ref == 'dev' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.action != 'edited' || github.actor != 'github-actions[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Apply lifecycle labels
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          EVENT: ${{ github.event.action }}
+          MERGED: ${{ github.event.pull_request.merged }}
+          REPO: ${{ github.repository }}
+        run: |
+          printf '%s\n' "$PR_BODY" > /tmp/pr-body.md
+          python3 .github/scripts/issue-lifecycle-labels.py \
+            --event "$EVENT" \
+            --merged "$MERGED" \
+            --body-file /tmp/pr-body.md \
+            --repo "$REPO" \
+            --apply

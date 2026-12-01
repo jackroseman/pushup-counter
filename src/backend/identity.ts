@@ -7,7 +7,6 @@ import * as Updates from 'expo-updates';
 import { getInstallationId } from './installation';
 import { PayloadContext, SyncBackend } from './sync';
 
-/** Supabase-bound calls for devices, push tokens and account deletion. */
 
 export async function registerDevice(client: SupabaseClient): Promise<string> {
   const installationId = await getInstallationId(AsyncStorage);
@@ -125,7 +124,6 @@ async function savePushToken(
   }
 }
 
-/** Stop pushes to this phone for the current account (on sign-out). */
 export async function unregisterPushToken(client: SupabaseClient, deviceId: string): Promise<void> {
   await client.from('push_tokens').delete().eq('device_id', deviceId);
 }
@@ -153,7 +151,6 @@ export function supabaseSyncBackend(client: SupabaseClient): SyncBackend {
       return { error: error ? { code: error.code, message: error.message } : null };
     },
     deleteSet: async (_userId, clientSetId) => {
-      // Writes a tombstone and deletes the solo set (no-op for a challenge set or a missing row).
       const { error } = await client.rpc('delete_set', { p_client_set_id: clientSetId });
       return { error: error ? { code: error.code, message: error.message } : null };
     },
@@ -187,7 +184,6 @@ export function supabaseSyncBackend(client: SupabaseClient): SyncBackend {
   };
 }
 
-/** Whether the user's backed-up set with this SessionRecord id is in a challenge. */
 export async function setInChallenge(client: SupabaseClient, userId: string, clientSetId: string): Promise<boolean> {
   const { data, error } = await client
     .from('sets')

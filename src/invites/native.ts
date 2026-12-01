@@ -15,7 +15,6 @@ const haptics = () => requireOptionalNativeModule<HapticsModule>('ExpoHaptics');
 
 export const canCopy = () => !!clipboard();
 
-/** Copies the text. Returns false when it fell back to the share sheet (or failed). */
 export async function copyText(text: string): Promise<boolean> {
   const c = clipboard();
   if (c) {
@@ -29,7 +28,6 @@ export async function copyText(text: string): Promise<boolean> {
   try {
     await Share.share({ message: text });
   } catch {
-    // nothing useful to show
   }
   return false;
 }

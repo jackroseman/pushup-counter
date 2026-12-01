@@ -2,7 +2,6 @@ import { median } from './scoring';
 import { Rep, RepQuality } from './types';
 
 export interface RepValue {
-  /** 1-based rep number. */
   rep: number;
   value: number;
 }
@@ -15,27 +14,19 @@ export interface SetAnalysis {
   fullReps: number;
   goodReps: number;
   shallowReps: number;
-  /** Start of the set (after calibration) to "End set", seconds. */
   durationSec: number;
-  /** Start of the first rep to the end of the last rep, seconds. */
   activeDurationSec: number | null;
-  /** Reps per minute over the active part of the set. */
   repsPerMinute: number | null;
 
-  /** Time between consecutive reps (completion to completion), seconds; rep = the later rep (2..n). */
   intervals: RepValue[];
   avgIntervalSec: number | null;
   medianIntervalSec: number | null;
-  /** Fatigue: mean interval of the last third vs the first third. Needs >= 3 intervals. */
   tempo: { firstThirdSec: number; lastThirdSec: number; changePct: number; trend: TempoTrend } | null;
 
-  /** Depth per rep, 0..100 (reps without depth data are skipped). */
   depthPcts: (RepValue & { quality: RepQuality })[];
   avgDepthPct: number | null;
-  /** Standard deviation of depth %, in percentage points. */
   depthStdPct: number | null;
   depthConsistency: DepthConsistency | null;
-  /** Avg depth % of the last third minus the first third (negative = getting shallower). */
   depthChangePct: number | null;
 
   avgDescentSec: number | null;
@@ -56,7 +47,6 @@ export function stdDev(values: readonly number[]): number | null {
   return Math.sqrt(values.reduce((a, v) => a + (v - m) * (v - m), 0) / values.length);
 }
 
-/** Mean of the first and last third of a series (at least one element each). */
 export function thirds(values: readonly number[]): { first: number; last: number } | null {
   if (values.length < 3) return null;
   const k = Math.max(1, Math.floor(values.length / 3));
@@ -72,7 +62,6 @@ const orNull = (v: number | null, f: (x: number) => number) => (v === null ? nul
 export function analyzeSet(reps: readonly Rep[], startedAt: number, endedAt: number): SetAnalysis {
   const count = (q: RepQuality) => reps.filter((r) => r.quality === q).length;
 
-  // Time between reps.
   const intervals: RepValue[] = [];
   for (let i = 1; i < reps.length; i++) {
     const ms = isNum(reps[i].intervalMs) ? reps[i].intervalMs! : reps[i].timestamp - reps[i - 1].timestamp;
@@ -91,7 +80,6 @@ export function analyzeSet(reps: readonly Rep[], startedAt: number, endedAt: num
     };
   }
 
-  // Depth.
   const depthPcts = reps
     .filter((r) => isNum(r.depthRatio))
     .map((r) => ({ rep: r.index, value: Math.round(r.depthRatio! * 100), quality: r.quality }));
@@ -99,7 +87,6 @@ export function analyzeSet(reps: readonly Rep[], startedAt: number, endedAt: num
   const depthStd = stdDev(dv);
   const dt = thirds(dv);
 
-  // Rep timing.
   const descents = reps.map((r) => r.descentMs).filter(isNum);
   const ascents = reps.map((r) => r.ascentMs).filter(isNum);
   const timed = reps.filter((r) => isNum(r.descentMs) && isNum(r.ascentMs));
@@ -109,7 +96,6 @@ export function analyzeSet(reps: readonly Rep[], startedAt: number, endedAt: num
   const fastest = repTimes.reduce<RepValue | null>((b, x) => (b === null || x.value < b.value ? x : b), null);
   const slowest = repTimes.reduce<RepValue | null>((b, x) => (b === null || x.value > b.value ? x : b), null);
 
-  // Active duration.
   let activeMs: number | null = null;
   if (reps.length) {
     const first = reps[0];

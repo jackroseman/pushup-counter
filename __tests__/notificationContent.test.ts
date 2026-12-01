@@ -88,21 +88,20 @@ describe('notification text', () => {
     expect(buildNotification(row('daily_nudge', { nudge: { target: 0, reps: 0, rest: true } }, null))).toBeNull();
 
     const pass = buildNotification(row('pass_ping', { actor: { displayName: 'Alex' }, pass: { board: 'total', theirs: 240, mine: 230 } }, null))!;
-    expect(pass.body).toBe('Alex passed you this week — 240 to your 230.');
+    expect(pass.body).toBe('Alex passed you this week, 240 to your 230.');
     expect(pass.data).toEqual({ type: 'pass_ping', url: 'pushupcounter://league' });
-    const improvement = buildNotification(row('pass_ping', { actor: { displayName: 'Alex' }, pass: { board: 'improvement', theirs: 80, mine: 40 } }, null))!;
-    expect(improvement.body).toBe('Alex passed you this week on improvement — 80 to your 40.');
+    expect(buildNotification(row('pass_ping', { actor: { displayName: 'Alex' }, pass: { board: 'improvement', theirs: 80, mine: 40 } }, null))).toBeNull();
     expect(buildNotification(row('pass_ping', { actor: { displayName: 'Alex' }, pass: { board: 'total', theirs: 10, mine: 10 } }, null))).toBeNull();
 
     const recap = buildNotification(row('weekly_recap', {
-      recap: { reps: 230, goalDaysHit: 5, goalDaysScheduled: 6, totalRank: 2, improvementRank: 1, totalCrown: false, friends: true },
+      recap: { reps: 230, goalDaysHit: 5, goalDaysScheduled: 6 },
     }, null))!;
-    expect(recap.body).toBe('230 push-ups · 5/6 goal days · 2nd on total, 1st on improvement.');
-    const crown = buildNotification(row('weekly_recap', {
+    expect(recap.body).toBe('230 push-ups · 5/6 goal days.');
+    const leftoverRanks = buildNotification(row('weekly_recap', {
       recap: { reps: 230, goalDaysHit: 5, goalDaysScheduled: 6, totalRank: 1, improvementRank: 2, totalCrown: true, friends: true },
     }, null))!;
-    expect(crown.body).toBe('230 push-ups · 5/6 goal days · 1st on total, 2nd on improvement. You took the total crown.');
-    expect(buildNotification(row('weekly_recap', { recap: { reps: 12, goalDaysHit: 0, goalDaysScheduled: 0, friends: false } }, null))!.body).toBe('12 push-ups.');
+    expect(leftoverRanks.body).toBe('230 push-ups · 5/6 goal days.');
+    expect(buildNotification(row('weekly_recap', { recap: { reps: 12, goalDaysHit: 0, goalDaysScheduled: 0 } }, null))!.body).toBe('12 push-ups.');
   });
 
   it('a team win names the target', () => {

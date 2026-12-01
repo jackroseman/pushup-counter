@@ -6,7 +6,7 @@ import * as Notifications from 'expo-notifications';
 import { SettingsScreen } from '../../screens/SettingsScreen';
 import { DailyReminderScreen, QuietHoursScreen } from '../../screens/DailyReminderScreen';
 import { useBackend } from '../../backend/BackendProvider';
-import { useIdentity } from '../../backend/IdentityProvider';
+import { useIdentity, isReadyProfile } from '../../backend/IdentityProvider';
 import { resetToSignIn } from './OnboardingRoutes';
 import { deviceTimeZone } from '../../backend/profile';
 import { addCalendarDays, localDate } from '../../progress';
@@ -20,7 +20,6 @@ import { quietDirty, quietDraftOf, reminderDirty, reminderDraftOf } from '../../
 
 type Permission = 'granted' | 'denied' | 'undetermined';
 
-/** The phone's notification permission, read again whenever the screen comes back into view. */
 function useNotificationPermission(navigation: Props<'Settings'>['navigation']): [Permission | null, () => void] {
   const [permission, setPermission] = useState<Permission | null>(null);
   const read = useCallback(() => {
@@ -48,7 +47,7 @@ export function SettingsRoute({ navigation }: Props<'Settings'>) {
   const onNotifications = async () => {
     setMessage(null);
     if (permission === 'undetermined') {
-      if (session && profile) {
+      if (session && isReadyProfile(profile)) {
         const r = await push.enable();
         if (!r.ok && r.message) setMessage(r.message);
       } else {
@@ -80,9 +79,9 @@ export function SettingsRoute({ navigation }: Props<'Settings'>) {
 
   const account = session
     ? {
-        profileValue: profile ? `@${profile.username}` : profile === null ? 'Not set' : profileError ? 'Retry' : '',
-        onProfile: () => (profile === undefined && profileError ? refreshProfile() : navigation.navigate('ProfileSetup')),
-        onInviteLink: profile ? () => navigation.navigate('InviteLink') : undefined,
+        profileValue: isReadyProfile(profile) ? `@${profile.profile.username}` : profile.kind === 'needsUsername' ? 'Not set' : profileError ? 'Retry' : '',
+        onProfile: () => (profile.kind === 'unknown' && profileError ? refreshProfile() : navigation.navigate('ProfileSetup')),
+        onInviteLink: isReadyProfile(profile) ? () => navigation.navigate('InviteLink') : undefined,
         backupValue: backupValue(sync.status, sync.running),
         onBackup: () => {
           if (!sync.running) void sync.syncNow();
@@ -108,7 +107,7 @@ export function SettingsRoute({ navigation }: Props<'Settings'>) {
         quietHoursValue={quietHoursLabel(nudges.quietStart, nudges.quietEnd)}
         onQuietHours={() => navigation.navigate('QuietHours')}
         pings={
-          session && profile
+          session && isReadyProfile(profile)
             ? {
                 passPing: nudges.passPing,
                 onPassPing: (passPing) => updateNudges({ ...nudges, passPing }),
@@ -125,7 +124,6 @@ export function SettingsRoute({ navigation }: Props<'Settings'>) {
   );
 }
 
-/** Settings › Daily reminder (frame 30). Edits are a draft until Save; saves to the same prefs as before (`notification_prefs` when signed in). */
 export function DailyReminderRoute({ navigation }: Props<'DailyReminder'>) {
   const { nudges, updateNudges, enrollments } = useAppState();
   const today = localDate(useFocusNow(navigation), deviceTimeZone());
@@ -141,8 +139,7 @@ export function DailyReminderRoute({ navigation }: Props<'DailyReminder'>) {
   // No goal means no reminder (E15): leave if the goal goes away while this is open.
   useEffect(() => {
     if (goalValue(enrollments, today) == null && target == null) leave();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enrollments, today, target]);
+  }, [enrollments, today, target, leave]);
   return (
     <Frame kind="header">
       <DailyReminderScreen

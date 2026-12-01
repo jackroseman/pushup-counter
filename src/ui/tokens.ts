@@ -1,8 +1,3 @@
-/**
- * Rep Royale design tokens (Direction A, "Monochrome Precision"). Dark only.
- * Source of truth: docs/rebrand/IMPLEMENTATION_PLAN.md §1 and the mockup frames in docs/rebrand/frames.
- * Screens should import from here (or from `src/ui`), never hard-code colors or sizes.
- */
 import { Easing, TextStyle } from 'react-native';
 
 import type { RepQuality } from '../core';
@@ -18,38 +13,39 @@ const palette = {
   tertiary: 'rgba(235,235,245,0.30)',
   signal: '#30D158',
   destructive: '#FF453A',
+  /** iOS dark systemOrange. */
+  amber: '#FF9F0A',
 } as const;
 
 export const color = {
   ...palette,
-  /** Rep quality: full = signal, good = label, shallow = graphite. */
   quality: {
     full: palette.signal,
     good: palette.label,
     shallow: palette.graphite,
   } satisfies Record<RepQuality, string>,
-  /** Translucent fills used by the mockups (frames/*.png). */
   fill: {
-    /** Tinted buttons and circular nav-bar buttons. */
     tinted: 'rgba(255,255,255,0.10)',
-    /** Neutral pills. */
     pill: 'rgba(255,255,255,0.08)',
-    /** Ring track. */
     ringTrack: 'rgba(255,255,255,0.12)',
-    /** Signal-tinted pills and bars. */
     signalSoft: 'rgba(48,209,88,0.14)',
-    /** Segmented control track and selected segment. */
     segmentTrack: 'rgba(118,118,128,0.24)',
     segmentOn: '#5A5A5E',
-    /** Switch track when off. */
     switchOff: 'rgba(120,120,128,0.32)',
-    /** Sheet grabber. */
     grabber: 'rgba(255,255,255,0.25)',
-    /** Pressed list row. */
     pressed: 'rgba(255,255,255,0.06)',
-    /** Dim behind sheets. */
     scrim: 'rgba(0,0,0,0.55)',
+    chartLabel: 'rgba(235,235,245,0.4)',
+    signalLine: 'rgba(48,209,88,0.45)',
+    signalBand: 'rgba(48,209,88,0.10)',
+    brandStroke: 'rgba(255,255,255,0.18)',
+    destructiveSoft: 'rgba(255, 69, 58, 0.28)',
+    destructiveSoftBorder: 'rgba(255, 69, 58, 0.40)',
+    /** color.amber at 16% opacity: a faint tint, no border. */
+    amberSoft: 'rgba(255, 159, 10, 0.16)',
   },
+  /** Slightly lifted camera backdrop (FaceCentering), not plain bg. */
+  faceBg: '#0A0A0C',
 } as const;
 
 /** System font (SF Pro; iOS switches to SF Pro Display at 20 pt and up). */
@@ -62,7 +58,20 @@ export const type = {
   subhead: { fontSize: 15, lineHeight: 20, fontWeight: '400' },
   footnote: { fontSize: 13, lineHeight: 18, fontWeight: '400' },
   caption: { fontSize: 12, lineHeight: 16, fontWeight: '400' },
-  /** Big numbers (28–150 pt). Pass the size with `hero(size)`. */
+  /** Leaderboard / challenge scores (existing screens). */
+  score: { fontSize: 18, lineHeight: 22, fontWeight: '600' },
+  /** Welcome lead copy (existing screens). */
+  lead: { fontSize: 19, lineHeight: 27, fontWeight: '400' },
+  /** Body at 17/23, used by onboarding leads. */
+  bodyLoose: { fontSize: 17, lineHeight: 23, fontWeight: '400' },
+  /** Body at 17/24, used by session / empty-state subcopy. */
+  bodyTall: { fontSize: 17, lineHeight: 24, fontWeight: '400' },
+  micro: { fontSize: 11, lineHeight: 13, fontWeight: '600' },
+  callout: { fontSize: 14, lineHeight: 20, fontWeight: '400' },
+  calloutList: { fontSize: 16, lineHeight: 21, fontWeight: '400' },
+  welcomeMark: { fontSize: 40, lineHeight: 48, fontWeight: '700', letterSpacing: -1.6 },
+  monogram: { fontSize: 36, fontWeight: '800', letterSpacing: -1.5 },
+  chartTick: { fontSize: 10, fontWeight: '400' },
   hero: { fontWeight: '700', fontVariant: ['tabular-nums'] },
   /** The in-set rep counter: regular SF Pro Display Bold, no condensed face, no font files. */
   counter: { fontSize: 180, fontWeight: '700', fontVariant: ['tabular-nums'], letterSpacing: -4 },
@@ -91,25 +100,52 @@ export function heroTrim(fontSize: number): number {
   return Math.round((fontSize * (SF_LINE - HERO_LINE)) / 2);
 }
 
-/** The full (unclipped) line height for a big number at `fontSize`. */
 export function heroLineHeight(fontSize: number): number {
   return Math.round(fontSize * SF_LINE);
 }
 
-/** A hero number style at `size` pt (clamped to 28–150). `Text` adds the `heroTrim` margins. */
 export function hero(size: number): TextStyle {
   const fontSize = Math.max(HERO_MIN, Math.min(HERO_MAX, size));
   return { ...type.hero, fontSize, lineHeight: heroLineHeight(fontSize) };
 }
 
-export const space = { xxs: 4, xs: 8, sm: 12, md: 16, lg: 20, xl: 24, xxl: 32 } as const;
+/** Official scale is xxs–xxl (4/8/12/16/20/24/32). Extra names keep existing layouts from snapping. */
+export const space = {
+  xxs: 4,
+  xs: 8,
+  sm: 12,
+  md: 16,
+  lg: 20,
+  xl: 24,
+  xxl: 32,
+  hair: 2,
+  tight: 6,
+  compact: 10,
+  inset: 14,
+  loose: 18,
+  cozy: 22,
+  mid: 26,
+  section: 28,
+  sheet: 34,
+  display: 40,
+  block: 48,
+  1: 1,
+  3: 3,
+  5: 5,
+  17: 17,
+  30: 30,
+  33: 33,
+  46: 46,
+  80: 80,
+  90: 90,
+  120: 120,
+  150: 150,
+} as const;
 
-export const radius = { tile: 8, segmented: 9, list: 14, card: 16, sheet: 34, capsule: 999 } as const;
+export const radius = { tile: 8, segmented: 9, list: 14, card: 16, sheet: 34, capsule: 999, grabber: 3, hair: 2, chip: 4, tight: 10, control: 12, pill: 15, bubble: 18, track: 20, avatar: 28, badge: 36, well: 38 } as const;
 
-/** Minimum hit target (pt). */
 export const hit = 44;
 
-/** Screen side margin used by every mockup frame. */
 export const gutter = space.lg;
 
 export const motion = {
@@ -118,18 +154,13 @@ export const motion = {
   standardMin: 200,
   standardMax: 300,
   ring: 600,
-  /** Rep count roll (Session counter, Today count, 3-2-1 digits). */
   roll: 180,
-  /** Level lock-in (Lay your phone flat). */
   lock: 250,
-  /** One 3-2-1 step: the ring sweeps for the whole second. */
   sweep: 1000,
-  /** Badge and phone-moved fades. */
   fade: 250,
   /** Reduce Motion: every move becomes a plain crossfade this long. */
   crossfade: 200,
   easing: Easing.out(Easing.cubic),
-  /** Pressed scale for buttons. No bounce anywhere. */
   pressScale: 0.98,
   /** Pressed opacity when Reduce Motion is on (replaces the scale). */
   pressDim: 0.7,

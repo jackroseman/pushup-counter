@@ -3,7 +3,7 @@ import { ActivityIndicator, Animated, Pressable, StyleProp, StyleSheet, Text, Vi
 
 import { Icon, IconName } from './Icon';
 import { motionSpec, useReduceMotion } from './motion';
-import { color, motion, radius, MAX_FONT_SIZE_MULTIPLIER } from './tokens';
+import { color, motion, radius, MAX_FONT_SIZE_MULTIPLIER, space, type } from './tokens';
 
 export type ButtonKind = 'primary' | 'gray' | 'tinted' | 'plain' | 'destructive';
 
@@ -12,7 +12,6 @@ const KIND: Record<ButtonKind, { bg: string; fg: string }> = {
   gray: { bg: color.elevated, fg: color.label },
   tinted: { bg: color.fill.tinted, fg: color.label },
   plain: { bg: 'transparent', fg: color.secondary },
-  /** Destructive text button (no fill). */
   destructive: { bg: 'transparent', fg: color.destructive },
 };
 
@@ -34,10 +33,6 @@ export function usePressScale() {
   return { scale, opacity, onPressIn: () => to(true), onPressOut: () => to(false) };
 }
 
-/**
- * Capsule button. `size="large"` is the 56 pt full-width button; `size="small"` is the 34 pt
- * inline button (Play, Invite, Accept). `plain` and `destructive` are text-only (48 pt).
- */
 export function Button({
   title,
   onPress,
@@ -102,10 +97,10 @@ export function Button({
 const styles = StyleSheet.create({
   wrap: { alignSelf: 'stretch' },
   wrapSmall: { alignSelf: 'flex-start' },
-  base: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: radius.capsule },
+  base: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs, borderRadius: radius.capsule },
   large: { height: 56 },
   text: { height: 48 },
-  small: { height: 34, paddingHorizontal: 16 },
-  title: { fontSize: 17, fontWeight: '600' },
-  titleSmall: { fontSize: 15 },
+  small: { height: 34, paddingHorizontal: space.md },
+  title: { fontSize: type.body.fontSize, fontWeight: '600' },
+  titleSmall: { fontSize: type.subhead.fontSize },
 });

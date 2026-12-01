@@ -80,7 +80,6 @@ function clockOf(value: unknown): string | null {
   return match ? `${match[1]}:${match[2]}` : null;
 }
 
-/** A notification_prefs row. Null when the account has no row yet. */
 export function prefsFromServer(raw: unknown): NudgePrefs | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const row = raw as Record<string, unknown>;
@@ -135,7 +134,6 @@ export function decideNudgeSync(input: {
   return { action: { type: 'none' }, next: { userId: input.userId, settled: true } };
 }
 
-/** Step a clock by whole minutes, wrapping the day. */
 export function shiftClock(hhmm: string, deltaMinutes: number): string {
   const safe = CLOCK.test(hhmm) ? hhmm : DEFAULT_NUDGE_PREFS.nudgeLocalTime;
   const [h, m] = safe.split(':').map(Number);
@@ -188,7 +186,6 @@ function zoneOffsetMinutes(utcMs: number, timeZone: string): number {
   return Math.round((asUtc - utcMs) / 60_000);
 }
 
-/** The UTC instant when a calendar date shows `HH:MM` in `timeZone`. */
 export function zonedTime(isoDate: string, hhmm: string, timeZone: string): Date {
   const [y, m, d] = isoDate.split('-').map(Number);
   const [hh, mm] = hhmm.split(':').map(Number);
@@ -257,49 +254,21 @@ export function nextLocalReminder(input: {
   return null;
 }
 
-export interface WeekRanks {
-  total: number;
-  improvement: number;
-  friends: boolean;
-}
-
 export interface WeekCardModel {
   title: string;
   weekStart: string;
   reps: number;
   goalDaysHit: number;
   goalDaysScheduled: number;
-  ranks: string | null;
   destination: 'league' | 'progress';
 }
 
-export function parseRecapRanks(raw: unknown): WeekRanks | null {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const row = raw as Record<string, unknown>;
-  const total = typeof row.totalRank === 'number' ? row.totalRank : Number(row.totalRank);
-  const improvement = typeof row.improvementRank === 'number' ? row.improvementRank : Number(row.improvementRank);
-  if (!Number.isInteger(total) || total < 1 || !Number.isInteger(improvement) || improvement < 1) return null;
-  if (typeof row.friends !== 'boolean') return null;
-  return { total, improvement, friends: row.friends };
-}
-
-function ordinal(n: number): string {
-  const s = ['th', 'st', 'nd', 'rd'];
-  const v = n % 100;
-  return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`;
-}
-
-/**
- * Sunday 00:00 through Monday 12:00 local. The card is the week that contains
- * that Sunday. Ranks need an account and at least one friend.
- */
 export function weekCard(input: {
   now: number;
   timeZone: string;
   workouts: readonly Workout[];
   enrollments: readonly GoalEnrollment[];
   signedIn: boolean;
-  ranks: WeekRanks | null;
 }): WeekCardModel | null {
   const clock = localClock(input.now, input.timeZone);
   const weekday = isoWeekday(clock.date);
@@ -324,17 +293,12 @@ export function weekCard(input: {
     goalDaysScheduled += 1;
     if (date <= clock.date && (byDay.get(date) ?? 0) >= goal.target) goalDaysHit += 1;
   }
-  const ranks =
-    input.signedIn && input.ranks?.friends
-      ? `${ordinal(input.ranks.total)} on total, ${ordinal(input.ranks.improvement)} on improvement`
-      : null;
   return {
     title: weekday === 1 ? 'Last week' : 'This week',
     weekStart: start,
     reps,
     goalDaysHit,
     goalDaysScheduled,
-    ranks,
     destination: input.signedIn ? 'league' : 'progress',
   };
 }

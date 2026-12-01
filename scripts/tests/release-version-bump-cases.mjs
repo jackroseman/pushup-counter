@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SCRIPT = join(ROOT, 'scripts', 'release-version-bump.mjs');
-const { nextPatch, decide, applyBump, readCurrentVersion } = await import(
+const { nextPatch, assertValidVersion, decide, applyBump, readCurrentVersion } = await import(
   pathToFileURL(SCRIPT).href
 );
 
@@ -34,6 +34,17 @@ test('nextPatch increments only the patch number', () => {
 test('nextPatch rejects versions that are not a dotted patch', () => {
   for (const bad of ['1.3', '1.3.1-beta', 'v1.3.1', '', undefined, '1.3.1.0']) {
     assert.throws(() => nextPatch(bad), /not a dotted patch version/);
+  }
+});
+
+test('assertValidVersion returns the trimmed version and does not increment it', () => {
+  assert.equal(assertValidVersion('1.3.1'), '1.3.1');
+  assert.equal(assertValidVersion(' 2.0.0 '), '2.0.0');
+});
+
+test('assertValidVersion rejects versions that are not a dotted patch', () => {
+  for (const bad of ['1.3', '1.3.1-beta', 'v1.3.1', '', undefined, '1.3.1.0']) {
+    assert.throws(() => assertValidVersion(bad), /not a dotted patch version/);
   }
 });
 

@@ -22,7 +22,6 @@ export function Countdown({
 }: {
   value: number;
   progress?: number;
-  /** Seconds in the whole countdown. */
   total?: number;
   size?: number;
   style?: StyleProp<ViewStyle>;

@@ -19,7 +19,6 @@ export type FaceDistanceEvent = {
 export type FaceMeshVariant = 'full' | 'minimal';
 
 export type FaceMeshViewProps = {
-  /** Show the pitch / yaw / roll line at the bottom of the view (default true). */
   showAngles?: boolean;
   /**
    * `full` (default): the measurement view. `minimal`: no native labels or marker, white 35 % mesh on

@@ -12,24 +12,18 @@ export interface PoseSample {
   /** ms (Date.now() base) */
   t: number;
   tracked: boolean;
-  /** Face -> camera distance in meters. */
   distance: number;
-  /** Offset from the camera axis in meters: +x toward the screen's right edge, +y toward its top edge. */
   offsetX?: number;
   offsetY?: number;
-  /** Degrees; 0 = looking straight at the camera. */
   pitch?: number;
   yaw?: number;
   roll?: number;
 }
 
 export interface GuidanceOptions {
-  /** Plausible face-to-phone distance at the top of a pushup (meters). */
   minTop: number;
   maxTop: number;
-  /** Max angle between the camera axis and the face (degrees) to count as centered. */
   maxOffsetDeg: number;
-  /** Max head pitch / yaw (degrees) to count as looking at the phone. */
   maxPitchDeg: number;
   maxYawDeg: number;
 }
@@ -60,12 +54,9 @@ export interface PoseGuidance {
   distance: CheckState;
   centered: CheckState;
   angle: CheckState;
-  /** All checks pass (unknown counts as pass for optional pose data). */
   ok: boolean;
-  /** The single most important thing to fix, or null when ok. */
   hint: GuidanceHint;
   message: string;
-  /** Echo of the useful numbers for the UI. */
   distanceM: number | null;
   offsetDeg: number | null;
 }
@@ -73,9 +64,9 @@ export interface PoseGuidance {
 const DEG = 180 / Math.PI;
 
 export const HINT_MESSAGES: Record<Exclude<GuidanceHint, null>, string> = {
-  'find-face': 'Face not found: put your face over the phone',
-  'too-close': 'Too close: straighten your arms (top of a pushup)',
-  'too-far': 'Too far: get into plank with your face over the phone',
+  'find-face': 'Face not found. Put your face over the phone',
+  'too-close': 'Too close. Straighten your arms (top of a pushup)',
+  'too-far': 'Too far. Get into plank with your face over the phone',
   'shift-left': 'Shift left a little to center over the camera',
   'shift-right': 'Shift right a little to center over the camera',
   'shift-forward': 'Move forward a little (toward the top of the phone)',
@@ -84,7 +75,6 @@ export const HINT_MESSAGES: Record<Exclude<GuidanceHint, null>, string> = {
   'face-phone': "Turn your head so you're facing the phone",
 };
 
-/** Angle (degrees) between the camera axis and the face, plus the dominant axis. */
 export function offsetAngles(s: PoseSample): { total: number; x: number; y: number } | null {
   if (s.offsetX === undefined || s.offsetY === undefined || !(s.distance > 0)) return null;
   const lateral2 = s.offsetX * s.offsetX + s.offsetY * s.offsetY;
@@ -96,7 +86,6 @@ export function offsetAngles(s: PoseSample): { total: number; x: number; y: numb
   };
 }
 
-/** Evaluates one sample. Priority of hints: face, distance, centering, head angle. */
 export function evaluatePose(s: PoseSample | null, o: GuidanceOptions = DEFAULT_GUIDANCE_OPTIONS): PoseGuidance {
   const tracked = !!s && s.tracked && Number.isFinite(s.distance) && s.distance > 0;
   if (!s || !tracked) {
@@ -153,13 +142,9 @@ export function evaluatePose(s: PoseSample | null, o: GuidanceOptions = DEFAULT_
 }
 
 export interface StabilityOptions {
-  /** How long the user must hold steady (ms). */
   holdMs: number;
-  /** Max standard deviation of distance during the hold (meters). */
   maxStdDev: number;
-  /** A gap without samples longer than this restarts the hold (ms). */
   maxGapMs: number;
-  /** Std dev is only judged once this many samples are in the hold. */
   minSamplesForStd: number;
 }
 
@@ -174,10 +159,8 @@ export type HoldResetReason = 'moved' | 'pose' | 'lost' | 'gap';
 
 export interface HoldUpdate {
   holding: boolean;
-  /** 0..1, fills only while steady; drops to 0 on reset. */
   progress: number;
   done: boolean;
-  /** Set on the update that restarted / aborted a hold in progress. */
   reset: HoldResetReason | null;
   stdDev: number | null;
 }
@@ -187,7 +170,6 @@ function std(values: number[]): number {
   return Math.sqrt(values.reduce((a, b) => a + (b - m) * (b - m), 0) / values.length);
 }
 
-/** Hold-still tracker: progress only grows while the pose is OK and the distance is steady. */
 export class HoldTracker {
   private start: number | null = null;
   private lastT: number | null = null;
@@ -195,7 +177,6 @@ export class HoldTracker {
 
   constructor(private readonly o: StabilityOptions = DEFAULT_STABILITY_OPTIONS) {}
 
-  /** Distances (meters) collected in the current hold. */
   get samples(): number[] {
     return this.hold.map((s) => s.d);
   }
@@ -225,7 +206,6 @@ export class HoldTracker {
     if (this.hold.length >= this.o.minSamplesForStd) {
       sd = std(this.hold.map((s) => s.d));
       if (sd > this.o.maxStdDev) {
-        // Moved: restart the hold from this sample.
         this.start = t;
         this.hold = [{ t, d: distance }];
         return { holding: true, progress: 0, done: false, reset: 'moved', stdDev: sd };
@@ -240,11 +220,8 @@ export interface GuideSnapshot {
   pose: PoseGuidance;
   progress: number;
   holding: boolean;
-  /** Most recent reason a hold was restarted (cleared when a new hold reaches 25%). */
   lastReset: HoldResetReason | 'rejected' | null;
-  /** Message to show (pose hint, or a hold-still prompt). */
   message: string;
-  /** Set once calibration locks in. */
   result: Extract<CalibrationResult, { ok: true }> | null;
 }
 
@@ -256,10 +233,6 @@ export const RESET_MESSAGES: Record<HoldResetReason | 'rejected', string> = {
   rejected: 'Not steady enough. Hold still, starting again',
 };
 
-/**
- * Full calibration flow: pose checks gate a 2 s hold-still; when the hold completes, the
- * existing Calibrator (median distance, MAD spread, range) runs on exactly those samples.
- */
 export class CalibrationGuide {
   private readonly hold: HoldTracker;
   private lastReset: GuideSnapshot['lastReset'] = null;

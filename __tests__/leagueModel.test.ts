@@ -1,4 +1,4 @@
-import type { LeagueBoard, LeagueImprovementRow, LeagueTotalRow } from '../src/backend/leagueClient';
+import type { LeagueBoard, LeagueTotalRow } from '../src/backend/leagueClient';
 import { LEAGUE_INFO, formatEndsIn, hasCrown, isNewWeek, leagueHeader, leagueView, ordinal, toPass, zonedMidnight } from '../src/progress/leagueView';
 
 const ME = 'me';
@@ -10,24 +10,14 @@ const total = (userId: string, name: string, reps: number, rank: number): League
   rank,
   crownedLastWeek: false,
 });
-const improvement = (row: LeagueTotalRow, points: number, rank: number): LeagueImprovementRow => ({
-  ...row,
-  points,
-  goalDaysHit: 0,
-  goalDaysScheduled: 0,
-  usual: null,
-  baselineWeeks: 0,
-  baselineMinWeeks: 3,
-  rank,
-});
 // Wednesday 2026-11-25 16:30 in New York; the week ends at midnight starting Monday 2026-11-30.
 const NOW = Date.parse('2026-11-25T16:30:00-05:00');
-const board = (rows: LeagueTotalRow[], imp: LeagueImprovementRow[] = []): LeagueBoard => ({
+const board = (rows: LeagueTotalRow[]): LeagueBoard => ({
   weekStart: '2026-11-23',
   weekEnd: '2026-11-30',
   timeZone: 'America/New_York',
   total: rows,
-  improvement: imp,
+  improvement: [],
 });
 
 // Frame 18.
@@ -45,7 +35,6 @@ describe('league view (frames 18, 19, E8, E9)', () => {
     const view = leagueView({
       board: board(frame18),
       meId: ME,
-      mode: 'total',
       now: NOW,
     });
     expect(view.kind).toBe('board');
@@ -70,11 +59,10 @@ describe('league view (frames 18, 19, E8, E9)', () => {
       leagueView({
         board: board([total(ME, 'Sunny', 40, 1)]),
         meId: ME,
-        mode: 'total',
         now: NOW,
       }),
     ).toEqual({ kind: 'empty' });
-    expect(leagueView({ board: board([]), meId: ME, mode: 'total', now: NOW })).toEqual({ kind: 'empty' });
+    expect(leagueView({ board: board([]), meId: ME, now: NOW })).toEqual({ kind: 'empty' });
   });
 
   it('E8: a new week lists everyone at 0, the user first, then by name', () => {
@@ -88,7 +76,6 @@ describe('league view (frames 18, 19, E8, E9)', () => {
     const view = leagueView({
       board: board(rows),
       meId: ME,
-      mode: 'total',
       now: Date.parse('2026-11-23T00:30:00-05:00'),
     });
     expect(view.kind).toBe('newWeek');
@@ -97,17 +84,6 @@ describe('league view (frames 18, 19, E8, E9)', () => {
     expect(view.people.map((p) => (p.me ? 'You' : p.name))).toEqual(['You', 'Brett', 'Jack', 'Leo', 'Maya']);
     expect(view.people.every((p) => p.score === 0 && !hasCrown(p))).toBe(true);
     expect(isNewWeek(board(rows))).toBe(true);
-  });
-
-  it('E8 wins over the Improvement board: nobody has a rep yet', () => {
-    const rows = [total(ME, 'Sunny', 0, 1), total('jack', 'Jack', 0, 1)];
-    const view = leagueView({
-      board: board(rows, [improvement(rows[1], 20, 1), improvement(rows[0], 0, 2)]),
-      meId: ME,
-      mode: 'improvement',
-      now: NOW,
-    });
-    expect(view.kind).toBe('newWeek');
   });
 
   it("E9: the user hasn't started; others ranked, the user pinned with the gap to the closest person", () => {
@@ -122,7 +98,6 @@ describe('league view (frames 18, 19, E8, E9)', () => {
     const view = leagueView({
       board: board(rows),
       meId: ME,
-      mode: 'total',
       now: NOW,
     });
     expect(view.kind).toBe('notStarted');
@@ -138,7 +113,6 @@ describe('league view (frames 18, 19, E8, E9)', () => {
     const view = leagueView({
       board: board(rows),
       meId: ME,
-      mode: 'total',
       now: NOW,
     });
     expect(view.kind === 'notStarted' && view.line).toBe('11 to pass Jack');
@@ -149,13 +123,11 @@ describe('league view (frames 18, 19, E8, E9)', () => {
     const one = leagueView({
       board: board(rows),
       meId: ME,
-      mode: 'total',
       now: NOW,
     });
     const two = leagueView({
       board: board([...rows].reverse()),
       meId: ME,
-      mode: 'total',
       now: NOW,
     });
     expect(one).toEqual(two);
@@ -170,30 +142,11 @@ describe('league view (frames 18, 19, E8, E9)', () => {
     const view = leagueView({
       board: board(rows),
       meId: ME,
-      mode: 'total',
       now: NOW,
     });
     expect(view.kind === 'board' && [view.title, view.line]).toEqual(["You're 1st", '30 ahead of Jack']);
   });
 
-  it('Improvement uses points and the improvement ranks', () => {
-    const rows = [total(ME, 'Sunny', 168, 2), total('jack', 'Jack', 212, 1), total('brett', 'Brett', 131, 3)];
-    const imp = [improvement(rows[0], 142, 1), improvement(rows[2], 118, 2), improvement(rows[1], 97, 3)];
-    const view = leagueView({
-      board: board(rows, imp),
-      meId: ME,
-      mode: 'improvement',
-      now: NOW,
-    });
-    if (view.kind !== 'board') throw new Error(view.kind);
-    expect(view.podium.map((p) => [p.name, p.score])).toEqual([
-      ['Sunny', 142],
-      ['Brett', 118],
-      ['Jack', 97],
-    ]);
-    expect(view.title).toBe("You're 1st");
-    expect(view.line).toBe('24 ahead of Brett');
-  });
 });
 
 describe('league helpers', () => {

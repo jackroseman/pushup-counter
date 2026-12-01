@@ -1,4 +1,3 @@
-/** SVG paths copied from the mockup icon set (24×24, `currentColor`). */
 export const ICON_PATHS = {
   flame: '<path d="M12 2c1 3.2-1.6 5-1.6 7.6 0 1.4 1 2.4 2.1 2.4 1.6 0 2.4-1.5 2-3.6 2.6 1.8 4.5 4.6 4.5 7.6A7 7 0 0 1 12 23a7 7 0 0 1-7-7c0-5 4.6-7.6 7-14z" fill="currentColor"/>',
   crown: '<path d="M3 7.5l4.6 3.6L12 4l4.4 7.1L21 7.5l-1.8 10.5H4.8z" fill="currentColor"/><rect x="4.8" y="19.2" width="14.4" height="2.2" rx="1.1" fill="currentColor"/>',

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 
 import { useBackend } from '../../backend/BackendProvider';
-import { useIdentity } from '../../backend/IdentityProvider';
+import { useIdentity, isReadyProfile } from '../../backend/IdentityProvider';
 import { supabase } from '../../backend/supabase';
 import { api } from '../../battles/api';
 import { friendlyError, personName } from '../../battles/model';
@@ -12,10 +12,8 @@ import { InviteQrSheet } from '../../screens/invite/InviteQrSheet';
 import { FriendInviteSheet, type FriendInviteState } from '../../screens/invite/FriendInviteSheet';
 import type { Props } from '../types';
 
-/** The last code we saw, per user, so reopening the sheet shows the link at once. */
 let cached: { userId: string; code: string } | null = null;
 
-/** Your invite link (invite frames a3, a4, a7). */
 export function InviteLinkRoute({ navigation }: Props<'InviteLink'>) {
   const { session } = useBackend();
   const { profile } = useIdentity();
@@ -31,8 +29,8 @@ export function InviteLinkRoute({ navigation }: Props<'InviteLink'>) {
     [userId],
   );
 
-  const gateError = !supabase || !userId ? 'Sign in first.' : profile === null ? 'Pick a username first.' : null;
-  const ready = !gateError && !!profile;
+  const gateError = !supabase || !userId ? 'Sign in first.' : profile.kind === 'needsUsername' ? 'Pick a username first.' : null;
+  const ready = !gateError && isReadyProfile(profile);
   useEffect(() => {
     if (!supabase || !ready) return undefined;
     let alive = true;
@@ -64,21 +62,19 @@ export function InviteLinkRoute({ navigation }: Props<'InviteLink'>) {
   );
 }
 
-/** Your QR code (invite frame a6). */
 export function InviteQrRoute({ navigation, route }: Props<'InviteQr'>) {
   const { profile } = useIdentity();
-  if (!profile) return null;
+  if (!isReadyProfile(profile)) return null;
   return (
     <InviteQrSheet
       code={route.params.code}
-      name={personName({ username: profile.username, displayName: profile.displayName })}
-      username={profile.username}
+      name={personName({ username: profile.profile.username, displayName: profile.profile.displayName })}
+      username={profile.profile.username}
       onClose={() => navigation.goBack()}
     />
   );
 }
 
-/** A friend's invite link opened in the app (invite frames b1–b6). */
 export function FriendInviteRoute({ navigation, route }: Props<'FriendInvite'>) {
   const code = route.params.code;
   const { session } = useBackend();
@@ -97,13 +93,12 @@ export function FriendInviteRoute({ navigation, route }: Props<'FriendInvite'>) 
     pendingInvite.set({ code, inviter: prev?.code === code ? prev.inviter : null });
   }, [code]);
 
-  // No session: Welcome (invite card). Session without a username: required username screen.
   useEffect(() => {
     if (!userId) {
       navigation.replace('Welcome');
       return;
     }
-    if (profile === null) navigation.replace('ProfileSetup');
+    if (profile.kind === 'needsUsername') navigation.replace('ProfileSetup');
   }, [userId, profile, navigation]);
 
   useEffect(() => {
@@ -132,8 +127,8 @@ export function FriendInviteRoute({ navigation, route }: Props<'FriendInvite'>) 
     if (!preview) return { kind: 'loading' };
     if (preview.status === 'invalid' || !inviter) return { kind: 'invalid' };
     if (outcome === 'added') return { kind: 'added', name };
-    if (!userId || profile === undefined || profile === null) return { kind: 'loading' };
-    if (preview.status === 'own') return { kind: 'own', name: personName(profile) };
+    if (!userId || profile.kind !== 'ready') return { kind: 'loading' };
+    if (preview.status === 'own') return { kind: 'own', name: personName(profile.profile) };
     if (preview.status === 'friends') return { kind: 'already', name };
     return { kind: 'add', name, username: inviter.username, busy, error: actionError };
   })();

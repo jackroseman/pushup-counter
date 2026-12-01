@@ -6,14 +6,14 @@ author: "Grok Bot"
 created: 2026-11-29
 updated: 2026-11-29
 issues: [100]
-owner: "Sunny (Jack Roseman)"
+owner: "Jack Roseman"
 ---
 
 # RFC 0004: Require account creation during onboarding
 
 ## Summary
 
-Make Sign in with Apple a required step before anyone can use the app, and make picking a username required right after that. This is the design for [#100](https://github.com/jackroseman/pushup-counter/issues/100). Users reported they didn't know how to make an account when joining; Sunny's decision was to require an account instead of only clarifying the current optional flow.
+Make Sign in with Apple a required step before anyone can use the app, and make picking a username required right after that. This is the design for [#100](https://github.com/jackroseman/pushup-counter/issues/100). Users reported they didn't know how to make an account when joining; Jack's decision was to require an account instead of only clarifying the current optional flow.
 
 Sign in with Apple is the only sign-in method ([RFC 0003](https://github.com/jackroseman/pushup-counter/pull/103)). The first screen's primary button becomes the native Sign in with Apple control, not "Get started" with a secondary "I already have an account." Existing signed-out installs are asked to sign in on the next launch; sets already saved on the phone are uploaded after sign-in (that backup path already exists in `src/backend/sync.ts`). Signed-out screens and code paths are removed entirely, so they do not become dead code. People who signed in but never picked a username cannot skip that step any more.
 
@@ -21,11 +21,11 @@ This is an over-the-air app change. It does not need a new native build, and it 
 
 ## Problem and evidence
 
-[#100](https://github.com/jackroseman/pushup-counter/issues/100) logs feedback from multiple users, relayed by Sunny:
+[#100](https://github.com/jackroseman/pushup-counter/issues/100) logs feedback from multiple users, relayed by Jack:
 
-> Also create a ticket “users report confusion on how to make an account when joining”. Something about the onboarding flow is not clear to users
+> Also create a ticket "users report confusion on how to make an account when joining". Something about the onboarding flow is not clear to users
 
-Sunny later decided:
+Jack later decided:
 
 > We should just make that ticket enforce user account creation
 
@@ -213,7 +213,7 @@ Keep it plain. Proposed strings:
 
 The current official text of [guideline 5.1.1(v) Account Sign-In](https://developer.apple.com/app-store/review/guidelines/#data-collection-and-storage), last updated October 16, 2026, is:
 
-> Account Sign-In: If your app doesn’t include significant account-based features, let people use it without a login. If your app supports account creation, you must also offer account deletion within the app. Apps may not require users to enter personal information to function, except when directly relevant to the core functionality of the app or required by law. If your core app functionality is not related to a specific social network (such as Facebook, WeChat, Weibo, X, etc.), you must provide access without a login or via another mechanism. Pulling basic profile information, sharing to the social network, or inviting friends to use the app are not considered core app functionality. […]
+> Account Sign-In: If your app doesn't include significant account-based features, let people use it without a login. If your app supports account creation, you must also offer account deletion within the app. Apps may not require users to enter personal information to function, except when directly relevant to the core functionality of the app or required by law. If your core app functionality is not related to a specific social network (such as Facebook, WeChat, Weibo, X, etc.), you must provide access without a login or via another mechanism. Pulling basic profile information, sharing to the social network, or inviting friends to use the app are not considered core app functionality. […]
 
 The risk is real: counting push-ups already works on the phone with no account, and Apple may treat that as the core feature. The justification to put in App Review notes is that Rep Royale's core product is account-based competition, not a standalone counter:
 
@@ -269,14 +269,14 @@ No new database tests are required, because no rule moves into SQL. Existing tes
 ## Rollout and migration
 
 - No migration is required for this feature. If a tiny settings cleanup is included, it lands on staging when the implementation PR merges to `dev`, and on production when the release merges to `main`.
-- **OTA-safe. No native build.** Sign in with Apple, the entitlement, and `expo-apple-authentication` are already in the current iOS build. This work changes JavaScript screens, navigation, and tests only. The native fingerprint does not change. Do not start a build unless Sunny asks for one.
+- **OTA-safe. No native build.** Sign in with Apple, the entitlement, and `expo-apple-authentication` are already in the current iOS build. This work changes JavaScript screens, navigation, and tests only. The native fingerprint does not change. Do not start a build unless Jack asks for one.
 - App versions that have not received the update can still run signed out. Once the update is applied, the next launch gates them as described. Local history in AsyncStorage is unchanged, and sync uploads it after sign-in.
 - Implementation should go out on Pushup Dev's default channel first, for a signed-in test pass, including: first-run sign-in, cancel and retry, username required, invite link, challenge link, an existing local history that uploads, sign out, and delete account (on a throwaway account).
 - Before the production release, add App Review notes with the 5.1.1(v) justification above and instructions to use Sign in with Apple, and provide a demo account as RFC 0005 / [#104](https://github.com/jackroseman/pushup-counter/issues/104) / [PR #106](https://github.com/jackroseman/pushup-counter/pull/106) requires. Confirm Delete account is still visible in Settings.
 
 ## Alternatives
 
-- **Only clarify copy, leave sign-in optional.** This was the original alternative on #100. It would not meet Sunny's decision, and it would leave the confusing "I already have an account" path in place.
+- **Only clarify copy, leave sign-in optional.** This was the original alternative on #100. It would not meet Jack's decision, and it would leave the confusing "I already have an account" path in place.
 - **Require an account only when the person tries to compete or open an invite.** Counting would stay signed out. That is easier under a strict reading of 5.1.1(v), but it keeps two modes, keeps signed-out code, and still leaves new users unsure how to make an account, which is the reported problem.
 - **Keep Get started, and put Sign in with Apple after How it works.** People would learn the counter first, then be required to sign in before Today. That makes the account requirement feel like a late gate, and it keeps a first screen that looks like the app is usable without an account.
 - **Require sign-in on Welcome, but let username stay skippable.** That would leave the auth-without-profile gap that #100 asked this RFC to close.
@@ -291,12 +291,12 @@ None. All five questions were answered on Nov 29, 2026; see the decision log.
 
 | Date | Decision | By |
 | --- | --- | --- |
-| 2026-11-29 | Require account creation (Sign in with Apple) during onboarding, instead of only clarifying the optional flow. Logged on [#100](https://github.com/jackroseman/pushup-counter/issues/100). | Sunny |
-| 2026-11-29 | Sign in with Apple is the only sign-in method. See RFC 0003 / [#102](https://github.com/jackroseman/pushup-counter/issues/102) / [#103](https://github.com/jackroseman/pushup-counter/pull/103). | Sunny |
-| 2026-11-29 | Q1: Welcome is the sign-in screen. The only action is the native Sign in with Apple button, then required username, then goal, then How it works. (Sunny agreed with recommendation a.) | Sunny |
-| 2026-11-29 | Q2: Existing signed-out installs see Sign in to continue on the next launch, with no skip. Local sets upload after sign-in. (Sunny agreed with recommendation a.) | Sunny |
-| 2026-11-29 | Q3: Pick a username is required and has no Back. If someone quits mid-way, the next launch returns to this screen. (Sunny agreed with recommendation a.) | Sunny |
-| 2026-11-29 | Q4: After a friend invite, the add-friend sheet opens over Today, after username and any remaining onboarding, as `finish()` does today. (Sunny agreed with recommendation a.) | Sunny |
-| 2026-11-29 | Q5: Do not include Sign in with Apple token revocation in this implementation. File it as a follow-up: [#107](https://github.com/jackroseman/pushup-counter/issues/107). In-app `delete_my_account` already meets the 5.1.1(v) deletion rule. (Sunny agreed with recommendation b.) | Sunny |
-| 2026-11-29 | Accepted by merging [PR #105](https://github.com/jackroseman/pushup-counter/pull/105) into `dev`. | Sunny |
+| 2026-11-29 | Require account creation (Sign in with Apple) during onboarding, instead of only clarifying the optional flow. Logged on [#100](https://github.com/jackroseman/pushup-counter/issues/100). | Jack |
+| 2026-11-29 | Sign in with Apple is the only sign-in method. See RFC 0003 / [#102](https://github.com/jackroseman/pushup-counter/issues/102) / [#103](https://github.com/jackroseman/pushup-counter/pull/103). | Jack |
+| 2026-11-29 | Q1: Welcome is the sign-in screen. The only action is the native Sign in with Apple button, then required username, then goal, then How it works. (Jack agreed with recommendation a.) | Jack |
+| 2026-11-29 | Q2: Existing signed-out installs see Sign in to continue on the next launch, with no skip. Local sets upload after sign-in. (Jack agreed with recommendation a.) | Jack |
+| 2026-11-29 | Q3: Pick a username is required and has no Back. If someone quits mid-way, the next launch returns to this screen. (Jack agreed with recommendation a.) | Jack |
+| 2026-11-29 | Q4: After a friend invite, the add-friend sheet opens over Today, after username and any remaining onboarding, as `finish()` does today. (Jack agreed with recommendation a.) | Jack |
+| 2026-11-29 | Q5: Do not include Sign in with Apple token revocation in this implementation. File it as a follow-up: [#107](https://github.com/jackroseman/pushup-counter/issues/107). In-app `delete_my_account` already meets the 5.1.1(v) deletion rule. (Jack agreed with recommendation b.) | Jack |
+| 2026-11-29 | Accepted by merging [PR #105](https://github.com/jackroseman/pushup-counter/pull/105) into `dev`. | Jack |
 | 2026-11-29 | Implemented in [PR #112](https://github.com/jackroseman/pushup-counter/pull/112). | |

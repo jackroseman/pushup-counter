@@ -2,11 +2,10 @@ import React from 'react';
 import { StyleProp, StyleSheet, Text as RNText, View, ViewStyle } from 'react-native';
 
 import { Text } from './Text';
-import { color, MAX_FONT_SIZE_MULTIPLIER } from './tokens';
+import { color, MAX_FONT_SIZE_MULTIPLIER, space, radius } from './tokens';
 
 export type FormSplit = { full: number; good: number; shallow: number };
 
-/** Segments with a count above zero, in display order. */
 export function splitSegments(split: FormSplit) {
   return (
     [
@@ -17,7 +16,6 @@ export function splitSegments(split: FormSplit) {
   ).filter((s) => s.count > 0);
 }
 
-/** How a set's reps split by depth (frames 11, 12): a segmented 8 pt bar and a one-line legend. */
 export function FormSplitBar({ split, style }: { split: FormSplit; style?: StyleProp<ViewStyle> }) {
   const segments = splitSegments(split);
   return (
@@ -45,7 +43,7 @@ export function FormSplitBar({ split, style }: { split: FormSplit; style?: Style
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', gap: 2 },
-  legend: { flexDirection: 'row', gap: 16, marginTop: 10 },
+  bar: { flexDirection: 'row', height: 8, borderRadius: radius.chip, overflow: 'hidden', gap: space.hair },
+  legend: { flexDirection: 'row', gap: space.md, marginTop: space.compact },
   n: { color: color.label, fontWeight: '700' },
 });

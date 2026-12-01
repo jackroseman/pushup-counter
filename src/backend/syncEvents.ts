@@ -1,4 +1,3 @@
-/** Tiny event bus: "a set was saved or deleted", so the backup can run without the session code knowing about it. */
 type Listener = () => void;
 const listeners = new Set<Listener>();
 
@@ -19,7 +18,6 @@ export function notifyHistoryChanged(): void {
 
 const serverListeners = new Set<Listener>();
 
-/** The backup's sets changed outside a set upload (a delete went through): server totals need a refresh. */
 export function onServerSetsChanged(l: Listener): () => void {
   serverListeners.add(l);
   return () => serverListeners.delete(l);

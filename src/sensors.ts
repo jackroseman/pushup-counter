@@ -51,7 +51,6 @@ export async function restartFaceTracking(hz: number): Promise<boolean> {
   }
 }
 
-/** Starts gravity updates. Resolves false (never rejects) when the build or device can't. */
 export async function startGravity(hz: number): Promise<boolean> {
   if (!motionSupported() || typeof PushupSensors.startGravity !== 'function') return false;
   try {
@@ -65,6 +64,5 @@ export async function stopGravity(): Promise<void> {
   try {
     if (typeof PushupSensors.stopGravity === 'function') await PushupSensors.stopGravity();
   } catch {
-    // ignore
   }
 }

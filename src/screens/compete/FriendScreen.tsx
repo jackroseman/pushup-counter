@@ -4,18 +4,18 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } fro
 import { fetchMyLeague } from '../../backend/leagueClient';
 import { supabase } from '../../backend/supabase';
 import { api } from '../../battles/api';
-import { friendBestSet, friendChallengeRows } from '../../battles/friendsView';
+import { friendBestSet, friendChallengeRows, type FriendChallengeRow } from '../../battles/friendsView';
 import type { ChallengeRecordPeriod, OpenChallenge } from '../../battles/openChallenges';
 import { PeriodPicker } from '../PeriodPicker';
 import { Friend, FriendRecord, friendlyError, personName } from '../../battles/model';
 import { formatCount } from '../../progress';
-import { Avatar, Button, Card, Icon, ListGroup, SectionHeader, Text, color, gutter, space } from '../../ui';
+import { Avatar, Button, Card, Icon, ListGroup, PendingNamesRow, SectionHeader, Text, color, gutter, space } from '../../ui';
+import { NOT_ACCEPTED_LABEL } from '../../ui/Pill';
 
 export type FriendMenuItem = { label: string; destructive?: boolean; onPress: () => void };
 
 const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
-/** A friend's page (frame 27, E14): this week, best set, your record together, challenges, Challenge X. */
 export function FriendScreen({
   friend,
   onChallenge,
@@ -26,7 +26,6 @@ export function FriendScreen({
   friend: Friend;
   onChallenge: (f: Friend) => void;
   onOpenBattle: (id: string) => void;
-  /** After Remove or Block: leave the page. */
   onRemoved: () => void;
   onHeader: (menu: FriendMenuItem[]) => void;
 }) {
@@ -204,20 +203,27 @@ function FriendChallengeItem({
   row,
   onOpen,
 }: {
-  row: { challengeId: string; title: string; status: string };
+  row: FriendChallengeRow;
   onOpen: (id: string) => void;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${row.title}, ${row.status}`}
+      accessibilityLabel={[row.title, row.opponentLine, row.pendingAcceptance ? NOT_ACCEPTED_LABEL : null, row.status]
+        .filter(Boolean)
+        .join(', ')}
       onPress={() => onOpen(row.challengeId)}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
-      <Text variant="body" style={styles.grow} numberOfLines={1}>
-        {row.title}
-      </Text>
-      <Text variant="footnote">{row.status}</Text>
+      <View style={styles.grow}>
+        <Text variant="body" numberOfLines={1}>
+          {row.title}
+        </Text>
+        <PendingNamesRow names={row.opponentLine ?? ''} pending={row.pendingAcceptance} />
+        <Text variant="footnote" numberOfLines={1}>
+          {row.status}
+        </Text>
+      </View>
       <Icon name="chev" size={13} color={color.tertiary} />
     </Pressable>
   );
@@ -225,7 +231,7 @@ function FriendChallengeItem({
 
 function Tile({ label, value, dim }: { label: string; value: string; dim?: boolean }) {
   return (
-    <Card padding={12} style={styles.tile}>
+    <Card padding={space.sm} style={styles.tile}>
       <Text variant="footnote" weight="500" align="center" accessible accessibilityLabel={`${label}: ${value}`}>
         {label}
       </Text>
@@ -239,22 +245,22 @@ function Tile({ label, value, dim }: { label: string; value: string; dim?: boole
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.bg },
   content: { paddingHorizontal: gutter, paddingBottom: space.xxl },
-  head: { alignItems: 'center', marginTop: 10 },
+  head: { alignItems: 'center', marginTop: space.compact },
   name: { marginTop: space.sm },
-  tiles: { flexDirection: 'row', gap: space.xs, marginTop: 22 },
+  tiles: { flexDirection: 'row', gap: space.xs, marginTop: space.cozy },
   tile: { flex: 1, alignItems: 'center' },
-  tileValue: { marginTop: 6 },
+  tileValue: { marginTop: space.tight },
   note: { marginTop: space.sm },
-  loading: { marginTop: 32 },
+  loading: { marginTop: space.xxl },
   period: { marginTop: space.md, marginBottom: space.xs },
-  record: { marginTop: 10 },
+  record: { marginTop: space.compact },
   recordRow: { flexDirection: 'row', justifyContent: 'space-around', padding: space.md },
   recordSide: { alignItems: 'center', flex: 1 },
   divider: { width: StyleSheet.hairlineWidth, backgroundColor: color.separator },
-  none: { paddingVertical: 22, paddingHorizontal: space.md },
+  none: { paddingVertical: space.cozy, paddingHorizontal: space.md },
   forfeitNote: { paddingBottom: space.sm },
   noneLine: { marginTop: space.xxs },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, minHeight: 52 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm, minHeight: 52 },
   grow: { flex: 1, minWidth: 0 },
   pressed: { backgroundColor: color.fill.pressed },
   footer: { paddingHorizontal: gutter, paddingTop: space.xs, paddingBottom: space.md },

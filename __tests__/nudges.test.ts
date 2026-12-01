@@ -5,7 +5,6 @@ import {
   holdUntil,
   loadNudges,
   nextLocalReminder,
-  parseRecapRanks,
   prefsFromServer,
   sanitizeNudges,
   saveNudges,
@@ -168,13 +167,12 @@ describe('Sunday week card', () => {
   const enrollments = [sundayRest('2026-11-02')];
 
   it('shows this week from Sunday 00:00 through Monday 12:00, then hides', () => {
-    const sunday = weekCard({ now: utc('2026-11-08T00:30:00.000Z'), timeZone: 'UTC', workouts, enrollments, signedIn: false, ranks: null });
+    const sunday = weekCard({ now: utc('2026-11-08T00:30:00.000Z'), timeZone: 'UTC', workouts, enrollments, signedIn: false });
     expect(sunday?.reps).toBe(80);
     expect(sunday?.goalDaysHit).toBe(2);
     expect(sunday?.goalDaysScheduled).toBe(6);
     expect(sunday?.title).toBe('This week');
     expect(sunday?.destination).toBe('progress');
-    expect(sunday?.ranks).toBeNull();
 
     const mondayMorning = weekCard({
       now: utc('2026-11-09T11:00:00.000Z'),
@@ -182,29 +180,15 @@ describe('Sunday week card', () => {
       workouts,
       enrollments,
       signedIn: true,
-      ranks: { total: 2, improvement: 1, friends: true },
     });
     expect(mondayMorning?.title).toBe('Last week');
     expect(mondayMorning?.weekStart).toBe('2026-11-02');
     expect(mondayMorning?.destination).toBe('league');
-    expect(mondayMorning?.ranks).toBe('2nd on total, 1st on improvement');
 
-    expect(weekCard({ now: utc('2026-11-09T12:00:00.000Z'), timeZone: 'UTC', workouts, enrollments, signedIn: true, ranks: null })).toBeNull();
-    expect(weekCard({ now: utc('2026-11-07T18:00:00.000Z'), timeZone: 'UTC', workouts, enrollments, signedIn: false, ranks: null })).toBeNull();
+    expect(weekCard({ now: utc('2026-11-09T12:00:00.000Z'), timeZone: 'UTC', workouts, enrollments, signedIn: true })).toBeNull();
+    expect(weekCard({ now: utc('2026-11-07T18:00:00.000Z'), timeZone: 'UTC', workouts, enrollments, signedIn: false })).toBeNull();
   });
 
-  it('omits ranks for an anonymous person and for an account with no friends', () => {
-    const card = weekCard({
-      now: utc('2026-11-08T18:00:00.000Z'),
-      timeZone: 'UTC',
-      workouts,
-      enrollments,
-      signedIn: true,
-      ranks: { total: 1, improvement: 1, friends: false },
-    });
-    expect(card?.ranks).toBeNull();
-    expect(card?.destination).toBe('league');
-  });
 });
 
 describe('nudge sync and clocks', () => {
@@ -244,13 +228,4 @@ describe('nudge sync and clocks', () => {
     expect(shiftClock('23:30', 30)).toBe('00:00');
   });
 
-  it('accepts only the caller ranks', () => {
-    expect(parseRecapRanks({ weekStart: '2026-11-02', totalRank: 2, improvementRank: 1, friends: true, totalCrown: false })).toEqual({
-      total: 2,
-      improvement: 1,
-      friends: true,
-    });
-    expect(parseRecapRanks({ totalRank: 0, improvementRank: 1, friends: true })).toBeNull();
-    expect(parseRecapRanks({ reps: 40 })).toBeNull();
-  });
 });

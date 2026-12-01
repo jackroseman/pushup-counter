@@ -1,5 +1,5 @@
 import { HistoryStore, KeyValueStore, SessionRecord } from '../src/storage/history';
-import { summarize } from '../src/core';
+import { repNumber, summarize } from '../src/core';
 import type { Rep } from '../src/core';
 import {
   CUSTOM_GOAL,
@@ -41,7 +41,7 @@ const workout = (day: string, reps: number, id = day) => ({
 });
 
 const rep = (index: number, quality: Rep['quality'], timestamp: number, depth = 0.7): Rep => ({
-  index,
+  index: repNumber(index),
   timestamp,
   quality,
   bottomDistance: 0.2,

@@ -6,26 +6,26 @@ author: "Grok Bot"
 created: 2026-11-29
 updated: 2026-11-29
 issues: [98]
-owner: "Sunny (Jack Roseman)"
+owner: "Jack Roseman"
 ---
 
 # RFC 0006: Support large text sizes (Dynamic Type)
 
 ## Summary
 
-Cap font scaling at the default iOS size, Large (`maxFontSizeMultiplier={1}`), app-wide. Type does not grow past the designed size, so xLarge through the accessibility sizes (AX1–AX5) render like today's default layout. No layout fixes for xLarge or larger are needed. This is the design for [#98](https://github.com/jackroseman/pushup-counter/issues/98), logged from Sunny's mom: she uses very large text and says the app looks terrible.
+Cap font scaling at the default iOS size, Large (`maxFontSizeMultiplier={1}`), app-wide. Type does not grow past the designed size, so xLarge through the accessibility sizes (AX1–AX5) render like today's default layout. No layout fixes for xLarge or larger are needed. This is the design for [#98](https://github.com/jackroseman/pushup-counter/issues/98), logged from Jack's mom: she uses very large text and says the app looks terrible.
 
 This cap stops the overflow that makes the app look broken at large sizes. It does not give people larger type; they see the designed size. That supersedes the earlier choice to cap at xxxLarge and reflow three screens.
 
 Hero and display numbers (the live counter, the Today ring number, the 3-2-1 countdown, and the same kind of figure elsewhere) never scale with Dynamic Type (`allowFontScaling={false}`), so they stay at their designed size. The live counter's layout must not shift when the count goes from 1 to 2 to 3 digits: 9 to 10 should not move the box.
 
-`maxFontSizeMultiplier={1}` only caps growth. Sunny chose to allow xSmall, Small, and Medium to still shrink. Layouts stay fine at those sizes (see below).
+`maxFontSizeMultiplier={1}` only caps growth. Jack chose to allow xSmall, Small, and Medium to still shrink. Layouts stay fine at those sizes (see below).
 
 This is an over-the-air app change. It does not need a new native build, and it does not change the database. Production stays untouched until a later release to `main`.
 
 ## Problem and evidence
 
-[#98](https://github.com/jackroseman/pushup-counter/issues/98) is a feature request from Sunny's mom, a TestFlight tester, relayed by Sunny:
+[#98](https://github.com/jackroseman/pushup-counter/issues/98) is a feature request from Jack's mom, a TestFlight tester, relayed by Jack:
 
 > Create an FR to improve the app experience for users with large font. My mom has very large font and the app looks terrible
 
@@ -37,7 +37,7 @@ iOS typography is Dynamic Type. The default is Large (body text is 17 pt). The s
 
 On iPhone, UIKit scales each text style with its own curve. React Native applies one multiplier, `PixelRatio.getFontScale()`, to every `Text` font size. At xxxLarge that multiplier is 23/17 (about 1.35). At AX5 it is about 3.12, so the 180 pt live counter becomes about 560 pt.
 
-The design tokens in `src/ui/tokens.ts` are the default-size values. The shared `Text` component does not cap scaling, and neither do the raw React Native `Text` views in `Button`, `Pill`, and `Avatar`. So on a real iPhone the type already grows — and shrinks — with the system setting. The containers often do not grow with it.
+The design tokens in `src/ui/tokens.ts` are the default-size values. The shared `Text` component does not cap scaling, and neither do the raw React Native `Text` views in `Button`, `Pill`, and `Avatar`. So on a real iPhone the type already grows and shrinks with the system setting. The containers often do not grow with it.
 
 React Native has no `minFontSizeMultiplier`. `maxFontSizeMultiplier={1}` stops growth at Large but still lets the scale fall below 1.0. To stop shrinking as well, the app would have to set `allowFontScaling={false}` app-wide.
 
@@ -76,7 +76,7 @@ xSmall, Small, and Medium (about 0.82×, 0.88×, and 0.94×) were not recaptured
 
 The visible effect is slightly smaller labels and slightly more padding. Caption text at xSmall is about 10 pt, which is small, but that is the size the person asked for. Hero and display numbers stay at their designed size either way, so the live counter and the Today ring number will look large next to shrunken labels; that is already implied by the hero decision.
 
-Sunny chose to allow xSmall, Small, and Medium. Use `maxFontSizeMultiplier={1}` only; do not also set `allowFontScaling={false}` app-wide.
+Jack chose to allow xSmall, Small, and Medium. Use `maxFontSizeMultiplier={1}` only; do not also set `allowFontScaling={false}` app-wide.
 
 ## Why the live counter glitches at 9 → 10
 
@@ -98,7 +98,7 @@ Today's ring and no-goal count use the same `RollingNumber` pattern, so they can
 
 **Non-goals**
 
-- Reflowing layouts for xLarge–xxxLarge or for AX1–AX5. Sunny first decided not to support accessibility sizes as a target, and then chose to cap at Large, so those larger-size layout fixes are out of scope.
+- Reflowing layouts for xLarge–xxxLarge or for AX1–AX5. Jack first decided not to support accessibility sizes as a target, and then chose to cap at Large, so those larger-size layout fixes are out of scope.
 - An in-app text-size control. iOS Settings remains the control.
 - Matching UIKit's per-style metrics exactly.
 - Redesigning the product, changing copy, or changing how reps are counted.
@@ -159,16 +159,16 @@ Follow the testing philosophy in [docs/developer-guide.md](../developer-guide.md
 ## Rollout and migration
 
 - No database migration.
-- **OTA-safe.** This is JavaScript layout and typography. It does not add or change native modules, fonts, or the app config, so the native fingerprint should not change. Do not start an EAS build unless something unexpected in implementation would change native code, and only with Sunny's OK.
+- **OTA-safe.** This is JavaScript layout and typography. It does not add or change native modules, fonts, or the app config, so the native fingerprint should not change. Do not start an EAS build unless something unexpected in implementation would change native code, and only with Jack's OK.
 - Already-installed 1.3.1 (and later) builds pick this up on the matching update channel.
 - Production is unchanged until a later `dev` → `main` release. The completing implementation PR, and the release PR, should say `Closes #98`. This RFC PR must not.
 
 ## Alternatives
 
-- **Cap at xxxLarge, and fix the three screens that slip** (Challenges Your-turn rows, Settings rows, and the New challenge header and friend names). This was the accepted option earlier on 2026-11-29. It would have given people on the standard slider, and mom, the largest standard size. Superseded; Sunny changed the cap to Large and dropped those layout fixes.
+- **Cap at xxxLarge, and fix the three screens that slip** (Challenges Your-turn rows, Settings rows, and the New challenge header and friend names). This was the accepted option earlier on 2026-11-29. It would have given people on the standard slider, and mom, the largest standard size. Superseded; Jack changed the cap to Large and dropped those layout fixes.
 - **Cap at xLarge, with little or no layout work.** Almost every screen is already clean at xLarge; the leftover is long Your-turn titles. Not chosen.
-- **Support AX1–AX5 with a full reflow** (the first draft of this RFC). That would make the app work at mom's likely size without a cap. Sunny decided not to support those sizes as a layout target. Rejected.
-- **Disable scaling in both directions (`allowFontScaling={false}` app-wide).** Everyone would see the designed size, including people on xSmall–Medium. Considered as option B; Sunny chose option A instead, so smaller sizes still shrink.
+- **Support AX1–AX5 with a full reflow** (the first draft of this RFC). That would make the app work at mom's likely size without a cap. Jack decided not to support those sizes as a layout target. Rejected.
+- **Disable scaling in both directions (`allowFontScaling={false}` app-wide).** Everyone would see the designed size, including people on xSmall–Medium. Considered as option B; Jack chose option A instead, so smaller sizes still shrink.
 - **Rely on `fontVariant: ['tabular-nums']` alone to stop the 9 → 10 jump.** The counter token already does this, and the box still changes width when a digit is added. Rejected; the reserved 3-digit width is what keeps the layout still.
 - **Do nothing.** The app stays hard to use at large and accessibility sizes. Rejected; we have a direct report.
 - **Rebuild the UI in SwiftUI** so type follows UIFontMetrics automatically. That would be a native rebuild, not an OTA typography pass, and it is out of scope.
@@ -177,12 +177,12 @@ Follow the testing philosophy in [docs/developer-guide.md](../developer-guide.md
 
 | Date | Decision | By |
 | --- | --- | --- |
-| 2026-11-29 | Do not support accessibility text sizes (AX1–AX5) as a layout target. Those sizes are capped rather than getting their own reflowed layouts. | Sunny |
-| 2026-11-29 | Cap font scaling at xxxLarge (23/17, about 1.35×) and fix Challenges Your-turn rows, Settings rows, and the New challenge header and friend names so those screens hold up at that size. **Superseded the same day:** the cap is now Large, and those layout fixes are not in scope. | Sunny |
-| 2026-11-29 | Cap font scaling at the default size, Large (`maxFontSizeMultiplier={1}`), app-wide. No layout fixes for xLarge or larger. This supersedes the xxxLarge decision. | Sunny |
-| 2026-11-29 | Hero and display numbers (the live set counter, the Today ring number, the 3-2-1 countdown, and the same kind of figure elsewhere) never scale with Dynamic Type (`allowFontScaling={false}`). They stay at their designed size. | Sunny |
-| 2026-11-29 | The live counter's layout must not shift between 1, 2, and 3 digits. Use a fixed-width container or tabular numbers, centered, so 9 to 10 does not move the layout. | Sunny |
-| 2026-11-29 | Allow xSmall, Small, and Medium to still shrink the type. Use `maxFontSizeMultiplier={1}` only; do not also disable scaling in both directions. | Sunny |
-| 2026-11-29 | Accepted by merging [PR #109](https://github.com/jackroseman/pushup-counter/pull/109) into `dev`. | Sunny |
+| 2026-11-29 | Do not support accessibility text sizes (AX1–AX5) as a layout target. Those sizes are capped rather than getting their own reflowed layouts. | Jack |
+| 2026-11-29 | Cap font scaling at xxxLarge (23/17, about 1.35×) and fix Challenges Your-turn rows, Settings rows, and the New challenge header and friend names so those screens hold up at that size. **Superseded the same day:** the cap is now Large, and those layout fixes are not in scope. | Jack |
+| 2026-11-29 | Cap font scaling at the default size, Large (`maxFontSizeMultiplier={1}`), app-wide. No layout fixes for xLarge or larger. This supersedes the xxxLarge decision. | Jack |
+| 2026-11-29 | Hero and display numbers (the live set counter, the Today ring number, the 3-2-1 countdown, and the same kind of figure elsewhere) never scale with Dynamic Type (`allowFontScaling={false}`). They stay at their designed size. | Jack |
+| 2026-11-29 | The live counter's layout must not shift between 1, 2, and 3 digits. Use a fixed-width container or tabular numbers, centered, so 9 to 10 does not move the layout. | Jack |
+| 2026-11-29 | Allow xSmall, Small, and Medium to still shrink the type. Use `maxFontSizeMultiplier={1}` only; do not also disable scaling in both directions. | Jack |
+| 2026-11-29 | Accepted by merging [PR #109](https://github.com/jackroseman/pushup-counter/pull/109) into `dev`. | Jack |
 | 2026-11-29 | Implemented in [PR #110](https://github.com/jackroseman/pushup-counter/pull/110). | |
-| 2026-11-29 | Native UIKit and SwiftUI controls (tab bar, navigation titles, segmented controls, menus, alerts, sheets, date pickers) also cap at Large, while smaller sizes still shrink. `maxFontSizeMultiplier` does not apply to them; use `maximumContentSizeCategory` on the window and SwiftUI `dynamicTypeSize({ max: 'large' })` on Expo UI hosts. | Sunny |
+| 2026-11-29 | Native UIKit and SwiftUI controls (tab bar, navigation titles, segmented controls, menus, alerts, sheets, date pickers) also cap at Large, while smaller sizes still shrink. `maxFontSizeMultiplier` does not apply to them; use `maximumContentSizeCategory` on the window and SwiftUI `dynamicTypeSize({ max: 'large' })` on Expo UI hosts. | Jack |

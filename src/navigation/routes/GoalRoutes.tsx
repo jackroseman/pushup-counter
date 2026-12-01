@@ -23,7 +23,6 @@ export function GoalRoute({ navigation }: Props<'GoalSetup'>) {
   );
 }
 
-/** Username screen. First time: required Continue, no Back. Editing: a draft with a native Save button and the Discard prompt. */
 export function ProfileSetupRoute({ navigation }: Props<'ProfileSetup'>) {
   const invite = usePendingInvite();
   const [leaving, setLeaving] = useState(false);

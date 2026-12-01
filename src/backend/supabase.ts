@@ -10,7 +10,6 @@ const secureStorage = {
   removeItem: (key: string) => SecureStore.deleteItemAsync(key),
 };
 
-/** null when this build has no backend config (e.g. local dev without EAS env vars). */
 export const supabase: SupabaseClient | null = backendConfig
   ? createClient(backendConfig.url, backendConfig.anonKey, {
       auth: { storage: secureStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },

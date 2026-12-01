@@ -1,8 +1,3 @@
-/**
- * The invite someone opened but hasn't acted on yet (signed out, picking a username, or in
- * first-run onboarding). Kept for this app session only, so Welcome and Pick a username can
- * say who invited them and the Add friend sheet comes back afterwards.
- */
 import { useSyncExternalStore } from 'react';
 
 import type { Inviter } from './api';
@@ -19,7 +14,6 @@ export const pendingInvite = {
     current = next;
     listeners.forEach((l) => l());
   },
-  /** Fill in who it's from once the preview loads (only for the same code). */
   setInviter(code: string, inviter: Inviter | null) {
     if (current?.code === code && current.inviter !== inviter) pendingInvite.set({ code, inviter });
   },

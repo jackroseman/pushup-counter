@@ -35,6 +35,68 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Migration-order compares this SHA to the PR base (or the push's
+          # previous SHA). A shallow clone does not have that other tip.
+          fetch-depth: 0
+
+      - name: Migration timestamps vs the base branch
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch origin "${{ github.base_ref }}"
+            python3 .github/scripts/migration-order.py --base "origin/${{ github.base_ref }}" --head HEAD
+          elif [ "${{ github.event_name }}" = "push" ]; then
+            BEFORE="${{ github.event.before }}"
+            if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+              if git rev-parse --verify --quiet HEAD^ >/dev/null; then
+                BEFORE="$(git rev-parse HEAD^)"
+              else
+                echo "No parent commit to compare; skipping the order check."
+                exit 0
+              fi
+            fi
+            python3 .github/scripts/migration-order.py --base "$BEFORE" --head HEAD
+          else
+            if git rev-parse --verify --quiet HEAD^ >/dev/null; then
+              python3 .github/scripts/migration-order.py --base HEAD^ --head HEAD
+            else
+              echo "No parent commit to compare; skipping the order check."
+            fi
+          fi
+
+      # The production GitHub environment only allows the main branch, so a
+      # release PR cannot use `environment: production` (GitHub rejects
+      # refs/pull/*/merge before any step runs). SUPABASE_ACCESS_TOKEN is a
+      # repo secret and PROD_PROJECT_REF is a repo variable; both are
+      # available on a same-repo PR. This step lives in the required
+      # "checks" job so a red dry-run blocks the merge. Never --include-all;
+      # never apply.
+      - uses: supabase/setup-cli@v1
+        if: >
+          github.event_name == 'pull_request' &&
+          github.base_ref == 'main' &&
+          github.event.pull_request.head.ref == 'dev' &&
+          github.event.pull_request.head.repo.full_name == github.repository
+        with:
+          version: 3.4.0
+
+      - name: Production migrations dry run
+        if: >
+          github.event_name == 'pull_request' &&
+          github.base_ref == 'main' &&
+          github.event.pull_request.head.ref == 'dev' &&
+          github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ vars.PROD_PROJECT_REF }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_ACCESS_TOKEN}" ] || [ -z "${SUPABASE_PROJECT_REF}" ]; then
+            echo "::error::SUPABASE_ACCESS_TOKEN or PROD_PROJECT_REF is not set; cannot dry-run production migrations."
+            exit 1
+          fi
+          supabase db push --remote="$SUPABASE_PROJECT_REF" --dry-run
 
       - uses: actions/setup-node@v4
         with:
@@ -65,7 +127,21 @@ jobs:
       - name: Release version bump tests (scripts/release-version-bump.mjs)
         run: node --test scripts/tests/release-version-bump-cases.mjs
 
-      # No database: the guards and SQL of supabase/staging/sync-from-prod.mjs.
+      - name: Issue lifecycle label tests (.github/scripts/issue-lifecycle-labels.py)
+        run: python3 .github/scripts/tests/issue-lifecycle-labels-cases.py
+
+      - name: Release-closes tests (.github/scripts/release_closes.py)
+        run: python3 .github/scripts/tests/release-closes-cases.py
+
+      - name: Migration-order tests (.github/scripts/migration-order.py)
+        run: python3 .github/scripts/tests/migration-order-cases.py
+
+      - name: Deploy-failure issue tests (.github/scripts/report-deploy-failure.py)
+        run: python3 .github/scripts/tests/report-deploy-failure-cases.py
+
+      - name: Staging-deploy gate tests (.github/scripts/staging-deploy-gate.py)
+        run: python3 .github/scripts/tests/staging-deploy-gate-cases.py
+
       - name: Staging sync tests (supabase/staging/sync-from-prod.mjs)
         run: node --test supabase/tests/sync-staging.test.mjs
 
@@ -144,14 +220,56 @@ jobs:
             echo "ship=true" >> "$GITHUB_OUTPUT"
           fi
 
+  # On push to main, dry-run production migrations *without* --include-all
+  # and fail before eas-ship starts a build or OTA if anything would be
+  # inserted out of order. This job uses environment: production so it can
+  # read the environment secret SUPABASE_PROJECT_REF; that environment
+  # only allows the main branch, which is why the release PR dry-run lives
+  # in the required "checks" job instead. supabase-deploy.yml still applies
+  # after merge; this gate only ensures a red prod dry-run cannot race an OTA.
+  prod-migrations-dry-run:
+    name: prod-migrations-dry-run
+    if: github.event_name == 'push' && github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check secrets
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_PROJECT_REF" ]; then
+            echo "::error::SUPABASE_ACCESS_TOKEN or SUPABASE_PROJECT_REF is not set; cannot dry-run production migrations."
+            exit 1
+          fi
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+
+      # No --include-all: an out-of-order file must fail here, not be applied later.
+      - name: Production migrations dry run
+        run: supabase db push --remote="$SUPABASE_PROJECT_REF" --dry-run
+
   ship:
     name: ship (${{ github.ref_name == 'main' && 'production' || 'development' }})
-    needs: [checks, should-ship]
+    needs: [checks, should-ship, prod-migrations-dry-run]
+    # always() so a skipped prod dry-run on dev does not skip ship. On main
+    # the dry-run must have succeeded. checks / should-ship must still pass.
     if: >
+      always() &&
       github.event_name == 'push' &&
       (github.ref_name == 'dev' || github.ref_name == 'main') &&
       needs.checks.result == 'success' &&
-      needs.should-ship.outputs.ship == 'true'
+      needs.should-ship.outputs.ship == 'true' &&
+      (
+        github.ref_name != 'main' ||
+        needs.prod-migrations-dry-run.result == 'success'
+      )
     uses: ./.github/workflows/eas-ship.yml
     secrets: inherit
     permissions:

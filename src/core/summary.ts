@@ -5,9 +5,7 @@ export interface SessionSummary {
   fullReps: number;
   goodReps: number;
   shallowReps: number;
-  /** 0..100, rounded. */
   percentFull: number;
-  /** Average range of motion in centimeters over reps that had depth data, null if none. */
   avgRangeOfMotionCm: number | null;
   durationSec: number;
 }

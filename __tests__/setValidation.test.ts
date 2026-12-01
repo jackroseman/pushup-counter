@@ -1,11 +1,12 @@
 import { statusForDbError, validateBattleSet } from '../supabase/functions/_shared/setValidation';
+import { repNumber } from '../src/core';
 
 const BATTLE = '22222222-2222-4222-8222-222222222222';
 const cfg = { algorithmVersion: 2, floorDistance: 0.08, fullRatio: 0.7, goodRatio: 0.45, minCountRatio: 0.3, minRepIntervalMs: 400 };
 function set(n = 3, extra: Record<string, unknown> = {}) {
   const start = 1_700_000_000_000;
   const reps = Array.from({ length: n }, (_, i) => ({
-    index: i + 1,
+    index: repNumber(i + 1),
     startedAt: start + 1000 + i * 1500,
     bottomAt: start + 1600 + i * 1500,
     timestamp: start + 2200 + i * 1500,
@@ -53,7 +54,7 @@ describe('validateBattleSet', () => {
 
   it('rejects non-monotonic reps and reps outside the set', () => {
     const s = set(3);
-    s.reps[2].index = 5;
+    s.reps[2].index = repNumber(5);
     expect(validateBattleSet(s)).toMatchObject({ ok: false, error: expect.stringMatching(/indices/) });
     const t = set(3);
     t.reps[2].timestamp = t.reps[1].timestamp - 10;

@@ -17,7 +17,6 @@ const MONTH_BARS = 12;
 export interface DayBucket {
   date: string;
   reps: number;
-  /** Daily target when a goal covered this date, including 0 on a rest day. Null when there was no goal. */
   target: number | null;
 }
 
@@ -69,7 +68,6 @@ export function formatCount(n: number): string {
   return Math.trunc(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-/** Locked badge copy, e.g. `258 to 1,000`. */
 export function lockedBadgeText(remaining: number, milestone: number): string {
   return `${formatCount(remaining)} to ${formatCount(milestone)}`;
 }

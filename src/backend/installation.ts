@@ -1,6 +1,5 @@
 import type { KeyValueStore } from '../storage/history';
 
-/** Random per-install id (reset on reinstall). Not tied to the hardware or to the account. */
 export const INSTALLATION_ID_KEY = 'installationId.v1';
 
 export function newInstallationId(random: () => number = Math.random): string {

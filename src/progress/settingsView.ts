@@ -1,7 +1,6 @@
 import { goalForDate, type GoalEnrollment } from './goals';
 import { formatCount } from './progress';
 
-/** `18:00` → `6:00 PM`. */
 export function clockLabel(hhmm: string): string {
   const [h, m] = hhmm.split(':').map(Number);
   if (!Number.isFinite(h) || !Number.isFinite(m)) return hhmm;
@@ -16,12 +15,10 @@ export function shortClockLabel(hhmm: string): string {
   return full.replace(':00 ', ' ');
 }
 
-/** `9 PM – 8 AM`. */
 export function quietHoursLabel(start: string, end: string): string {
   return `${shortClockLabel(start)} – ${shortClockLabel(end)}`;
 }
 
-/** `HH:MM` ↔ a Date today (for the native time picker). */
 export function clockToDate(hhmm: string, base: Date = new Date()): Date {
   const [h, m] = hhmm.split(':').map(Number);
   const d = new Date(base.getTime());
@@ -44,7 +41,6 @@ export function goalValue(enrollments: readonly GoalEnrollment[], today: string)
   return `${formatCount(goal.target)} a day`;
 }
 
-/** The target the reminder preview quotes: today's, else the next day with one (up to a week out). */
 export function reminderTarget(enrollments: readonly GoalEnrollment[], today: string, addDays: (iso: string, n: number) => string): number | null {
   for (let i = 0; i < 8; i++) {
     const goal = goalForDate(enrollments, addDays(today, i));
@@ -53,7 +49,6 @@ export function reminderTarget(enrollments: readonly GoalEnrollment[], today: st
   return null;
 }
 
-/** "Sets backed up" value. */
 export function backupValue(status: { eligible: number; backedUp: number } | null, running: boolean): string {
   if (running) return 'Backing up';
   if (!status) return 'Not yet';

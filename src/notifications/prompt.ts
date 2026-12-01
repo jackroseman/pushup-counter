@@ -65,7 +65,6 @@ const DISMISS_KEY = 'notification-banner-dismiss.v1';
 
 const listeners = new Set<() => void>();
 
-/** Subscribe to sheet and banner storage changes on this phone. */
 export function subscribeNotificationOptInStorage(listener: () => void): () => void {
   listeners.add(listener);
   return () => {
@@ -77,7 +76,6 @@ function emitNotificationOptInStorage(): void {
   for (const listener of listeners) listener();
 }
 
-/** Whether the sheet has been answered on this phone. */
 export async function readNotificationPromptShown(storage: { getItem: (key: string) => Promise<string | null> }): Promise<boolean> {
   return (await storage.getItem(SHOWN_KEY).catch(() => null)) === '1';
 }

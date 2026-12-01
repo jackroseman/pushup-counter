@@ -3,22 +3,30 @@
 # them onto that PR's body.
 #
 # GitHub only auto-closes issues from PRs merged into the default branch (main).
-# Feature PRs target dev, so their Closes #N lines do not close the issue, and a
-# merge commit does not reliably chain those keywords through. The release PR
-# has to list the same issues itself. Open issues mean the work is not in
-# production yet.
+# Feature PRs target the integration branch, so their Closes #N lines do not
+# close the issue, and a merge commit does not reliably chain those keywords
+# through. The release PR has to list the same issues itself. Open issues mean
+# the work is not in production yet.
+#
+# The list is every issue referenced with Closes/Fixes/Resolves or (on an
+# implementation PR) Refs in the included PRs, plus the `issues:` lists in RFC
+# files this release implements. Commit subjects like "(#99)" are not treated
+# as pull requests unless that number is actually a PR.
 #
 #   .github/scripts/release-closes.sh              # print the section to stdout
 #   .github/scripts/release-closes.sh --apply 12   # insert or refresh the section on PR #12
+#   .github/scripts/release-closes.sh --verify 12  # fail if any Closes #N issue is still open
 #
 # Needs git, gh, and python3. Fetch origin/main and origin/dev first (release.sh
 # and the workflow already do). Never merges the PR.
 set -euo pipefail
 
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 REPO="${REPO:-jackroseman/pushup-counter}"
 BASE="${BASE:-origin/main}"
 HEAD="${HEAD:-origin/dev}"
 APPLY_PR=""
+VERIFY_PR=""
 
 if [ "${1:-}" = "--apply" ]; then
   APPLY_PR="${2:-}"
@@ -26,53 +34,24 @@ if [ "${1:-}" = "--apply" ]; then
     echo "usage: .github/scripts/release-closes.sh --apply <pr-number>" >&2
     exit 2
   fi
+elif [ "${1:-}" = "--verify" ]; then
+  VERIFY_PR="${2:-}"
+  if [ -z "$VERIFY_PR" ]; then
+    echo "usage: .github/scripts/release-closes.sh --verify <pr-number>" >&2
+    exit 2
+  fi
 elif [ -n "${1:-}" ]; then
-  echo "usage: .github/scripts/release-closes.sh [--apply <pr-number>]" >&2
+  echo "usage: .github/scripts/release-closes.sh [--apply|--verify <pr-number>]" >&2
   exit 2
 fi
 
-collect_pr_numbers() {
-  git log --format=%s "$BASE".."$HEAD" \
-    | grep -Eo 'Merge pull request #[0-9]+|\(#[0-9]+\)' \
-    | grep -Eo '[0-9]+' \
-    | sort -n -u
-}
-
-extract_closes() {
-  python3 - "$@" <<'PY'
-import re, sys
-
-kw = re.compile(r"(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b")
-ref = re.compile(r"(?:https://github.com/[\w.-]+/[\w.-]+/issues/|#)\s*(\d+)")
-nums = set()
-text = sys.stdin.read()
-for m in kw.finditer(text):
-    chunk = text[m.end():].split("\n", 1)[0]
-    if not re.match(r"^\s*(?:https://github.com/[\w.-]+/[\w.-]+/issues/|#)", chunk):
-        continue
-    nums.update(int(n) for n in ref.findall(chunk))
-for n in sorted(nums):
-    print(n)
-PY
+collect_section() {
+  python3 "$ROOT/.github/scripts/release_closes.py" \
+    --repo "$REPO" --base "$BASE" --head "$HEAD"
 }
 
 START="<!-- release-closes:start -->"
 END="<!-- release-closes:end -->"
-
-section_from_issues() {
-  python3 -c '
-import sys
-nums = [n.strip() for n in sys.stdin.read().split() if n.strip()]
-if not nums:
-    raise SystemExit
-print("## Issues this release closes")
-print()
-print("<!-- release-closes:start -->")
-for n in nums:
-    print(f"Closes #{n}")
-print("<!-- release-closes:end -->")
-'
-}
 
 apply_section() {
   # stdin: current body; argv: section text (or empty to strip)
@@ -100,25 +79,20 @@ sys.stdout.write(out)
 ' "$1"
 }
 
-PR_NUMBERS="$(collect_pr_numbers || true)"
-ISSUE_NUMBERS=""
-if [ -n "$PR_NUMBERS" ]; then
-  BODIES=""
-  for n in $PR_NUMBERS; do
-    BODY="$(gh pr view "$n" -R "$REPO" --json body --jq '.body // empty')"
-    BODIES="${BODIES}${BODY}"$'\n'
-  done
-  ISSUE_NUMBERS="$(printf '%s' "$BODIES" | extract_closes || true)"
+if [ -n "$VERIFY_PR" ]; then
+  python3 "$ROOT/.github/scripts/release_closes.py" \
+    --repo "$REPO" --verify "$VERIFY_PR"
+  exit $?
 fi
 
-SECTION=""
-if [ -n "$ISSUE_NUMBERS" ]; then
-  SECTION="$(printf '%s\n' $ISSUE_NUMBERS | section_from_issues)"
-fi
+SECTION="$(collect_section || true)"
 
 if [ -z "$APPLY_PR" ]; then
   if [ -n "$SECTION" ]; then
-    printf '%s\n' "$SECTION"
+    printf '%s' "$SECTION"
+    if [ "${SECTION: -1}" != $'\n' ]; then
+      printf '\n'
+    fi
   fi
   exit 0
 fi
@@ -129,7 +103,6 @@ if [ "$UPDATED" = "$CURRENT" ] || [ "$UPDATED" = "$CURRENT"$'\n' ]; then
   echo "PR #$APPLY_PR already has the right Closes lines"
   exit 0
 fi
-# gh pr edit --body-file avoids shell-quoting the markdown
 TMP="$(mktemp)"
 printf '%s' "$UPDATED" >"$TMP"
 gh pr edit "$APPLY_PR" -R "$REPO" --body-file "$TMP"

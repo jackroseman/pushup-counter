@@ -4,7 +4,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { signInWithApple } from '../../backend/auth';
 import { supabase } from '../../backend/supabase';
 import { useBackend } from '../../backend/BackendProvider';
-import { useIdentity } from '../../backend/IdentityProvider';
+import { useIdentity, isReadyProfile, readyProfile } from '../../backend/IdentityProvider';
 import { api } from '../../battles/api';
 import { challengeName, kindLabel, lengthLabel } from '../../battles/challengeView';
 import { friendlyError, InvitePreview, personName } from '../../battles/model';
@@ -23,7 +23,6 @@ const PROBLEM: Record<string, string> = {
 
 const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
-/** Someone opened a challenge link: what it is, and Join (frame 24 layout). Works signed out to preview. */
 export function LinkInviteScreen(props: {
   token: string;
   onJoined: (battleId: string, promptNotifications?: boolean) => void;
@@ -80,7 +79,7 @@ export function LinkInviteScreen(props: {
   const from = preview.creator ? personName(preview.creator) : 'A friend';
   const shape = { kind: c.kind, windowUnit: c.windowUnit ?? null, startsAt: c.startsAt ?? null, endsAt: c.endsAt };
   const length = lengthLabel(shape);
-  const isSelf = !!preview.creator && preview.creator.username === profile?.username;
+  const isSelf = !!preview.creator && preview.creator.username === readyProfile(profile)?.username;
   const needsGoal = c.kind === 'streak' && !hasGoal;
 
   return (
@@ -113,7 +112,7 @@ export function LinkInviteScreen(props: {
             </ListGroup>
           </>
         ) : null}
-        {session && profile && !preview.member && preview.creator && !isSelf ? (
+        {session && isReadyProfile(profile) && !preview.member && preview.creator && !isSelf ? (
           <ListGroup style={styles.friendGroup}>
             <ListRow title={`Add ${from} as a friend`} switchValue={addFriend} onSwitchChange={setAddFriend} />
           </ListGroup>
@@ -138,9 +137,9 @@ export function LinkInviteScreen(props: {
               if (!r.ok && !r.cancelled) setError(r.message ?? 'Sign-in failed.');
             }}
           />
-        ) : profile === undefined ? (
+        ) : profile.kind === 'unknown' ? (
           <ActivityIndicator color={color.secondary} />
-        ) : profile === null ? (
+        ) : profile.kind === 'needsUsername' ? (
           <Button title="Pick a username" onPress={props.onProfile} />
         ) : preview.member ? (
           <Button title="Open challenge" onPress={() => onJoined(c.id)} />
@@ -156,13 +155,13 @@ export function LinkInviteScreen(props: {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.bg },
-  loading: { marginTop: 48 },
+  loading: { marginTop: space.block },
   content: { paddingHorizontal: gutter, paddingBottom: space.xxl },
-  head: { alignItems: 'center', marginTop: 40 },
+  head: { alignItems: 'center', marginTop: space.display },
   title: { marginTop: space.md },
-  sub: { marginTop: 6 },
-  group: { marginTop: 28 },
+  sub: { marginTop: space.tight },
+  group: { marginTop: space.section },
   friendGroup: { marginTop: space.md },
-  note: { marginTop: 10, marginHorizontal: space.xxs },
+  note: { marginTop: space.compact, marginHorizontal: space.xxs },
   footer: { paddingHorizontal: gutter, paddingTop: space.xs, paddingBottom: space.md },
 });

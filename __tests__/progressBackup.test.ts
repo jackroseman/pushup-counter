@@ -83,7 +83,7 @@ describe('progress backup copy', () => {
     expect(REFRESH_FAILED).toBe("Couldn't refresh.");
     expect(OLDER_SETS_NOTE).toBe('Older sets are in your charts.');
     expect(SYNCED_LATE).toBe('Synced late. It counts in your totals, not in your streak.');
-    expect(OLD_SETS_NOTE).toBe("Sets older than 60 days still count toward your records. They don't rebuild a streak.");
+    expect(OLD_SETS_NOTE).toBe("Older sets still count toward your records. They don't rebuild a streak.");
   });
 });
 

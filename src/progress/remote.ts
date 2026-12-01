@@ -7,7 +7,7 @@ import type { ProgramId } from './programs';
 export const OLDER_SETS_NOTE = 'Older sets are in your charts.';
 export const REFRESH_FAILED = "Couldn't refresh.";
 export const SYNCED_LATE = 'Synced late. It counts in your totals, not in your streak.';
-export const OLD_SETS_NOTE = "Sets older than 60 days still count toward your records. They don't rebuild a streak.";
+export const OLD_SETS_NOTE = "Older sets still count toward your records. They don't rebuild a streak.";
 export const GOAL_SYNC_KEY = 'pushupcounter.goalSync.v1';
 
 export interface ServerSet {
@@ -220,7 +220,6 @@ export function enrollmentsFromServer(rows: readonly ServerEnrollment[]): GoalEn
   }));
 }
 
-/** Server sets, plus any set still only on this phone. A shared id is counted once. */
 export function mergeWorkouts(serverSets: readonly ServerSet[], local: readonly Workout[]): { workouts: Workout[]; unsynced: boolean } {
   const server = workoutsFromServer(serverSets);
   const ids = new Set(server.map((workout) => workout.id));
@@ -257,7 +256,6 @@ export function progressFromServer(doc: ServerProgress, phoneSetCount: number): 
   };
 }
 
-/** Phone math for the sets the server has not received yet, on top of the server sets. */
 export function progressWithUnsynced(doc: ServerProgress, local: readonly Workout[]): { today: TodayModel; progress: ProgressModel } {
   const { workouts } = mergeWorkouts(doc.sets, local);
   const enrollments = enrollmentsFromServer(doc.enrollments);
@@ -331,7 +329,6 @@ export function queueGoalEdit(userId: string, choice: GoalChoice, basedOn: GoalS
   return { userId, pending: choice, basedOn, settled: false };
 }
 
-/** Keep a pending edit from being offered twice in one session after it lands. */
 export function goalSyncSettled(userId: string, basedOn: GoalSnapshot | null): GoalSyncState {
   return { userId, pending: null, basedOn, settled: true };
 }

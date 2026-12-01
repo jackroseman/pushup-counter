@@ -1,0 +1,73 @@
+# When a dev → main release PR is opened or updated, require that the latest
+# supabase-deploy run on `dev` succeeded, and that its SHA is this release
+# head or an ancestor of it. A later failed staging deploy (as on #131)
+# fails this gate until a successful deploy exists again.
+#
+# Only the trusted same-repo dev → main PR reaches this job. Feature PRs
+# target dev and never run it.
+name: Release PR staging deploy
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+    branches: [main]
+
+concurrency:
+  group: release-staging-deploy-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  staging-deploy:
+    name: Latest staging deploy on dev succeeded
+    if: >
+      github.event.pull_request.head.ref == 'dev' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Fetch dev
+        run: git fetch origin dev
+
+      - name: Check the latest supabase-deploy run on dev
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          HEAD_SHA="${{ github.event.pull_request.head.sha }}"
+          gh run list --repo "${{ github.repository }}" \
+            --workflow supabase-deploy.yml \
+            --branch dev \
+            --limit 20 \
+            --json conclusion,status,headSha,url,databaseId,event,createdAt \
+            > /tmp/staging-deploys.json
+          python3 - << 'PY'
+          import json
+          from pathlib import Path
+          runs = json.loads(Path("/tmp/staging-deploys.json").read_text() or "[]")
+          Path("/tmp/candidate-shas.txt").write_text(
+              "\n".join(r.get("headSha") or "" for r in runs if r.get("headSha"))
+          )
+          PY
+          ancestors=""
+          while IFS= read -r sha; do
+            if [ -n "$sha" ] && git merge-base --is-ancestor "$sha" "$HEAD_SHA" 2>/dev/null; then
+              if [ -n "$ancestors" ]; then
+                ancestors="${ancestors},${sha}"
+              else
+                ancestors="$sha"
+              fi
+            fi
+          done < /tmp/candidate-shas.txt
+          python3 .github/scripts/staging-deploy-gate.py \
+            --head-sha "$HEAD_SHA" \
+            --runs-json /tmp/staging-deploys.json \
+            --ancestor-shas "$ancestors"

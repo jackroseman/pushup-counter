@@ -7,7 +7,7 @@ import { WelcomeScreen } from '../../screens/onboarding/WelcomeScreen';
 import { GoalPickScreen } from '../../screens/onboarding/GoalPickScreen';
 import { HowItWorksScreen } from '../../screens/onboarding/HowItWorksScreen';
 import { useBackend } from '../../backend/BackendProvider';
-import { useIdentity } from '../../backend/IdentityProvider';
+import { useIdentity, isReadyProfile } from '../../backend/IdentityProvider';
 import { signInWithApple } from '../../backend/auth';
 import { historyStore } from '../../session/useSession';
 import { faceTrackingSupported } from '../../sensors';
@@ -24,10 +24,8 @@ import { pendingInvite, usePendingInvite } from '../../invites/pending';
 import { Frame } from '../frame';
 import type { Props, RootStackParamList } from '../types';
 
-/** Once the gate has landed on Today, don't re-check until sign-out. */
 let settled = false;
 
-/** Challenge invite token to reopen after username and remaining onboarding. */
 let heldChallengeToken: string | null = null;
 
 export function holdChallengeInvite(token: string | null): void {
@@ -40,9 +38,7 @@ type Finisher = {
   reset: (state: { index: number; routes: { name: keyof RootStackParamList; params?: RootStackParamList[keyof RootStackParamList] }[] }) => void;
 };
 
-/** Routes a signed-out person may stay on (challenge preview). Friend invites go through Welcome. */
 const ALLOW_SIGNED_OUT = new Set(['Welcome', 'Invite']);
-/** Routes allowed while signed in with no username yet. */
 const ALLOW_NO_PROFILE = new Set(['ProfileSetup', 'Invite']);
 
 export function resetAccountGate(): void {
@@ -69,17 +65,12 @@ export function presentAccountScreen(navigation: Finisher, screen: AccountScreen
   else if (screen === 'howto') navigation.reset({ index: 0, routes: [{ name: 'HowItWorks', params: { onboarding: true } }] });
 }
 
-/** Send a signed-out person back to Welcome or Sign in to continue. */
 export async function resetToSignIn(navigation: Finisher): Promise<void> {
   resetAccountGate();
   const screen = await resolveAccountScreen({ signedIn: false, hasProfile: false });
   presentAccountScreen(navigation, screen);
 }
 
-/**
- * Mark first run done and land on Today (optionally with a set open on top). If an invite
- * link opened the app, its Add friend sheet opens over Today instead (invite frame b8).
- */
 export function finish(navigation: Finisher, thenSet = false): void {
   settled = true;
   markOnboarded(AsyncStorage).catch(() => {});
@@ -96,10 +87,6 @@ function currentRouteName(navigation: { getState?: () => { routes: { name: strin
   return state.routes[state.index]?.name;
 }
 
-/**
- * Session and username gate. Returns false while it's checking so Today stays blank instead
- * of flashing. Sign-out reopens the gate and returns to the sign-in screen.
- */
 export function useAccountGate(navigation: StackNav): boolean {
   const { session } = useBackend();
   const { profile } = useIdentity();
@@ -108,12 +95,12 @@ export function useAccountGate(navigation: StackNav): boolean {
   const run = useCallback(() => {
     let alive = true;
     const signedIn = !!session;
-    if (session && profile === undefined) {
+    if (session && profile.kind === 'unknown') {
       return () => {
         alive = false;
       };
     }
-    const hasProfile = !!profile;
+    const hasProfile = isReadyProfile(profile);
     resolveAccountScreen({ signedIn, hasProfile }).then((screen) => {
       if (!alive) return;
       const route = currentRouteName(navigation);
@@ -136,11 +123,11 @@ export function useAccountGate(navigation: StackNav): boolean {
   }, [navigation, session, profile]);
 
   useEffect(() => {
-    if (settled && session && profile) return undefined;
+    if (settled && session && isReadyProfile(profile)) return undefined;
     return run();
   }, [run, session, profile]);
 
-  return session && profile === undefined ? false : ready;
+  return session && profile.kind === 'unknown' ? false : ready;
 }
 
 function targetRoute(screen: AccountScreen): keyof RootStackParamList {
@@ -159,20 +146,17 @@ function targetRoute(screen: AccountScreen): keyof RootStackParamList {
   }
 }
 
-/**
- * Blank-until-ready flag for Today. The root AccountGateHost does the actual redirect.
- */
 export function useOnboardingGate(): boolean {
   const { session } = useBackend();
   const { profile } = useIdentity();
-  const knownReady = !!(settled && session && profile);
-  const profileLoading = !!(session && profile === undefined);
+  const knownReady = !!(settled && session && isReadyProfile(profile));
+  const profileLoading = !!(session && profile.kind === 'unknown');
   const [ready, setReady] = useState(settled);
 
   useEffect(() => {
     if (knownReady || profileLoading) return undefined;
     let alive = true;
-    void resolveAccountScreen({ signedIn: !!session, hasProfile: !!profile }).then((screen) => {
+    void resolveAccountScreen({ signedIn: !!session, hasProfile: isReadyProfile(profile) }).then((screen) => {
       if (!alive) return;
       if (screen === 'ready') {
         settled = true;
@@ -192,7 +176,6 @@ export function useOnboardingGate(): boolean {
   return ready;
 }
 
-/** Blank-screen host inside the navigation container so sign-out is caught on any tab. */
 export function AccountGateHost() {
   const navigation = useNavigation<StackNav>();
   useAccountGate(navigation);
@@ -223,8 +206,8 @@ export function WelcomeRoute({ navigation, route }: Props<'Welcome'>) {
 
   useEffect(() => {
     if (!session || signingIn) return;
-    if (profile === undefined) return;
-    if (profile === null) {
+    if (profile.kind === 'unknown') return;
+    if (profile.kind === 'needsUsername') {
       navigation.reset({ index: 0, routes: [{ name: 'ProfileSetup' }] });
       return;
     }
@@ -247,7 +230,6 @@ export function WelcomeRoute({ navigation, route }: Props<'Welcome'>) {
           const r = await signInWithApple();
           setSigningIn(false);
           if (r.ok) {
-            // The session/profile effect advances to username, goal, or Today.
           } else if (!r.cancelled) setError(r.message ?? 'Sign-in failed.');
         }}
       />

@@ -107,7 +107,6 @@ steps.push(
 );
 checks['hardening: helpers are not in the public schema'] = (r) => ok(r[0][0].count === 0, 'helpers still public');
 
-// ---- Phase 2b: identity ----
 const D='dddddddd-dddd-4ddd-8ddd-dddddddddddd', E='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 const TOKEN='ExponentPushToken[abc123]';
 steps.push(
@@ -155,7 +154,6 @@ Object.assign(checks, {
   'identity: D account and sets untouched': (r) => ok(r[0][0].count === 3, 'D sets'),
 });
 
-// ---- Phase 3: friends, async challenges, invite links, notifications ----
 const F='f0f0f0f0-f0f0-4f0f-8f0f-f0f0f0f0f0f0', G='a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', H='b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2';
 // Generated ids (challenges, tokens) are kept in a scratch table between steps.
 const ctx = (k) => `(select v from test_ctx where k='${k}')`;
@@ -304,7 +302,6 @@ Object.assign(checks, {
   'p3: service role registers the notify url': (r) => ok(r[r.length - 1][0].value === 'https://example.supabase.co/functions/v1/notify', 'url'),
 });
 
-// Finished-set claims: a recent solo set becomes the creator's attempt.
 const link = (id, n, k, user, opts = {}) =>
   `select set_config('request.jwt.claim.sub','',false); set role service_role; select public.submit_set(${q(rec(id, n, opts.period ?? 1500, opts.bottoms ?? [0.15], opts))} || jsonb_build_object('challengeId', ${ctx(k)}, 'userId', '${user}', 'linkFinishedSet', true)) is not null; reset role;`;
 const solo = (id, n, user, opts = {}) =>
@@ -386,7 +383,6 @@ Object.assign(checks, {
   'claim: restore the default window': (r) => ok(r[r.length - 1][0].age === '1800', 'age not restored'),
 });
 
-// ---- Slice 3: zone, goals, my_progress. Battle views stay; user_stats is gone. ----
 const P = 'abababab-abab-4aba-8aba-abababababab';
 const Q = 'cdcdcdcd-cdcd-4cdc-8cdc-cdcdcdcdcdcd';
 const isoDate = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
@@ -479,7 +475,6 @@ Object.assign(checks, {
   },
 });
 
-// ---- Slice 4: the weekly league. Aggregates are computed at call time. Crowns are last week. ----
 const LA = 'd1d1d1d1-d1d1-41d1-81d1-d1d1d1d1d1d1';
 const LB = 'd2d2d2d2-d2d2-42d2-82d2-d2d2d2d2d2d2';
 const LC = 'd3d3d3d3-d3d3-43d3-83d3-d3d3d3d3d3d3';
@@ -510,12 +505,12 @@ const leagueName = (rows, username) => rows.find((row) => row.username === usern
 const monday = (iso) => new Date(`${iso}T00:00:00Z`).getUTCDay() === 1;
 
 steps.push(
-  ['league: settings publish the grace, the weights, and the visibility value', `select key, value from app_settings where key in ('upload_grace_s', 'league_improvement_weights', 'friends_visibility') order by key;`],
+  ['league: settings publish the grace and the visibility value', `select key, value from app_settings where key in ('upload_grace_s', 'league_improvement_weights', 'friends_visibility') order by key;`],
   ['league: anon cannot call my_league (expect ERR)', `set role anon; select my_league(); reset role;`],
   ['league: a user without a username cannot call it (expect ERR)', `insert into auth.users values ('${LX}'); ${as(LX)} select my_league(); reset role;`],
   ['league: one person has no crown', `insert into auth.users values ('${LA}'),('${LB}'),('${LC}'); ${as(LA)} insert into profiles(id, username, time_zone) values ('${LA}', 'leaguea', 'UTC'); select my_league() as my_league; reset role;`],
   ['league: a zero tie shares the crown and a pending friend stays off', `${as(LB)} insert into profiles(id, username, time_zone) values ('${LB}', 'leagueb', 'UTC'); reset role; ${as(LC)} insert into profiles(id, username, time_zone) values ('${LC}', 'leaguec', 'UTC'); reset role; ${as(LA)} select send_friend_request('leagueb'); reset role; ${as(LB)} select respond_friend_request('${LA}', true); reset role; ${as(LA)} select send_friend_request('leaguec'); reset role; ${as(LB)} select count(*)::int as n from sets where user_id='${LA}' and challenge_id is null; reset role; ${as(LA)} select my_league() as my_league; reset role;`],
-  ['league: total and improvement crown different people', `
+  ["league: ranks by this week's total reps only", `
     insert into goal_enrollments (user_id, custom_daily_reps, started_on, recorded_time_zone)
     values ('${LA}', 10, (now() at time zone 'UTC')::date - 100, 'UTC');
     insert into goal_enrollments (user_id, program_id, started_on, recorded_time_zone)
@@ -544,7 +539,7 @@ steps.push(
 );
 
 Object.assign(checks, {
-  'league: settings publish the grace, the weights, and the visibility value': (r) => {
+  'league: settings publish the grace and the visibility value': (r) => {
     const decode = (value) => {
       if (typeof value !== 'string') return value;
       try { return JSON.parse(value); } catch { return value; }
@@ -552,7 +547,7 @@ Object.assign(checks, {
     const rows = Object.fromEntries(r[0].map((row) => [row.key, decode(row.value)]));
     ok(rows.friends_visibility === 'league_and_challenge_results', 'visibility ' + JSON.stringify(rows.friends_visibility));
     ok(Number(rows.upload_grace_s) === 900, 'grace ' + JSON.stringify(rows.upload_grace_s));
-    ok(Number(rows.league_improvement_weights.per_goal_day) === 20 && Number(rows.league_improvement_weights.baseline_min_weeks) === 3, 'weights');
+    ok(!('league_improvement_weights' in rows), 'weights leftover ' + JSON.stringify(rows));
   },
   'league: one person has no crown': (r) => {
     const doc = leagueDoc(r);
@@ -560,46 +555,34 @@ Object.assign(checks, {
     const end = new Date(`${doc.weekStart}T00:00:00Z`);
     end.setUTCDate(end.getUTCDate() + 7);
     ok(doc.weekEnd === end.toISOString().slice(0, 10), 'end ' + doc.weekEnd);
-    ok(doc.total.length === 1 && doc.improvement.length === 1, 'rows');
-    ok(doc.total[0].crownedLastWeek === false && doc.improvement[0].crownedLastWeek === false, 'crown');
-    ok(doc.improvement[0].baselineWeeks === 0 && doc.improvement[0].usual == null, 'baseline ' + JSON.stringify(doc.improvement[0]));
+    ok(doc.total.length === 1 && Array.isArray(doc.improvement) && doc.improvement.length === 0, 'rows ' + JSON.stringify(doc.improvement));
+    ok(doc.total[0].crownedLastWeek === false, 'crown');
     ok(!JSON.stringify(doc).includes('clientSetId'), 'set leak');
   },
   'league: a zero tie shares the crown and a pending friend stays off': (r) => {
     const leak = r.map((set) => set[0]).find((row) => row && Object.prototype.hasOwnProperty.call(row, 'n'));
     ok(leak && Number(leak.n) === 0, 'solo sets leaked ' + JSON.stringify(leak));
     const doc = leagueDoc(r);
-    ok(doc.total.length === 2 && doc.improvement.length === 2, 'board ' + doc.total.length);
+    ok(doc.total.length === 2 && Array.isArray(doc.improvement) && doc.improvement.length === 0, 'board ' + JSON.stringify(doc));
     ok(doc.total.every((row) => row.crownedLastWeek && row.reps === 0), 'total crown ' + JSON.stringify(doc.total));
-    ok(doc.improvement.every((row) => row.crownedLastWeek && row.points === 0), 'imp crown');
     ok(!JSON.stringify(doc).includes('leaguec'), 'pending ' + JSON.stringify(doc.total));
   },
-  'league: total and improvement crown different people': (r) => {
+  "league: ranks by this week's total reps only": (r) => {
     const row = r.map((set) => set[0]).reverse().find((x) => x && x.my_league != null);
     ok(Number(row.life) === 290, 'history kept the late set ' + row.life);
     const doc = leagueDoc(r);
     const totalA = leagueName(doc.total, 'leaguea');
     const totalB = leagueName(doc.total, 'leagueb');
-    const impA = leagueName(doc.improvement, 'leaguea');
-    const impB = leagueName(doc.improvement, 'leagueb');
-    const sunday = new Date().getUTCDay() === 0;
-    const hitB = sunday ? 0 : 1;
     ok(Number(totalA.reps) === 50 && Number(totalB.reps) === 80, 'reps ' + JSON.stringify({ a: totalA.reps, b: totalB.reps }));
     ok(Number(totalB.rank) === 1 && Number(totalA.rank) === 2, 'total rank');
     ok(totalA.crownedLastWeek === true && totalB.crownedLastWeek === false, 'total crown follows last week');
-    ok(Number(impA.goalDaysScheduled) === 7 && Number(impB.goalDaysScheduled) === 6, 'scheduled ' + JSON.stringify({ a: impA.goalDaysScheduled, b: impB.goalDaysScheduled }));
-    ok(Number(impA.goalDaysHit) === 1 && Number(impB.goalDaysHit) === hitB, 'hit ' + JSON.stringify({ a: impA.goalDaysHit, b: impB.goalDaysHit, sunday }));
-    ok(Number(impA.usual) === 20 && Number(impB.usual) === 80, 'usual ' + JSON.stringify({ a: impA.usual, b: impB.usual }));
-    ok(Number(impA.baselineWeeks) === 3 && Number(impB.baselineWeeks) === 3, 'baseline');
-    ok(Number(impA.points) === 50 && Number(impB.points) === hitB * 20, 'points ' + JSON.stringify({ a: impA.points, b: impB.points }));
-    ok(Number(impA.rank) === 1 && Number(impB.rank) === 2, 'imp rank');
-    ok(impB.crownedLastWeek === true && impA.crownedLastWeek === false, 'imp crown follows last week');
+    ok(Array.isArray(doc.improvement) && doc.improvement.length === 0, 'no improvement board ' + JSON.stringify(doc.improvement));
     ok(!JSON.stringify(doc).includes('lg-'), 'no set ids');
   },
   'league: removing a friend drops them and the crown': (r) => {
     const doc = leagueDoc(r);
     ok(doc.total.length === 1 && doc.total[0].username === 'leaguea', 'left ' + JSON.stringify(doc.total));
-    ok(doc.total[0].crownedLastWeek === false && doc.improvement[0].crownedLastWeek === false, 'crown gone');
+    ok(doc.total[0].crownedLastWeek === false && Array.isArray(doc.improvement) && doc.improvement.length === 0, 'crown gone');
     ok(!JSON.stringify(doc).includes('leagueb'), 'still listed');
   },
 });
@@ -868,7 +851,7 @@ steps.push(
     select count(*)::int as cleo from private.notification_outbox where kind = 'daily_nudge' and user_id = '${NC}';
     select count(*)::int as nina from private.notification_outbox where kind = 'daily_nudge' and user_id = '${NA}';
   `],
-  ['slice7: a pass on both boards sends only total, and improvement is its own ping', `
+  ['slice7: a total pass pings, and an improvement-only lead does not', `
     ${solo('nudge-na', 5, NA)}
     ${solo('nudge-nb', 12, NB)}
     ${solo('nudge-nc', 4, NC)}
@@ -876,13 +859,13 @@ steps.push(
     select public.finalize_challenges();
     select actor_id::text = '${NB}' as nate, dedupe_key like 'total:%' as total_key
       from private.notification_outbox where kind = 'pass_ping' and user_id = '${NA}' and actor_id = '${NB}';
-    select actor_id::text = '${NC}' as cleo, dedupe_key like 'improvement:%' as imp_key
-      from private.notification_outbox where kind = 'pass_ping' and user_id = '${NA}' and actor_id = '${NC}';
+    select count(*)::int as cleo from private.notification_outbox where kind = 'pass_ping' and user_id = '${NA}' and actor_id = '${NC}';
     select count(*)::int as n from private.notification_outbox where kind = 'pass_ping' and user_id = '${NA}';
+    select count(*)::int as imp from private.notification_outbox where dedupe_key like 'improvement:%';
   `],
   ['slice7: the pass board matches my_league', `
     ${as(NA)} select my_league() as my_league; reset role;
-    select user_id::text = '${NA}' as me, reps, points from private.league_board('${NA}', now()) where user_id = '${NA}';
+    select user_id::text = '${NA}' as me, reps from private.league_board('${NA}', now()) where user_id = '${NA}';
   `],
   ['slice7: Sunday recap is once per week and names the week', `
     select dedupe_key = (
@@ -890,6 +873,12 @@ steps.push(
     )::text as week_key
     from private.notification_outbox where kind = 'weekly_recap' and user_id = '${ND}';
     select count(*)::int as n from private.notification_outbox where kind = 'weekly_recap' and user_id = '${ND}';
+  `],
+  ['slice7: recap facts are reps and goal days only', `
+    select private.recap_facts(
+      '${ND}',
+      ((now() at time zone 'UTC')::date - (extract(isodow from (now() at time zone 'UTC')::date)::int - 1))::text
+    ) as recap;
   `],
   ['slice7: a window challenge stays quiet for an outsider or a small opening set', `
     ${as(NA)} ${create('nwin', customWin(setWinA), [NB])} reset role;
@@ -1001,25 +990,35 @@ Object.assign(checks, {
   'slice7: no token and no goal means no server daily reminder': (r) => {
     ok(r[0][0].cleo === 0 && r[1][0].nina === 0, JSON.stringify(r));
   },
-  'slice7: a pass on both boards sends only total, and improvement is its own ping': (r) => {
+  'slice7: a total pass pings, and an improvement-only lead does not': (r) => {
     const nate = r.find((set) => set[0] && 'nate' in set[0])[0];
     const cleo = r.find((set) => set[0] && 'cleo' in set[0])[0];
-    const n = r.find((set) => set[0] && 'n' in set[0] && !('nate' in set[0]))[0];
+    const n = r.find((set) => set[0] && 'n' in set[0] && !('nate' in set[0]) && !('cleo' in set[0]))[0];
+    const imp = r.find((set) => set[0] && 'imp' in set[0])[0];
     ok(nate.nate === true && nate.total_key === true, 'total ' + JSON.stringify(nate));
-    ok(cleo.cleo === true && cleo.imp_key === true, 'improvement ' + JSON.stringify(cleo));
-    ok(n.n === 2, 'count ' + JSON.stringify(n));
+    ok(cleo.cleo === 0, 'no improvement-only ping ' + JSON.stringify(cleo));
+    ok(n.n === 1, 'count ' + JSON.stringify(n));
+    ok(imp.imp === 0, 'no improvement keys ' + JSON.stringify(imp));
   },
   'slice7: the pass board matches my_league': (r) => {
     const doc = leagueDoc(r);
     const nina = doc.total.find((row) => row.userId === NA);
-    const ninaImp = doc.improvement.find((row) => row.userId === NA);
     const board = r.map((set) => set[0]).reverse().find((row) => row && row.me != null);
     ok(Number(nina.reps) === Number(board.reps), 'reps ' + JSON.stringify({ nina, board }));
-    ok(Number(ninaImp.points) === Number(board.points), 'points ' + JSON.stringify({ ninaImp, board }));
+    ok(Array.isArray(doc.improvement) && doc.improvement.length === 0, 'empty improvement ' + JSON.stringify(doc.improvement));
   },
   'slice7: Sunday recap is once per week and names the week': (r) => {
     ok(r[0][0].week_key === true, 'key ' + JSON.stringify(r[0]));
     ok(r[1][0].n === 1, 'count ' + JSON.stringify(r[1]));
+  },
+  'slice7: recap facts are reps and goal days only': (r) => {
+    const raw = r.map((set) => set[0]).reverse().find((row) => row && row.recap != null).recap;
+    const recap = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    const keys = Object.keys(recap).sort();
+    ok(keys.join(',') === 'goalDaysHit,goalDaysScheduled,reps', 'keys ' + JSON.stringify(recap));
+    ok(Number.isInteger(Number(recap.reps)) && Number(recap.reps) >= 0, 'reps ' + JSON.stringify(recap));
+    ok(Number.isInteger(Number(recap.goalDaysHit)) && Number.isInteger(Number(recap.goalDaysScheduled)), 'goals ' + JSON.stringify(recap));
+    ok(!('improvementRank' in recap) && !('totalRank' in recap) && !('totalCrown' in recap) && !('friends' in recap), 'ranks leftover ' + JSON.stringify(recap));
   },
   'slice7: a window challenge stays quiet for an outsider or a small opening set': (r) => {
     const row = r[r.length - 1][0];
@@ -1036,8 +1035,8 @@ Object.assign(checks, {
   'slice7: ranks are only the caller aggregate': (r) => {
     const nina = typeof r[0][0].ranks === 'string' ? JSON.parse(r[0][0].ranks) : r[0][0].ranks;
     const cleo = typeof r[1][0].ranks === 'string' ? JSON.parse(r[1][0].ranks) : r[1][0].ranks;
-    ok(nina.friends === true && nina.totalRank >= 1 && !('reps' in nina), 'nina ' + JSON.stringify(nina));
-    ok(cleo.friends === true && !('userId' in cleo), 'cleo ' + JSON.stringify(cleo));
+    ok(nina.friends === true && nina.totalRank >= 1 && !('reps' in nina) && !('improvementRank' in nina), 'nina ' + JSON.stringify(nina));
+    ok(cleo.friends === true && !('userId' in cleo) && !('improvementRank' in cleo), 'cleo ' + JSON.stringify(cleo));
   },
   'slice7: the old claim leaves a new kind unsent, and settle records the attempt': (r) => {
     const claimed = r.find((set) => set[0] && 'claimed_nudge' in set[0])[0];
@@ -1438,9 +1437,6 @@ Object.assign(checks, {
   },
 });
 
-// -------------------------------------------------------------------------------------
-// Personal friend invite links (20261126170000_friend_invite_links.sql)
-// -------------------------------------------------------------------------------------
 const IA='1a1a1a1a-1a1a-4a1a-8a1a-1a1a1a1a1a1a', IB='2b2b2b2b-2b2b-4b2b-8b2b-2b2b2b2b2b2b', IC='3c3c3c3c-3c3c-4c3c-8c3c-3c3c3c3c3c3c', ID='4d4d4d4d-4d4d-4d4d-8d4d-4d4d4d4d4d4d', IE='5e5e5e5e-5e5e-4e5e-8e5e-5e5e5e5e5e5e';
 const keep = `select set_config('t.code', coalesce((select code from friend_invite_links where user_id='${IA}' and revoked_at is null), ''), false);`;
 const icode = () => `current_setting('t.code')`;
@@ -1526,7 +1522,8 @@ steps.push(
     select
       duration_days,
       window_unit::text as window_unit,
-      (invite_expires_at = ends_at) as invite_until_end,
+      (invite_expires_at > now() + interval '2 days 23 hours' and invite_expires_at < now() + interval '3 days 1 hour') as invite_in_3_days,
+      (invite_expires_at < ends_at) as invite_before_end,
       (starts_at = date_trunc('day', now() at time zone 'America/New_York') at time zone 'America/New_York') as from_midnight,
       (ends_at = starts_at + interval '7 days') as seven_days
       from challenges where id = ${ctx('odur')}::uuid;
@@ -1699,7 +1696,7 @@ steps.push(
 Object.assign(checks, {
   'open: a 7-day challenge starts at local midnight and stays open until it ends': (r) => {
     const x = r[0][0];
-    ok(Number(x.duration_days) === 7 && x.window_unit == null && x.invite_until_end === true && x.from_midnight === true && x.seven_days === true, 'duration ' + JSON.stringify(x));
+    ok(Number(x.duration_days) === 7 && x.window_unit == null && x.invite_in_3_days === true && x.invite_before_end === true && x.from_midnight === true && x.seven_days === true, 'duration ' + JSON.stringify(x));
   },
   'open: a week window maps to 7 days': (r) => {
     const x = r[0][0];
@@ -1715,7 +1712,7 @@ Object.assign(checks, {
   },
   'open: a team goal in the window is an action': (r) => {
     const x = r.find((row) => row[0] && 'can_do' in row[0])[0];
-    ok(x.can_do === 'true' && x.my_turn === 'true' && x.status_key === 'contribute' && x.cta_type === 'start_set' && Number(x.sort_rank) === 0, 'team ' + JSON.stringify(x));
+    ok(x.can_do === 'true' && x.my_turn === 'true' && x.status_key === 'contribute' && x.cta_type === 'start_set' && Number(x.sort_rank) === 1, 'team ' + JSON.stringify(x));
   },
   'open: an invite to accept is an action even without a set': (r) => {
     const x = r.find((row) => row[0] && 'can_do' in row[0])[0];
@@ -2167,4 +2164,301 @@ Object.assign(checks, {
   'rfc0003: no unpublished detector_configs row was inserted': (r) => ok(r[0][0].n === 0, JSON.stringify(r[0])),
   'rfc0003: service_role can still look up a published config': (r) => ok(r[0][0].ok === true, JSON.stringify(r[0])),
   'rfc0003: signed-in submit_set still queues a notification for a published config': (r) => ok(r[0][0] && Object.values(r[0][0])[0] === true, JSON.stringify(r[0])),
+});
+
+steps.push(
+  ['rfc0007: idle settings are published and the old max-reps idle key is gone',
+   `select key, value::text as value from app_settings where key in ('set_idle_warn_after_s', 'set_idle_countdown_s') order by key;
+    select value ? 'max_reps_idle_end_s' as has_old, value ? 'max_reps_cap_s' as has_cap,
+           description not like '%idle_end_s%' as desc_ok
+      from app_settings where key = 'async_battle_defaults';
+    set role anon;
+    select key, value::text as value from app_settings where key in ('set_idle_warn_after_s', 'set_idle_countdown_s') order by key;
+    reset role;`],
+);
+Object.assign(checks, {
+  'rfc0007: idle settings are published and the old max-reps idle key is gone': (r) => {
+    ok(r[0].length === 2 && r[0][0].key === 'set_idle_countdown_s' && r[0][0].value === '5'
+      && r[0][1].key === 'set_idle_warn_after_s' && r[0][1].value === '3', 'keys ' + JSON.stringify(r[0]));
+    ok(r[1][0].has_old === false && r[1][0].has_cap === true && r[1][0].desc_ok === true, 'defaults ' + JSON.stringify(r[1]));
+    ok(r[2].length === 2 && r[2][0].value === '5' && r[2][1].value === '3', 'anon ' + JSON.stringify(r[2]));
+  },
+});
+
+steps.push(
+  ['rfc0008: invite_accept_days is published at 3',
+   `select (value->>'invite_accept_days')::int as days from app_settings where key = 'async_battle_defaults';`],
+  ['rfc0008: setup friends and names',
+   `${as(A)} update profiles set display_name = 'Sunny' where id = '${A}'; select send_friend_request('carol'); reset role;
+    ${as(C)} update profiles set display_name = 'Carol' where id = '${C}'; select respond_friend_request('${A}', true); reset role;
+    ${as(B)} update profiles set display_name = 'Bob' where id = '${B}'; reset role;`],
+  ['rfc0008: a 30-day window expires the invite in 3 days, a 1-day window ends with the challenge',
+   `${as(A)} ${create('r8_30', { kind: 'total', durationDays: 30, inviteLink: true }, [B])}
+            ${create('r8_1', { kind: 'total', durationDays: 1, inviteLink: true }, [B])}
+            ${create('r8_later', { kind: 'total', durationDays: 30 }, [B])}
+    select create_invite_link(${ctx('r8_later')}::uuid);
+    reset role;
+    select
+      (select invite_expires_at > now() + interval '2 days 23 hours' and invite_expires_at < now() + interval '3 days 1 hour'
+         and invite_expires_at < ends_at from challenges where id = ${ctx('r8_30')}::uuid) as long_invite_3_days,
+      (select invite_expires_at = ends_at from challenges where id = ${ctx('r8_1')}::uuid) as day_invite_at_end,
+      (select l.expires_at = c.invite_expires_at
+         from challenge_invite_links l join challenges c on c.id = l.challenge_id
+        where c.id = ${ctx('r8_30')}::uuid and l.revoked_at is null) as long_link_matches,
+      (select l.expires_at = c.invite_expires_at
+         from challenge_invite_links l join challenges c on c.id = l.challenge_id
+        where c.id = ${ctx('r8_1')}::uuid and l.revoked_at is null) as day_link_matches,
+      (select l.expires_at = c.invite_expires_at
+         from challenge_invite_links l join challenges c on c.id = l.challenge_id
+        where c.id = ${ctx('r8_later')}::uuid and l.revoked_at is null) as later_link_matches;`],
+  ['rfc0008: an already-pending row is not rewritten and stays visible to the owner',
+   `${as(A)} ${create('r8_old', { kind: 'total', durationDays: 30 }, [B])} reset role;
+    update challenges set invite_expires_at = ends_at where id = ${ctx('r8_old')}::uuid;
+    ${solo('r8-old-reps', 8, A)}
+    ${as(A)} select
+      (select invite_expires_at > now() + interval '26 days' from challenges where id = ${ctx('r8_old')}::uuid) as kept_late_expiry,
+      (x->>'pendingAcceptance')::boolean as pending_acceptance,
+      x->>'statusKey' as status_key,
+      x->>'statusLabel' as status_label,
+      (x->>'isMyTurn')::boolean as my_turn,
+      (x->>'needsAction')::boolean as needs_action,
+      (x->>'canDoPushUps')::boolean as can_do,
+      x->>'ctaType' as cta_type,
+      x->>'ctaLabel' as cta_label,
+      (x->>'sortRank')::int as sort_rank,
+      (x->'opponents'->0->>'userId') = '${B}' as opponent_is_b,
+      abs((x->>'timeLeftS')::int - floor(extract(epoch from ((x->>'inviteExpiresAt')::timestamptz - now())))) < 2 as time_left_to_invite
+    from jsonb_array_elements(my_open_challenges()) x
+    where x->>'challengeId' = ${ctx('r8_old')};
+    reset role;`],
+  ['rfc0008: accepting clears the pending state',
+   `${as(B)} update challenge_participants set status='accepted', responded_at=now() where challenge_id=${ctx('r8_old')}::uuid and user_id='${B}'; reset role;
+    ${as(A)} select
+      (x->>'pendingAcceptance')::boolean as pending_acceptance,
+      x->>'statusKey' as status_key,
+      (x->>'isMyTurn')::boolean as my_turn
+    from jsonb_array_elements(my_open_challenges()) x
+    where x->>'challengeId' = ${ctx('r8_old')};
+    reset role;`],
+  ['rfc0008: open list order is invite, action, pending-not-accepted, then waiting-on',
+   `${as(B)} ${create('r8_inv', { kind: 'best_set', deadlineHours: 24 }, [A])} reset role;
+    ${as(A)} ${create('r8_act', { kind: 'total', durationDays: 7 }, [B])} reset role;
+    ${as(B)} update challenge_participants set status='accepted', responded_at=now() where challenge_id=${ctx('r8_act')}::uuid and user_id='${B}'; reset role;
+    ${as(A)} ${create('r8_pend', { kind: 'total', durationDays: 30 }, [B])} reset role;
+    ${as(A)} ${create('r8_wait', { kind: 'best_set', deadlineHours: 24 }, [B])} reset role;
+    ${as(B)} update challenge_participants set status='accepted', responded_at=now() where challenge_id=${ctx('r8_wait')}::uuid and user_id='${B}'; reset role;
+    ${link('r8-wait-a', 6, 'r8_wait', A)}
+    ${as(A)}
+    with ranked as (
+      select x->>'challengeId' as id, (x->>'sortRank')::int as sort_rank, ordinality as ord
+        from jsonb_array_elements(my_open_challenges()) with ordinality as t(x, ordinality)
+       where x->>'challengeId' in (${ctx('r8_inv')}, ${ctx('r8_act')}, ${ctx('r8_pend')}, ${ctx('r8_wait')})
+    )
+    select
+      (select sort_rank from ranked where id = ${ctx('r8_inv')}) as inv_rank,
+      (select sort_rank from ranked where id = ${ctx('r8_act')}) as act_rank,
+      (select sort_rank from ranked where id = ${ctx('r8_pend')}) as pend_rank,
+      (select sort_rank from ranked where id = ${ctx('r8_wait')}) as wait_rank,
+      (select ord from ranked where id = ${ctx('r8_inv')}) < (select ord from ranked where id = ${ctx('r8_act')}) as inv_before_act,
+      (select ord from ranked where id = ${ctx('r8_act')}) < (select ord from ranked where id = ${ctx('r8_pend')}) as act_before_pend,
+      (select ord from ranked where id = ${ctx('r8_pend')}) < (select ord from ranked where id = ${ctx('r8_wait')}) as pend_before_wait;
+    reset role;`],
+  ['rfc0008: opponents on a group exclude you and declined people, and stay stably ordered',
+   `${as(A)} ${create('r8_grp', { kind: 'total', durationDays: 7 }, [B, C])} reset role;
+    ${as(A)}
+    select
+      jsonb_array_length(x->'opponents') as n,
+      x->'opponents'->0->>'displayName' as first_name,
+      x->'opponents'->1->>'displayName' as second_name,
+      (select bool_and(o->>'userId' is distinct from '${A}') from jsonb_array_elements(x->'opponents') o) as excludes_me,
+      x->'opponents' as first_call
+    from jsonb_array_elements(my_open_challenges()) x
+    where x->>'challengeId' = ${ctx('r8_grp')};
+    select x->'opponents' as second_call
+    from jsonb_array_elements(my_open_challenges()) x
+    where x->>'challengeId' = ${ctx('r8_grp')};
+    reset role;`],
+  ['rfc0008: a 1-on-1 best-set title is Best set, not Best set vs the opponent',
+   `${as(A)} ${create('r8_bstitle', { kind: 'best_set', deadlineHours: 24 }, [B])} reset role;
+    ${as(A)} select
+      x->>'title' as title,
+      x->'opponents'->0->>'displayName' as opponent_name,
+      (x->>'title') like 'Best set vs%' as titled_vs
+    from jsonb_array_elements(my_open_challenges()) x
+    where x->>'challengeId' = ${ctx('r8_bstitle')};
+    reset role;`],
+  ['rfc0008: pending Most reps is actionable; pending Best set after you have gone is waiting',
+   `${as(A)} ${create('r8_tot_act', { kind: 'total', durationDays: 14 }, [B])}
+            ${create('r8_best_wait', { kind: 'best_set', deadlineHours: 24 }, [B])}
+            ${create('r8_best_play', { kind: 'best_set', deadlineHours: 24 }, [B])}
+    reset role;
+    ${battleSet('r8-best-wait-a', 8, 'r8_best_wait', A)}
+    ${as(B)} ${create('r8_inv_need', { kind: 'total', durationDays: 7 }, [A])} reset role;
+    ${as(A)}
+    with rows as (
+      select
+        x->>'challengeId' as id,
+        (x->>'isMyTurn')::boolean as my_turn,
+        (x->>'needsAction')::boolean as needs_action,
+        (x->>'canDoPushUps')::boolean as can_do,
+        (x->>'needsResponse')::boolean as needs_response,
+        x->>'statusKey' as status_key,
+        x->>'ctaType' as cta_type,
+        (x->>'pendingAcceptance')::boolean as pending_acceptance,
+        (x->>'sortRank')::int as sort_rank
+      from jsonb_array_elements(my_open_challenges()) x
+      where x->>'challengeId' in (${ctx('r8_tot_act')}, ${ctx('r8_best_wait')}, ${ctx('r8_best_play')}, ${ctx('r8_inv_need')})
+    )
+    select
+      (select row_to_json(r) from rows r where r.id = ${ctx('r8_tot_act')}) as most_reps,
+      (select row_to_json(r) from rows r where r.id = ${ctx('r8_best_wait')}) as best_after,
+      (select row_to_json(r) from rows r where r.id = ${ctx('r8_best_play')}) as best_to_play,
+      (select row_to_json(r) from rows r where r.id = ${ctx('r8_inv_need')}) as invite;
+    reset role;`],
+  ['rfc0008: a pending challenge is absent from records',
+   `${as(A)} select
+      (select count(*) from jsonb_array_elements(coalesce(my_challenge_record()->'friends', '[]'::jsonb)) f
+        where f->>'lastOutcome' is not null and exists (
+          select 1 from jsonb_array_elements(my_open_challenges()) x
+           where x->>'challengeId' = ${ctx('r8_pend')} and (x->>'pendingAcceptance')::boolean
+        ) and false) as never,
+      (select count(*) from private.challenge_record_events e where e.challenge_id = ${ctx('r8_pend')}::uuid) as events;
+    reset role;`],
+  ['rfc0008: never-accepted 1-on-1 expires with no results and counts as Expired',
+   `${as(A)} ${create('r8_exp', { kind: 'total', durationDays: 7 }, [B])} reset role;
+    update challenges
+       set created_at = now() - interval '4 days',
+           starts_at = now() - interval '4 days',
+           ends_at = now() - interval '1 hour',
+           invite_expires_at = now() - interval '1 hour'
+     where id = ${ctx('r8_exp')}::uuid;
+    select set_config('request.jwt.claim.sub','',false);
+    select finalize_challenges() as finalized;
+    ${as(A)} select
+      (select status from challenges where id = ${ctx('r8_exp')}::uuid) as challenge_status,
+      (select status from challenge_participants where challenge_id = ${ctx('r8_exp')}::uuid and user_id = '${B}') as invitee_status,
+      (select count(*)::int from challenge_results where challenge_id = ${ctx('r8_exp')}::uuid) as results,
+      (my_challenge_record(now() - interval '1 day', now() + interval '1 day')->>'expired')::int > 0 as has_expired,
+      (select count(*) from private.challenge_record_events e
+        where e.challenge_id = ${ctx('r8_exp')}::uuid and e.user_id = '${A}' and e.outcome = 'expired') as a_expired,
+      (select count(*) from private.challenge_record_events e
+        where e.challenge_id = ${ctx('r8_exp')}::uuid and e.user_id = '${B}' and e.outcome in ('win', 'loss', 'tie', 'forfeit')) as b_record,
+      my_challenges(${ctx('r8_exp')}::uuid)->0->>'resultSubtitle' as subtitle;
+    reset role;`],
+  ['rfc0008: a group finishes for people who accepted; the unanswered invite is not a win or a loss',
+   `${as(A)} ${create('r8_gfin', { kind: 'total', durationDays: 7 }, [B, C])} reset role;
+    ${as(B)} update challenge_participants set status='accepted', responded_at=now() where challenge_id=${ctx('r8_gfin')}::uuid and user_id='${B}'; reset role;
+    update challenges
+       set created_at = now() - interval '7 days',
+           starts_at = now() - interval '7 days',
+           ends_at = now() + interval '1 hour',
+           invite_expires_at = now() + interval '1 hour'
+     where id = ${ctx('r8_gfin')}::uuid;
+    ${solo('r8-gfin-a', 10, A)}
+    ${solo('r8-gfin-b', 6, B)}
+    ${placeSet('r8-gfin-a', 'r8_gfin', "interval '1 second'")}
+    ${placeSet('r8-gfin-b', 'r8_gfin', "interval '1 second'")}
+    update challenges
+       set ends_at = now() - interval '1 hour',
+           invite_expires_at = now() - interval '1 hour'
+     where id = ${ctx('r8_gfin')}::uuid;
+    select set_config('request.jwt.claim.sub','',false);
+    select finalize_challenges() as finalized;
+    ${as(C)} select
+      (select status from challenges where id = ${ctx('r8_gfin')}::uuid) as challenge_status,
+      (select count(*)::int from challenge_results where challenge_id = ${ctx('r8_gfin')}::uuid) as result_rows,
+      (select count(*)::int from challenge_results r where r.challenge_id = ${ctx('r8_gfin')}::uuid and r.user_id in ('${A}', '${B}')) as accepted_rows,
+      (select count(*)::int from challenge_results r where r.challenge_id = ${ctx('r8_gfin')}::uuid and r.user_id = '${C}') as carol_results,
+      (select status from challenge_participants where challenge_id = ${ctx('r8_gfin')}::uuid and user_id = '${C}') as carol_status,
+      (select count(*)::int from private.challenge_record_events e
+        where e.challenge_id = ${ctx('r8_gfin')}::uuid and e.user_id = '${C}' and e.outcome in ('win', 'loss', 'tie', 'forfeit')) as carol_record;
+    reset role;`],
+  ['rfc0008: cancel stays pending-only; no midpoint or still-waiting reminder is queued',
+   `${as(A)} ${create('r8_can', { kind: 'best_set', deadlineHours: 24 }, [B])} reset role;
+    ${as(A)} select cancel_challenge(${ctx('r8_can')}::uuid); reset role;
+    select status from challenges where id = ${ctx('r8_can')}::uuid;
+    ${as(A)} ${create('r8_actcan', { kind: 'total', durationDays: 7 }, [B])} reset role;
+    ${as(B)} update challenge_participants set status='accepted', responded_at=now() where challenge_id=${ctx('r8_actcan')}::uuid and user_id='${B}'; reset role;
+    select
+      (select count(*)::int from private.notification_outbox
+        where challenge_id in (${ctx('r8_30')}::uuid, ${ctx('r8_pend')}::uuid, ${ctx('r8_can')}::uuid, ${ctx('r8_exp')}::uuid)
+          and kind in ('invite_midpoint', 'still_waiting', 'invite_reminder')) as new_kinds,
+      (select count(*)::int from private.notification_outbox
+        where challenge_id = ${ctx('r8_can')}::uuid and kind = 'challenge_invite' and user_id = '${B}') as invite_push,
+      (select count(*)::int from private.notification_outbox
+        where challenge_id = ${ctx('r8_exp')}::uuid and kind = 'challenge_expired') as ended_push;`],
+  ['rfc0008: cancel after it is active is rejected (expect ERR)',
+   `${as(A)} select cancel_challenge(${ctx('r8_actcan')}::uuid); reset role;`],
+);
+Object.assign(checks, {
+  'rfc0008: invite_accept_days is published at 3': (r) => ok(Number(r[0][0].days) === 3, JSON.stringify(r[0])),
+  'rfc0008: a 30-day window expires the invite in 3 days, a 1-day window ends with the challenge': (r) => {
+    const x = r[r.length - 1][0];
+    ok(x.long_invite_3_days === true && x.day_invite_at_end === true && x.long_link_matches === true && x.day_link_matches === true && x.later_link_matches === true, JSON.stringify(x));
+  },
+  'rfc0008: an already-pending row is not rewritten and stays visible to the owner': (r) => {
+    const x = r[r.length - 1][0];
+    ok(x.kept_late_expiry === true && x.pending_acceptance === true && x.status_key === 'waiting_to_accept'
+      && x.status_label == null && x.my_turn === true && x.needs_action === true && x.can_do === true
+      && x.cta_type === 'start_set' && x.cta_label === 'Start a set' && Number(x.sort_rank) === 1
+      && x.opponent_is_b === true && x.time_left_to_invite === true, 'open ' + JSON.stringify(x));
+  },
+  'rfc0008: accepting clears the pending state': (r) => {
+    const x = r[r.length - 1][0];
+    ok(x && x.pending_acceptance === false && x.status_key !== 'waiting_to_accept' && x.my_turn === true, JSON.stringify(x));
+  },
+  'rfc0008: open list order is invite, action, pending-not-accepted, then waiting-on': (r) => {
+    const x = r[r.length - 1][0];
+    ok(Number(x.inv_rank) === 0 && Number(x.act_rank) === 1 && Number(x.pend_rank) === 1 && Number(x.wait_rank) === 3
+      && x.inv_before_act === true && x.pend_before_wait === true, JSON.stringify(x));
+  },
+  'rfc0008: opponents on a group exclude you and declined people, and stay stably ordered': (r) => {
+    const a = r[0][0];
+    const b = r[1][0];
+    ok(Number(a.n) === 2 && a.excludes_me === true && a.first_name === 'Bob' && a.second_name === 'Carol'
+      && JSON.stringify(a.first_call) === JSON.stringify(b.second_call), JSON.stringify(r));
+  },
+  'rfc0008: a 1-on-1 best-set title is Best set, not Best set vs the opponent': (r) => {
+    const x = r[r.length - 1][0];
+    ok(x.title === 'Best set' && x.opponent_name === 'Bob' && x.titled_vs === false, JSON.stringify(x));
+  },
+  'rfc0008: pending Most reps is actionable; pending Best set after you have gone is waiting': (r) => {
+    const x = r[r.length - 1][0];
+    const most = x.most_reps;
+    const after = x.best_after;
+    const play = x.best_to_play;
+    const invite = x.invite;
+    ok(most && most.my_turn === true && most.needs_action === true && most.can_do === true
+      && most.status_key === 'waiting_to_accept' && most.cta_type === 'start_set'
+      && most.pending_acceptance === true && Number(most.sort_rank) === 1, 'most reps ' + JSON.stringify(most));
+    ok(after && after.my_turn === false && after.needs_action === false && after.can_do === false
+      && after.status_key === 'waiting_to_accept' && after.cta_type === 'none'
+      && after.pending_acceptance === true && Number(after.sort_rank) === 2, 'best after ' + JSON.stringify(after));
+    ok(play && play.my_turn === true && play.needs_action === true && play.can_do === true
+      && play.status_key === 'waiting_to_accept' && play.cta_type === 'play'
+      && play.pending_acceptance === true && Number(play.sort_rank) === 1, 'best to play ' + JSON.stringify(play));
+    ok(invite && invite.my_turn === true && invite.needs_action === true && invite.needs_response === true
+      && invite.status_key === 'invited_you' && invite.cta_type === 'accept_decline'
+      && Number(invite.sort_rank) === 0, 'invite ' + JSON.stringify(invite));
+  },
+  'rfc0008: a pending challenge is absent from records': (r) => {
+    ok(Number(r[0][0].events) === 0, JSON.stringify(r[0]));
+  },
+  'rfc0008: never-accepted 1-on-1 expires with no results and counts as Expired': (r) => {
+    const x = r[r.length - 1][0];
+    ok(x.challenge_status === 'expired' && x.invitee_status === 'expired' && Number(x.results) === 0
+      && x.has_expired === true && Number(x.a_expired) === 1 && Number(x.b_record) === 0
+      && typeof x.subtitle === 'string' && /didn't accept/i.test(x.subtitle), JSON.stringify(x));
+  },
+  'rfc0008: a group finishes for people who accepted; the unanswered invite is not a win or a loss': (r) => {
+    const x = r[r.length - 1][0];
+    ok(x.challenge_status === 'completed' && Number(x.result_rows) === 2 && Number(x.accepted_rows) === 2
+      && Number(x.carol_results) === 0 && x.carol_status === 'expired' && Number(x.carol_record) === 0, JSON.stringify(x));
+  },
+  'rfc0008: cancel stays pending-only; no midpoint or still-waiting reminder is queued': (r) => {
+    const cancelled = r.find((rows) => rows[0] && Object.prototype.hasOwnProperty.call(rows[0], 'status'))?.[0];
+    const notifs = r[r.length - 1][0];
+    ok(cancelled && cancelled.status === 'cancelled', 'cancel ' + JSON.stringify(r));
+    ok(Number(notifs.new_kinds) === 0 && Number(notifs.invite_push) >= 1, 'notifs ' + JSON.stringify(notifs));
+  },
 });

@@ -15,11 +15,8 @@ export function normalizeInviteCode(raw: string | null | undefined): string | nu
   return INVITE_CODE.test(code) ? code : null;
 }
 
-/** The link people share. */
 export const inviteUrl = (code: string) => `${INVITE_WEB_ORIGIN}/i/${code}`;
 
-/** The link as shown in the app (no scheme), e.g. reproyale.vercel.app/i/k7m2qx9p. */
 export const inviteLinkLabel = (code: string) => `${INVITE_WEB_HOST}/i/${code}`;
 
-/** Title of the share sheet and the message that goes with the link. */
 export const INVITE_SHARE_TITLE = 'Join me on Rep Royale';

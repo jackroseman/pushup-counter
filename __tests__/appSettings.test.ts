@@ -25,8 +25,11 @@ const seed = [
       link_max_uses: 7,
       max_reps_idle_end_s: 15,
       max_reps_cap_s: 600,
+      invite_accept_days: 3,
     },
   },
+  { key: 'set_idle_warn_after_s', value: 3 },
+  { key: 'set_idle_countdown_s', value: 5 },
   { key: 'notifications', value: { reminder_hours_before: 2, reminder_at_half_time: true } },
 ];
 
@@ -97,12 +100,44 @@ describe('app settings', () => {
     expect(s.asyncBattleDefaults.deadlineOptionsHours).toEqual([24, 72]);
     expect(s.asyncBattleDefaults.maxDeadlineHours).toBe(96);
     expect(s.asyncBattleDefaults.timedDurationsS).toEqual([90]);
-    expect(s.asyncBattleDefaults.maxRepsIdleEndS).toBe(15);
+    expect(s.asyncBattleDefaults).not.toHaveProperty('maxRepsIdleEndS');
     expect(s.notifications).toEqual({ reminderHoursBefore: 1, reminderAtHalfTime: false });
 
     const t = parseAppSettings([{ key: 'async_battle_defaults', value: { deadline_options_hours: [12, 6, 12], max_deadline_hours: 24, deadline_hours: 100 } }]);
     expect(t.asyncBattleDefaults.deadlineOptionsHours).toEqual([6, 12]);
     expect(t.asyncBattleDefaults.deadlineHours).toBe(24);
     expect(parseAppSettings([{ key: 'async_battle_defaults', value: 'nope' }, { key: 'notifications', value: [] }])).toEqual(DEFAULT_APP_SETTINGS);
+  });
+
+  it('parses the shared idle durations and ignores a leftover max_reps_idle_end_s key', () => {
+    const ok = parseAppSettings([
+      { key: 'set_idle_warn_after_s', value: 4 },
+      { key: 'set_idle_countdown_s', value: 6 },
+    ]);
+    expect(ok.setIdleWarnAfterS).toBe(4);
+    expect(ok.setIdleCountdownS).toBe(6);
+    const fallback = parseAppSettings([
+      { key: 'set_idle_warn_after_s', value: 0 },
+      { key: 'set_idle_countdown_s', value: 61 },
+      { key: 'async_battle_defaults', value: { max_reps_idle_end_s: 15, max_reps_cap_s: 600 } },
+    ]);
+    expect(fallback.setIdleWarnAfterS).toBe(3);
+    expect(fallback.setIdleCountdownS).toBe(5);
+    expect(fallback.asyncBattleDefaults).not.toHaveProperty('maxRepsIdleEndS');
+    expect(fallback.asyncBattleDefaults.maxRepsCapS).toBe(600);
+  });
+});
+
+describe('invite_accept_days', () => {
+  it('reads 3 from the defaults and falls back outside 1–30', () => {
+    expect(parseAppSettings([]).asyncBattleDefaults.inviteAcceptDays).toBe(3);
+    const ok = parseAppSettings([
+      { key: 'async_battle_defaults', value: { invite_accept_days: 7, deadline_hours: 24, deadline_options_hours: [24], max_deadline_hours: 168, invite_expiry_hours: 24, timed_durations_s: [60], attempts_allowed: 1, link_max_uses: 7, max_reps_cap_s: 600, claim_set_max_age_s: 1800, multi_day_window_days: 7, multi_day_window_options_days: [1, 7, 14] } },
+    ]);
+    expect(ok.asyncBattleDefaults.inviteAcceptDays).toBe(7);
+    const bad = parseAppSettings([
+      { key: 'async_battle_defaults', value: { invite_accept_days: 0 } },
+    ]);
+    expect(bad.asyncBattleDefaults.inviteAcceptDays).toBe(3);
   });
 });

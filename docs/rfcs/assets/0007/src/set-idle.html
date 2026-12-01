@@ -70,6 +70,9 @@ body{font-family:Inter,sans-serif;color:#fff;-webkit-font-smoothing:antialiased;
 .cd-sizer{opacity:0;pointer-events:none}
 .cd-num{font-size:160px;font-weight:700;font-variant-numeric:tabular-nums;line-height:190px;margin:-22px 0;color:#fff;text-align:center}
 .cd-layer{position:absolute;left:0;right:0;top:0;display:flex;justify-content:center;margin:0}
+.cd-wrap{display:flex;flex-direction:column;align-items:center;flex:none}
+.cd-title{font-size:22px;line-height:28px;font-weight:700;color:#fff;text-align:center;margin-bottom:16px}
+.cd-hint{margin-top:12px;font-size:15px;line-height:20px;font-weight:400;color:rgba(235,235,245,0.60);text-align:center;max-width:300px}
 </style>
 </head>
 <body>
@@ -307,7 +310,12 @@ if (mode === 'summary') {
   const main = document.getElementById('main');
   if (mode === 'countdown') {
     const cd = cdAt(t);
-    main.innerHTML = `${countdown(cd)}${meta(17, challenge)}`;
+    const heading = challenge ? 'Ending attempt' : 'Ending set';
+    main.innerHTML = `<div class="cd-wrap">
+      <div class="cd-title">${heading}</div>
+      ${countdown(cd)}
+      <div class="cd-hint">Do a push-up to keep going</div>
+    </div>${meta(17, challenge)}`;
   } else if (mode === 'dismissed') {
     const rollT = clamp01(t / ROLL_MS);
     const from = t < ROLL_MS ? 17 : null;

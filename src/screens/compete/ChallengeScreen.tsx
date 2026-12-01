@@ -37,7 +37,7 @@ import { flushBattleUploads, onBattleUploads } from '../../battles/uploader';
 import { loadBattleQueue } from '../../battles/uploadQueue';
 import { ChallengeNotifications, NotificationOptInBanner } from '../../components/NotificationPrompt';
 import { formatCount, formatDeadline } from '../../progress';
-import { Avatar, Button, Card, EmptyState, Icon, ListGroup, ListRow, Pill, ProgressBar, SectionHeader, Text, color, gutter, hero, space } from '../../ui';
+import { Avatar, Button, Card, EmptyState, Icon, ListGroup, ListRow, NotAcceptedPill, ProgressBar, SectionHeader, Text, color, gutter, hero, space } from '../../ui';
 
 export type ChallengeMenuItem = { label: string; destructive?: boolean; onPress: () => void };
 
@@ -522,7 +522,7 @@ function Player({
       <Text variant="hero" size={52} tone={none ? 'tertiary' : 'label'} style={styles.playerScore}>
         {score}
       </Text>
-      {pending ? <Pill label={NOT_ACCEPTED_LABEL} tone="destructive" size="small" style={styles.playerPill} /> : null}
+      {pending ? <NotAcceptedPill style={styles.playerPill} /> : null}
     </View>
   );
 }
@@ -538,10 +538,12 @@ function StandingLine({ row, size }: { row: StandingRow; size: number }) {
         {row.rank ? String(row.rank) : '–'}
       </Text>
       <View style={styles.grow}>
-        <Text variant="body" weight={row.me ? '600' : undefined} numberOfLines={1}>
-          {row.name}
-        </Text>
-        {row.pending ? <Pill label={NOT_ACCEPTED_LABEL} tone="destructive" size="small" style={styles.standingPill} /> : null}
+        <View style={styles.standingName}>
+          {row.pending ? <NotAcceptedPill /> : null}
+          <Text variant="body" weight={row.me ? '600' : undefined} numberOfLines={1} style={styles.grow}>
+            {row.name}
+          </Text>
+        </View>
         {row.note ? <Text variant="footnote">{row.note}</Text> : null}
       </View>
       <Text variant="headline" weight="700" tabular style={{ fontSize: size, lineHeight: size + 4 }}>
@@ -589,7 +591,7 @@ const styles = StyleSheet.create({
   playerName: { marginTop: space.xs },
   playerScore: { marginTop: space.xs, ...hero(52) },
   playerPill: { marginTop: space.xs, alignSelf: 'center' },
-  standingPill: { marginTop: space.hair, alignSelf: 'flex-start' },
+  standingName: { flexDirection: 'row', alignItems: 'center', gap: space.tight, minWidth: 0 },
   teamCard: { alignItems: 'center', paddingVertical: space.cozy, paddingHorizontal: space.md },
   teamBar: { alignSelf: 'stretch', marginTop: space.sm },
   info: { marginTop: space.sm },

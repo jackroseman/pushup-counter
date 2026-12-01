@@ -10,8 +10,7 @@ import { type IdleRule } from '../session/idleEnd';
 import { rememberedBattle } from '../battles/battleCache';
 import { SessionRecord } from '../storage/history';
 import { Settings } from '../storage/settings';
-import { Button, Card, Countdown, IconButton, Pill, QualityPill, RollingNumber, Text, color, gutter, heroLineHeight, heroTrim, type, hit, space } from '../ui';
-import { NOT_ACCEPTED_LABEL } from '../ui/Pill';
+import { Button, Card, Countdown, IconButton, PendingNamesRow, QualityPill, RollingNumber, Text, color, gutter, heroLineHeight, heroTrim, type, hit, space } from '../ui';
 
 function SetBar({
   title,
@@ -35,14 +34,12 @@ function SetBar({
           {title}
         </Text>
         {detail ? (
-          <View style={styles.barDetail}>
-            {opponentLine ? (
-              <Text variant="caption" numberOfLines={1} style={styles.barNames}>
-                {opponentLine}
-              </Text>
-            ) : null}
-            {pendingAcceptance ? <Pill label={NOT_ACCEPTED_LABEL} tone="destructive" size="small" /> : null}
-          </View>
+          <PendingNamesRow
+            names={opponentLine ?? ''}
+            pending={!!pendingAcceptance}
+            textVariant="caption"
+            style={styles.barDetail}
+          />
         ) : null}
       </View>
       {right ?? <View style={styles.barSpacer} />}
@@ -256,7 +253,6 @@ const styles = StyleSheet.create({
   barTall: { height: 66, alignItems: 'flex-start', paddingTop: space.hair },
   barCenter: { position: 'absolute', left: 56, right: 56, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   barDetail: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: space[1], maxWidth: '100%' },
-  barNames: { flexShrink: 1 },
   barSpacer: { width: 36 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   sub: { marginTop: space.xs, fontSize: type.body.fontSize, lineHeight: type.bodyTall.lineHeight, maxWidth: 300 },

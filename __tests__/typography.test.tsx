@@ -1,13 +1,13 @@
 import React from 'react';
-import { Text as RNText } from 'react-native';
+import { StyleSheet, Text as RNText } from 'react-native';
 import { act, create, ReactTestRenderer } from 'react-test-renderer';
 
 import { Avatar } from '../src/ui/Avatar';
-import { Pill, NOT_ACCEPTED_LABEL } from '../src/ui/Pill';
+import { NotAcceptedPill, Pill } from '../src/ui/Pill';
 import { RollingNumber, sizerValue } from '../src/ui/RollingNumber';
 import { maxDynamicTypeSize } from '../src/ui/dynamicType';
 import { Text } from '../src/ui/Text';
-import { MAX_FONT_SIZE_MULTIPLIER } from '../src/ui/tokens';
+import { MAX_FONT_SIZE_MULTIPLIER, color, space, type } from '../src/ui/tokens';
 import moduleConfig from '../modules/dynamic-type-cap/expo-module.config.json';
 
 function render(node: React.ReactElement): ReactTestRenderer {
@@ -39,10 +39,26 @@ describe('font scaling cap', () => {
     expect(rnProps(<Avatar name="Maya" />).maxFontSizeMultiplier).toBe(1);
   });
 
-  it('renders the Not accepted pill with that exact label and the cap', () => {
-    const props = rnProps(<Pill label={NOT_ACCEPTED_LABEL} tone="destructive" size="small" />);
-    expect(props.children).toBe('Not accepted');
-    expect(props.maxFontSizeMultiplier).toBe(1);
+  it('renders the Not accepted pill with that exact label, the cap, and the quieter tight style', () => {
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(<NotAcceptedPill />);
+    });
+    const text = renderer.root.findByType(RNText);
+    expect(text.props.children).toBe('Not accepted');
+    expect(text.props.maxFontSizeMultiplier).toBe(1);
+    const textStyle = StyleSheet.flatten(text.props.style);
+    expect(textStyle.fontSize).toBe(type.micro.fontSize);
+    expect(textStyle.fontWeight).toBe('600');
+    expect(textStyle.color).toBe(color.amber);
+    const pillStyle = StyleSheet.flatten(text.parent?.props.style);
+    expect(pillStyle.backgroundColor).toBe(color.fill.amberSoft);
+    expect(pillStyle.borderWidth).toBe(0);
+    expect(pillStyle.paddingHorizontal).toBe(space.tight);
+    expect(pillStyle.paddingVertical).toBe(space.hair);
+    act(() => {
+      renderer.unmount();
+    });
   });
 });
 

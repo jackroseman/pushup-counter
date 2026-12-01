@@ -13,6 +13,8 @@ const palette = {
   tertiary: 'rgba(235,235,245,0.30)',
   signal: '#30D158',
   destructive: '#FF453A',
+  /** iOS dark systemOrange. */
+  amber: '#FF9F0A',
 } as const;
 
 export const color = {
@@ -39,6 +41,8 @@ export const color = {
     brandStroke: 'rgba(255,255,255,0.18)',
     destructiveSoft: 'rgba(255, 69, 58, 0.28)',
     destructiveSoftBorder: 'rgba(255, 69, 58, 0.40)',
+    /** color.amber at 16% opacity: a faint tint, no border. */
+    amberSoft: 'rgba(255, 159, 10, 0.16)',
   },
   /** Slightly lifted camera backdrop (FaceCentering), not plain bg. */
   faceBg: '#0A0A0C',

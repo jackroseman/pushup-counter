@@ -34,6 +34,15 @@ describe('tokens: contrast', () => {
     }
   });
 
+  it('amber on amberSoft over dark surfaces is at least 4.5:1', () => {
+    expect(contrast(color.amber, color.bg)).toBeGreaterThanOrEqual(4.5);
+    for (const bg of [color.bg, color.surface, color.elevated]) {
+      const fill = composite(color.fill.amberSoft, bg);
+      const hex = '#' + [fill.r, fill.g, fill.b].map((n) => Math.round(n).toString(16).padStart(2, '0')).join('');
+      expect(contrast(color.amber, hex)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it('composites translucent colors over the background', () => {
     expect(composite(color.secondary, color.bg)).toEqual({ r: 141, g: 141, b: 147, a: 1 });
     expect(parseColor('#30D158')).toEqual({ r: 48, g: 209, b: 88, a: 1 });
@@ -54,7 +63,9 @@ describe('tokens: values match the plan (§1)', () => {
       tertiary: 'rgba(235,235,245,0.30)',
       signal: '#30D158',
       destructive: '#FF453A',
+      amber: '#FF9F0A',
     });
+    expect(color.fill.amberSoft).toBe('rgba(255, 159, 10, 0.16)');
     expect(color.quality).toEqual({ full: color.signal, good: color.label, shallow: color.graphite });
   });
 

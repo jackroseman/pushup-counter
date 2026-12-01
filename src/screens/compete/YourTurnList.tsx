@@ -9,7 +9,7 @@ import {
   waitingRows,
   type OpenChallenge,
 } from '../../battles/openChallenges';
-import { Avatar, Button, Card, ListGroup, Pill, ProgressBar, SectionHeader, Text, color, space, type } from '../../ui';
+import { Avatar, Button, Card, ListGroup, PendingNamesRow, ProgressBar, SectionHeader, Text, color, space, type } from '../../ui';
 import { NOT_ACCEPTED_LABEL } from '../../ui/Pill';
 
 export function YourTurnList({
@@ -101,12 +101,7 @@ function ActionCard({
             <Text variant="headline" style={styles.title} numberOfLines={1}>
               {row.title}
             </Text>
-            {names ? (
-              <Text variant="footnote" tone="label" numberOfLines={1}>
-                {names}
-              </Text>
-            ) : null}
-            {pending ? <Pill label={NOT_ACCEPTED_LABEL} tone="destructive" size="small" style={styles.pill} /> : null}
+            <PendingNamesRow names={names} pending={pending} />
             {line ? (
               <Text variant="footnote" numberOfLines={1}>
                 {line}
@@ -144,13 +139,8 @@ function WaitingRow({ row, onOpen }: { row: OpenChallenge; onOpen: (id: string) 
         <Text variant="headline" style={[styles.title, styles.grow]} numberOfLines={1}>
           {row.title}
         </Text>
-        {pending ? <Pill label={NOT_ACCEPTED_LABEL} tone="destructive" size="small" /> : null}
       </View>
-      {names ? (
-        <Text variant="footnote" tone="label" style={styles.sub} numberOfLines={1}>
-          {names}
-        </Text>
-      ) : null}
+      <PendingNamesRow names={names} pending={pending} style={styles.sub} />
       {line ? (
         <Text variant="footnote" style={styles.sub} numberOfLines={1}>
           {pending ? line : row.statusLabel || line}
@@ -167,7 +157,6 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   grow: { flex: 1, minWidth: 0 },
   title: { fontSize: type.subhead.fontSize, lineHeight: type.subhead.lineHeight },
-  pill: { alignSelf: 'flex-start', marginTop: space.hair },
   answer: { flexDirection: 'row', gap: space.xs, marginTop: space.sm },
   flex: { flex: 1 },
   bar: { marginTop: space.xs },

@@ -11,6 +11,10 @@ owner: "Jack Roseman"
 
 # RFC 0001: Profile pictures
 
+## In plain words
+
+People can add a profile photo from You, or from Settings under Profile. Friends, challenges, and standings then show that photo instead of only a name and an initial. If there is no photo, or it cannot be shown, the existing initials stay. This needs a new app build, which will not start until Jack agrees to one.
+
 ## Summary
 
 Let people add a profile photo, so friends, challenges, and standings show a face instead of only a name. The existing initials avatar stays as the fallback when there is no photo, the photo fails to load, or the viewer is not allowed to see it.

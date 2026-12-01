@@ -10,7 +10,7 @@ import { useIdentity, isReadyProfile } from '../../backend/IdentityProvider';
 import { fetchMyLeague, loadLeagueCache, saveLeagueCache, type LeagueBoard } from '../../backend/leagueClient';
 import { supabase } from '../../backend/supabase';
 import { REFRESH_FAILED } from '../../progress';
-import { leagueView, type LeagueMode } from '../../progress/leagueView';
+import { leagueView } from '../../progress/leagueView';
 import { EmptyState, color, space } from '../../ui';
 import { useAppState } from '../appState';
 import { openGoal } from './gate';
@@ -25,7 +25,6 @@ export function LeagueBody({ navigation }: Pick<TabProps<'Compete'>, 'navigation
   userRef.current = userId;
   const [board, setBoard] = useState<LeagueBoard | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
-  const [mode, setMode] = useState<LeagueMode>('total');
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -67,7 +66,7 @@ export function LeagueBody({ navigation }: Pick<TabProps<'Compete'>, 'navigation
 
   useEffect(() => navigation.addListener('focus', reload), [navigation, reload]);
 
-  const view = useMemo(() => (board ? leagueView({ board, meId: userId, mode, now }) : null), [board, userId, mode, now]);
+  const view = useMemo(() => (board ? leagueView({ board, meId: userId, now }) : null), [board, userId, now]);
 
   if (!configured || !session) return <ActivityIndicator style={styles.loading} color={color.secondary} />;
   if (profile.kind === 'needsUsername') {
@@ -85,8 +84,6 @@ export function LeagueBody({ navigation }: Pick<TabProps<'Compete'>, 'navigation
   return (
     <LeagueView
       view={view}
-      mode={mode}
-      onMode={setMode}
       banner={banner}
       onStart={() => navigation.navigate('Session')}
       onInvite={() => navigation.navigate('InviteLink')}

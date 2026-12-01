@@ -1,5 +1,3 @@
-import { DEFAULT_LEAGUE_WEIGHTS, parseLeagueWeights, type LeagueWeights } from '../progress/league';
-
 /**
  * Server-tunable product defaults. The source of truth is the `public.app_settings` table
  * (supabase/migrations/*_battles_initial.sql); these values mirror its seed and are used
@@ -57,7 +55,6 @@ export interface AppSettings {
   liveMaxParticipants: number;
   friendsVisibility: FriendsVisibility;
   uploadGraceS: number;
-  leagueWeights: LeagueWeights;
   inviteLinks: InviteLinkSettings;
   asyncBattleDefaults: AsyncBattleDefaults;
   setIdleWarnAfterS: number;
@@ -74,7 +71,6 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   liveMaxParticipants: 2,
   friendsVisibility: 'league_and_challenge_results',
   uploadGraceS: 900,
-  leagueWeights: DEFAULT_LEAGUE_WEIGHTS,
   inviteLinks: { scheme: 'pushupcounter', webBaseUrl: null },
   setIdleWarnAfterS: 3,
   setIdleCountdownS: 5,
@@ -206,10 +202,8 @@ export function parseAppSettings(rows: readonly AppSettingRow[] | null | undefin
       case 'upload_grace_s':
         s.uploadGraceS = int(value, 0, 86400) ?? s.uploadGraceS;
         break;
+      // leftover keys; ignored, no migration
       case 'league_improvement_weights':
-        s.leagueWeights = parseLeagueWeights(value);
-        break;
-      // leftover keys from optional sign-in; ignored, no migration
       case 'solo_account_mode':
       case 'sign_in_prompt':
         break;

@@ -1,13 +1,5 @@
-import type { LeagueBoard, LeagueImprovementRow, LeagueTotalRow } from '../backend/leagueClient';
+import type { LeagueBoard, LeagueTotalRow } from '../backend/leagueClient';
 import { personName } from '../battles/model';
-
-
-export type LeagueMode = 'total' | 'improvement';
-
-export const LEAGUE_MODE_LABEL: Record<LeagueMode, string> = {
-  total: 'Total',
-  improvement: 'Improvement',
-};
 
 export interface LeaguePerson {
   userId: string;
@@ -38,10 +30,6 @@ export type LeagueView =
       title: string;
       line: string;
     };
-
-type Row = LeagueTotalRow | LeagueImprovementRow;
-
-const scoreOf = (mode: LeagueMode, row: Row) => (mode === 'total' ? row.reps : (row as LeagueImprovementRow).points);
 
 export function ordinal(n: number): string {
   const tens = n % 100;
@@ -126,15 +114,15 @@ function nextAhead(people: readonly LeaguePerson[], me: LeaguePerson): LeaguePer
 
 export const toPass = (me: number, them: number) => them - me + 1;
 
-export function leagueView(input: { board: LeagueBoard; meId: string | null; mode: LeagueMode; now: number }): LeagueView {
-  const { board, meId, mode, now } = input;
+export function leagueView(input: { board: LeagueBoard; meId: string | null; now: number }): LeagueView {
+  const { board, meId, now } = input;
   if (board.total.length <= 1) return { kind: 'empty' };
   const newWeek = isNewWeek(board);
   const header = leagueHeader(board, newWeek, now);
-  const toPerson = (row: Row): LeaguePerson => ({
+  const toPerson = (row: LeagueTotalRow): LeaguePerson => ({
     userId: row.userId,
     name: personName(row),
-    score: newWeek ? 0 : scoreOf(mode, row),
+    score: newWeek ? 0 : row.reps,
     rank: row.rank,
     me: row.userId === meId,
   });
@@ -146,8 +134,7 @@ export function leagueView(input: { board: LeagueBoard; meId: string | null; mod
     return { kind: 'newWeek', header, people: [...mine, ...others] };
   }
 
-  const rows: Row[] = mode === 'total' ? board.total : board.improvement;
-  const people = rows.map(toPerson).sort(byRank);
+  const people = board.total.map(toPerson).sort(byRank);
   const me = people.find((p) => p.me) ?? null;
   const myReps = board.total.find((row) => row.userId === meId)?.reps ?? 0;
 

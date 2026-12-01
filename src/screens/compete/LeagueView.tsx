@@ -1,16 +1,12 @@
 import React from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Avatar, Button, Card, EmptyState, Icon, LeaderRow, ListGroup, MenuPicker, Podium, Text, color, gutter, space, type } from '../../ui';
+import { Avatar, Button, Card, EmptyState, Icon, LeaderRow, ListGroup, Podium, Text, color, gutter, space, type } from '../../ui';
 import { formatCount } from '../../progress';
-import { LEAGUE_MODE_LABEL, hasCrown, type LeagueMode, type LeaguePerson, type LeagueView as Model } from '../../progress/leagueView';
-
-const MODES: LeagueMode[] = ['total', 'improvement'];
+import { hasCrown, type LeaguePerson, type LeagueView as Model } from '../../progress/leagueView';
 
 export function LeagueView({
   view,
-  mode,
-  onMode,
   banner,
   onStart,
   onInvite,
@@ -18,8 +14,6 @@ export function LeagueView({
   onInfo,
 }: {
   view: Model | null;
-  mode: LeagueMode;
-  onMode: (mode: LeagueMode) => void;
   banner: string | null;
   onStart: () => void;
   onInvite: () => void;
@@ -50,18 +44,9 @@ export function LeagueView({
           <Text variant="footnote" weight="500">
             {view.header}
           </Text>
-          <View style={styles.headerRight}>
-            <Pressable accessibilityRole="button" accessibilityLabel="How the league works" onPress={onInfo} hitSlop={12}>
-              <Icon name="info" size={16} color={color.secondary} />
-            </Pressable>
-            {view.kind === 'newWeek' ? (
-              <Text variant="footnote" weight="500" tone="label">
-                {LEAGUE_MODE_LABEL.total}
-              </Text>
-            ) : (
-              <ModePicker mode={mode} onMode={onMode} />
-            )}
-          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="How the league works" onPress={onInfo} hitSlop={12}>
+            <Icon name="info" size={16} color={color.secondary} />
+          </Pressable>
         </View>
       ) : null}
 
@@ -166,18 +151,6 @@ export function LeagueView({
   );
 }
 
-function ModePicker({ mode, onMode }: { mode: LeagueMode; onMode: (mode: LeagueMode) => void }) {
-  return (
-    <MenuPicker
-      options={MODES.map((m) => ({ key: m, label: LEAGUE_MODE_LABEL[m] }))}
-      value={mode}
-      onChange={onMode}
-      accessibilityLabel={`Board: ${LEAGUE_MODE_LABEL[mode]}`}
-      style={styles.picker}
-    />
-  );
-}
-
 function PersonRow({ person, rank, dim, onPress }: { person: LeaguePerson; rank?: boolean; dim?: boolean; onPress?: () => void }) {
   const name = person.me ? 'You' : person.name;
   const score = formatCount(person.score);
@@ -231,8 +204,6 @@ const styles = StyleSheet.create({
     marginTop: space.md,
     minHeight: 52,
   },
-  headerRight: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  picker: { alignSelf: 'center' },
   podium: { marginTop: space.md },
   attached: { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
   podiumBase: { height: 1, backgroundColor: color.separator },

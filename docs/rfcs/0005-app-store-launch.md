@@ -13,13 +13,15 @@ owner: "Jack Roseman"
 
 ## In plain words
 
-This is the plan for listing Rep Royale on the public App Store. The app is already on TestFlight as 1.3.2, and people already have to sign in with Apple, but the store listing is still an empty version 1.0 that has never been submitted for App Store review. Accepting this RFC does not submit the app, start a build, or change the app people use today. Each irreversible store step still needs Jack's OK.
+This is the plan for listing Rep Royale on the public App Store. The app is already on TestFlight as 1.3.2, and people already have to sign in with Apple, but the store listing is still an empty version 1.0 that has never been submitted for App Store review. Jack has already decided the first listing will be free with no purchases, United States only, named Rep Royale: Push-up Battles, require iOS 26, use screenshots only, put privacy and support pages on reproyale.vercel.app, and use Health & Fitness as the primary category with Sports as secondary. A 30-second hype video may be recut later to Apple’s app preview rules; it will not be in the first listing. The one open question is the public contact email those pages and the store listing will show. Accepting this RFC does not submit the app, start a build, or change the app people use today. Each irreversible store step still needs Jack's OK.
 
 ## Summary
 
 This is the go-live plan and checklist for listing Rep Royale on the public App Store. It is a process and compliance RFC, not a new feature. It records the current Apple requirements, with links to official sources, and an audit of the repo and App Store Connect as of the evening of December 1, 2026 (America/New_York).
 
 The app is already in App Store Connect (id `6829467517`, bundle `com.jackroseman.pushupcounter`). It has never been submitted for App Store review. The store listing is still version **1.0** in `PREPARE_FOR_SUBMISSION`, with almost all required metadata empty. Production and TestFlight are on **1.3.2** (build 7). Required Sign in with Apple ([RFC 0004](0004-require-account-creation.md), [#100](https://github.com/jackroseman/pushup-counter/issues/100), implemented in [PR #112](https://github.com/jackroseman/pushup-counter/pull/112)) has already shipped to `main`. Database hardening ([RFC 0003](0003-database-hardening.md), [#102](https://github.com/jackroseman/pushup-counter/issues/102), implemented in [PR #111](https://github.com/jackroseman/pushup-counter/pull/111)) has also shipped.
+
+On December 1, 2026 (America/New_York), Jack accepted the recommended product decisions recorded in the decision log. The remaining open question is the public contact email for the privacy policy, support page, and store listing.
 
 This RFC does not submit anything to App Store Connect, accept any agreement, start a build, or merge itself. Implementation and the first store submission happen only after this RFC is accepted and Jack has agreed to each irreversible step.
 
@@ -49,7 +51,7 @@ Evidence for the current state comes from three places, all re-checked on Decemb
 **Goals**
 
 - Give Jack a single checklist of what Apple requires, what we already have, and what is still missing, with owners.
-- Agree the product decisions that still change the store listing (price, countries, name, minimum iOS, preview video, privacy and support pages, category).
+- Record the product decisions that change the store listing. Those are now accepted, except the public contact email.
 - Describe the release path from `dev` to a public listing, including builds, versioning, OTA policy after launch, and monitoring.
 - Name the steps only Jack can do (agreements, banking if needed, trader self-assessment, Apple two-factor authentication, the actual Submit for Review click unless he later asks otherwise).
 
@@ -59,15 +61,15 @@ Evidence for the current state comes from three places, all re-checked on Decemb
 - Writing the final privacy policy, support page, store description, or screenshots in this PR. Those are implementation work after acceptance.
 - Re-opening the product decisions already made in RFC 0003 and RFC 0004.
 - Implementing [#107](https://github.com/jackroseman/pushup-counter/issues/107) or [#130](https://github.com/jackroseman/pushup-counter/issues/130) in this PR.
-- Android, alternative app marketplaces, or a paid/IAP business model, unless a question below changes that.
+- Android, alternative app marketplaces, or a paid/IAP business model.
 - Legal advice. Where EU trader status, trademark, or privacy law comes up, this RFC flags the decision and points at Apple’s pages; Jack should use counsel if he is unsure.
 
 ## User experience
 
 ### What a new customer should see
 
-1. They find **Rep Royale** (or the agreed name) on the App Store, with an accurate name, subtitle, icon, description, screenshots that show the app in use, a privacy nutrition label, a privacy policy link, and a support link.
-2. They download a free app (if question 1 is accepted) in the countries we selected.
+1. They find **Rep Royale: Push-up Battles** on the App Store, with an accurate name, subtitle, icon, description, screenshots that show the app in use, a privacy nutrition label, a privacy policy link, and a support link.
+2. They download a free app, with no In-App Purchases, in the United States.
 3. On first launch they sign in with Apple and pick a username, then can count push-ups on a supported iPhone, with a clear camera permission string. Notifications stay optional.
 4. They can delete their account from Settings. A privacy policy link is easy to find in the app, not only on the store page. Deleting the account also revokes the Sign in with Apple token once [#107](https://github.com/jackroseman/pushup-counter/issues/107) has shipped.
 5. Friends, challenges, usernames, and display names are covered by block, report, and a published way to reach us.
@@ -98,14 +100,14 @@ Owners: **Jack** or **Assistant**. Some items are “Assistant drafts, Jack appr
 | Item | Status | Owner | Evidence and notes |
 | --- | --- | --- | --- |
 | Apple Developer Program License Agreement (free apps) | Partial | Jack | The app is already on TestFlight, so the developer program agreement has been accepted at some point. Jack should confirm in App Store Connect → Business that no updated terms are waiting for the Account Holder. [Sign and update agreements](https://developer.apple.com/help/app-store-connect/manage-agreements/sign-and-update-agreements/) |
-| Paid Apps Agreement, tax, and banking | N/A unless paid or IAP | Jack only | Required only to sell the app or offer In-App Purchases. [Workflow: accept the agreement, and enter tax and banking information](https://developer.apple.com/help/app-store-connect/get-started/app-store-connect-workflow/). Recommend launching free with no IAP (question 1), in which case this stays N/A |
+| Paid Apps Agreement, tax, and banking | N/A | Jack only | Jack decided the first listing is free with no In-App Purchases, so the Paid Apps Agreement, tax, and banking are not required for launch. [Workflow: accept the agreement, and enter tax and banking information](https://developer.apple.com/help/app-store-connect/get-started/app-store-connect-workflow/) |
 | EU Digital Services Act trader status | Missing / Jack must declare | Jack only | Apple requires a trader-status declaration even if the app is not sold in the EU. If we are a trader and we distribute in the EU, Apple publishes verified contact information on the product page. Verification uses two-factor authentication. Apple cannot decide the status for us. [DSA trader requirements](https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-european-union-digital-services-act-trader-requirements/) |
-| App availability (countries) | Unknown | Jack | The availability API returned no configured resource. Question 2. Extra forms apply for some regions (South Korea organization enrollment, China mainland, Vietnam). [Required properties](https://developer.apple.com/help/app-store-connect/reference/app-information/required-localizable-and-editable-properties/) |
-| Price | Unknown (no schedule detail readable) | Jack | An `appPriceSchedule` exists for the app, but the price points could not be read from this API key. Confirm it is free if question 1 is accepted |
+| App availability (countries) | Missing (decision: United States only) | Jack | Jack decided the first listing is United States only. The availability API still returned no configured resource, so this must be set in App Store Connect before submit. Trader status must still be declared. Extra forms for other regions (South Korea organization enrollment, China mainland, Vietnam) are not needed until we add territories later. [Required properties](https://developer.apple.com/help/app-store-connect/reference/app-information/required-localizable-and-editable-properties/) |
+| Price | Partial (decision: free) | Jack | Jack decided the first listing is free with no In-App Purchases. An `appPriceSchedule` exists for the app, but the price points could not be read from this API key. Confirm it is $0 before submit |
 | Content rights | Missing | Jack | `contentRightsDeclaration` is empty on the app. Jack must declare that we have the rights to the icon, name, and in-app content. [Guideline 5.2](https://developer.apple.com/app-store/review/guidelines/#intellectual-property) |
 | Export compliance (encryption) | Partial | Assistant prepares, Jack confirms | `ITSAppUsesNonExemptEncryption` is `false` in `app.json`, and every TestFlight build has `usesNonExemptEncryption: False`. We still have to answer the questionnaire in App Store Connect for the store version. Typical HTTPS-only apps use Apple’s exempt path. [Determine and upload app encryption documentation](https://developer.apple.com/help/app-store-connect/manage-app-information/determine-and-upload-app-encryption-documentation/) |
 | Age rating questionnaire | Missing | Jack, Assistant can draft answers | Every field on `ageRatingDeclarations` is empty, so there is no rating yet. This is required. Answers should reflect usernames, friends, challenges, and user-generated content controls. [Set an app age rating](https://developer.apple.com/help/app-store-connect/manage-app-information/set-an-app-age-rating/) |
-| Primary / secondary category | Missing | Jack | Both category relationships are empty. Question 7 |
+| Primary / secondary category | Missing (decision recorded) | Assistant fills in, Jack confirms | Jack decided Health & Fitness as primary and Sports as secondary. Both category relationships are still empty in App Store Connect and must be filled before submit. Store copy should stay about counting and competing, not medical diagnosis or treatment |
 | Copyright | Missing | Jack | Version 1.0 `copyright` is empty. Needs a year and the legal name Jack wants shown |
 | Standard Apple EULA vs custom | Done enough | Jack if he wants a custom license | No custom EULA is attached, so Apple’s standard EULA would apply. That is acceptable for launch |
 
@@ -115,16 +117,16 @@ Sources: [Required, localizable, and editable properties](https://developer.appl
 
 | Item | Status | Owner | Evidence and notes |
 | --- | --- | --- | --- |
-| App name (max 30 characters) | Partial | Jack | App Store Connect name is **Rep Royale: Push-up Battles** (28 characters, locale `en-US`). `app.json` uses **Rep Royale**. Question 3 |
+| App name (max 30 characters) | Done enough (decision: keep current name) | Jack | Jack decided to keep **Rep Royale: Push-up Battles**, already in App Store Connect (28 characters, locale `en-US`). `app.json` uses **Rep Royale**. This is not a trademark opinion; the words “Rep Royale” also appear on gym apparel from other sellers |
 | Subtitle | Missing | Assistant drafts, Jack approves | `subtitle` is empty |
 | Description (max 4,000 characters, plain text) | Missing | Assistant drafts, Jack approves | Store version description is empty. The TestFlight description still says the app uses the “proximity sensor”, which is outdated after RFC 0002 / PR #97 and would fail Guideline 2.3 if copied over |
 | Keywords (100 bytes) | Missing | Assistant drafts, Jack approves | Empty. Do not include other apps’ or companies’ names, or repeat the app or developer name |
-| Support URL | Missing | Assistant builds the page, Jack chooses the public contact | Store `supportUrl` is empty. The Vercel site (`https://reproyale.vercel.app`) is only the invite landing and TestFlight join page. There is no `/support` page. Question 6 |
+| Support URL | Missing (host decided) | Assistant builds the page, Jack provides the contact email | Store `supportUrl` is empty. Jack decided the support page will live at `https://reproyale.vercel.app/support`. The site today is only the invite landing and TestFlight join page. The public contact email for that page and the store listing is still open (question 1) |
 | Marketing URL | Optional | Jack | Empty. Not required |
-| Privacy policy URL | Missing | Assistant drafts, Jack approves | Empty on the App Store listing and on the TestFlight localization. Also required inside the app (section C) |
+| Privacy policy URL | Missing (host decided) | Assistant drafts, Jack approves | Empty on the App Store listing and on the TestFlight localization. Jack decided the policy will live at `https://reproyale.vercel.app/privacy`. Also required inside the app (section C). The public contact email on that page is still open (question 1) |
 | Privacy choices URL | Optional | — | Empty. Not required |
 | Screenshots | Missing | Assistant produces, Jack approves | The 1.0 localization has **zero** screenshot sets. Apple currently requires at least one screenshot for **iPhone with Dynamic Island (medium display)**. Accepted portrait sizes include 1179 × 2556 and 1206 × 2622. Up to 10 images, JPEG or PNG, no alpha. iPad screenshots are not required because `supportsTablet` is `false`. iPhone Duo screenshots are not required until April 2027 for apps using the iOS 27.1 SDK. [Screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/). Guideline 2.3.3: screenshots must show the app in use, not only a logo or splash. `docs/rebrand/frames/` are design frames, not store-sized screenshots |
-| App preview video | Optional / Missing | Assistant if we decide to make one | Zero preview sets. Up to three per localization per device size. Question 5 |
+| App preview video | Optional / post-launch | Assistant if Jack later wants one | Zero preview sets. Jack decided the first listing is screenshots only. He has a 30-second hype video (1280 × 720 landscape, 60 fps, H.264). That size and frame rate are not valid for an iPhone app preview: Apple requires a device-sized preview, typically 30 fps. This is a possible post-launch add: recut to [Apple’s app preview specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/app-preview-specifications/), with mostly in-app footage. Up to three previews per localization per device size |
 | Icon | Partial | Assistant, Jack reviews | `assets/icon.png` is 1024 × 1024 RGB PNG (no alpha). Human Interface Guidelines still need a pass for marketing quality (no baked-in rounded corners, no extra effects that fight the system mask) |
 | What’s New | N/A for a first release | Assistant on later updates | Required for version updates only |
 | App review information and notes | Missing / stale | Assistant drafts, Jack confirms | The App Store version has no review detail. TestFlight notes still say “No account is needed. Solo push-up counting works without signing in,” and `demoAccountRequired` is false. That is no longer true: RFC 0004 has shipped, and Welcome’s only action is Sign in with Apple. Those notes must be rewritten before any new Beta or App Store review, using the justification already accepted in RFC 0004 (challenges, friends, the weekly league, and history across devices). Because email/password is not a sign-in method, the notes should tell Review to use Sign in with Apple. [Before You Submit](https://developer.apple.com/app-store/review/guidelines/#before-you-submit) |
@@ -158,8 +160,8 @@ User-generated content in the app today includes usernames, display names (1–4
 | Filter objectionable material | Partial | Assistant | Usernames are limited to `^[a-z0-9_]{3,20}$`. That is a format check, not a content filter; slurs can still fit. Display names have only a length check |
 | Report offensive content | Missing in the UI | Assistant | `set_flags` exists in the database so a participant can flag a set, but no screen in `src/` calls it, and there is no “Report user” or “Report content” action. Friend screens offer Remove and Block only |
 | Block abusive users | Done | Assistant (already in repo) | `block_user` / `unblock_user` are in the friend screens |
-| Published contact information | Missing | Assistant + Jack | No support URL, no in-app contact, no contact on `reproyale.vercel.app`. Question 6 |
-| Health / fitness claims | Partial | Assistant, Jack approves copy | Counting push-ups and describing form (Full / Good / didn’t count) is a fitness feature, not a medical device. Guideline 1.4.1 is about medical accuracy claims (blood pressure, and so on). Store copy and the in-app voice should not claim medical diagnosis or treatment, and should not overstate accuracy. Prefer “counts and scores depth from the TrueDepth camera” over medical language. Question 7 on category |
+| Published contact information | Missing | Assistant + Jack | No support URL, no in-app contact, no contact on `reproyale.vercel.app`. Pages will go on that host; the public contact email is still open (question 1) |
+| Health / fitness claims | Partial | Assistant, Jack approves copy | Counting push-ups and describing form (Full / Good / didn’t count) is a fitness feature, not a medical device. Guideline 1.4.1 is about medical accuracy claims (blood pressure, and so on). Store copy and the in-app voice should not claim medical diagnosis or treatment, and should not overstate accuracy. Prefer “counts and scores depth from the TrueDepth camera” over medical language. Category is Health & Fitness primary, Sports secondary |
 
 ### E. Product and review readiness
 
@@ -167,7 +169,7 @@ User-generated content in the app today includes usernames, display names (1–4
 | --- | --- | --- | --- |
 | App completeness (Guideline 2.1) | Partial | Assistant + Jack | The app works on TestFlight. Backend services must be up during review. Review notes should explain the floor-phone setup, TrueDepth, and required Sign in with Apple |
 | Required Sign in with Apple (Guideline 5.1.1(v)) | Done in the app; review notes stale | Assistant drafts notes, Jack approves | RFC 0004 is implemented on `dev` and `main`. Welcome’s only action is the native Sign in with Apple button, then a required username. The 5.1.1(v) risk is real: counting already works on the phone, and Apple may treat that as the core feature. The accepted justification is in RFC 0004: the core product is account-based competition (challenges, friends, the weekly league, and history across devices). Screenshots and the listing should show that product, not only the counter. TestFlight notes still describe the old optional sign-in and must be rewritten before a new review |
-| Minimum iOS | Done in current binaries, product question | Jack | `ios.deploymentTarget` is still `26.0`. TestFlight 1.3.0 build 5, 1.3.1 build 6, and 1.3.2 build 7 all report `minOsVersion: 26.0`. Question 4 |
+| Minimum iOS | Done in current binaries (decision: keep 26.0) | Jack | Jack decided to keep iOS 26 as the minimum for the first store version. `ios.deploymentTarget` is `26.0`. TestFlight 1.3.0 build 5, 1.3.1 build 6, and 1.3.2 build 7 all report `minOsVersion: 26.0`. Lowering it later is a separate, native change |
 | Hidden or unpublished features (2.5.19) | Attention at submit time | Assistant | Review notes and the binary should match. Post-launch OTAs must not add hidden features (section F) |
 | Accessibility nutrition label | Unknown / likely optional | Assistant can draft later | App Store Connect has accessibility fields. They were not filled. RFC 0006 (large text) has shipped and is not treated as a store-metadata blocker here |
 | TestFlight beta status | Partial | Jack watches, Assistant can re-check | **1.3.2 build 7**: uploaded November 30, 2026 at 8:54 PM Eastern; internal testing is on; external state is `READY_FOR_BETA_SUBMISSION` (not yet submitted for external Beta App Review). **1.3.1 build 6**, which was waiting for Beta App Review when this RFC was first written, is now `APPROVED` and in external beta testing. A store submission should use a production build Jack has actually tested, which may be build 7 or a later one after launch blockers land. Do not attach build 7 to a store version while TestFlight notes still say no account is needed |
@@ -192,8 +194,8 @@ Source in the repo: [docs/RELEASING.md](../RELEASING.md).
 
 This is an order, not a schedule.
 
-1. Jack answers the questions below.
-2. Land accepted work that we agree is needed before the public listing: privacy and support pages, an in-app privacy link, a minimal Guideline 1.2 report/contact/filter package, [#107](https://github.com/jackroseman/pushup-counter/issues/107) (Sign in with Apple token revocation), rewritten TestFlight and App Review notes, and confirmation that the email/password Auth provider is off.
+1. Jack provides the public contact email for the privacy policy, support page, and store listing.
+2. Land accepted work that we agree is needed before the public listing: privacy and support pages on `reproyale.vercel.app`, an in-app privacy link, a minimal Guideline 1.2 report/contact/filter package, [#107](https://github.com/jackroseman/pushup-counter/issues/107) (Sign in with Apple token revocation), rewritten TestFlight and App Review notes, and confirmation that the email/password Auth provider is off.
 3. Draft store metadata, nutrition-label answers, age-rating answers, and review notes that follow RFC 0004. Jack approves the words.
 4. Take store-sized iPhone screenshots from a current production or TestFlight build. Show challenges, friends, and the league, not only the counter.
 5. When the binary is the one we want to ship, get Jack’s OK, merge the `dev` → `main` release PR if needed, and let CI produce or reuse the production build.
@@ -246,33 +248,8 @@ Database tests already cover `delete_my_account` and `block_user`. New report or
 
 ## Open questions
 
-1. **Free or paid at launch?**
-   - Options: free with no In-App Purchases; paid up front; free with IAP later.
-   - Recommended: free with no IAP. That matches how TestFlight works today, and it means the Paid Apps Agreement, tax, and banking are not required for launch.
-
-2. **Which countries should the first listing cover?**
-   - Options: United States only; United States and a short list Jack names; all App Store territories.
-   - Recommended: United States only for the first listing. Trader status must still be declared. A narrower storefront list avoids extra regional forms (China mainland, Vietnam, South Korea organization rules) until we are ready. We can add territories later.
-
-3. **What should the App Store name be?**
-   - Options: keep **Rep Royale: Push-up Battles** (already in App Store Connect, 28 characters); shorten to **Rep Royale** with a subtitle such as “Push-up counter and challenges”.
-   - Recommended: keep **Rep Royale: Push-up Battles** unless you prefer the short name. The short name is also within the 30-character limit. This is not a trademark opinion; the words “Rep Royale” also appear on gym apparel from other sellers, so consider that when you choose. The assistant cannot promise the short name is unused on the store.
-
-4. **Keep iOS 26 as the minimum for the first store version?**
-   - Options: keep 26.0 (current production builds); lower the deployment target to reach older iPhones (a product and native-build decision).
-   - Recommended: keep 26.0 for the first listing, because 1.3.0, 1.3.1, and 1.3.2 production builds already require it. Say so in the listing if you want to be explicit. Lowering it later is a separate, native change.
-
-5. **Include an app preview video in the first listing?**
-   - Options: screenshots only; also shoot a short preview.
-   - Recommended: screenshots only for the first listing. A preview is optional and can be added later without blocking URLs and privacy work.
-
-6. **Where should the privacy policy and support pages live, and what public contact should they use?**
-   - Options: add `/privacy` and `/support` on `reproyale.vercel.app`; use a different domain you already own.
-   - Recommended: add both pages on `reproyale.vercel.app`, which already serves production invite links. You choose the public contact method that will appear there and in App Store Connect. The assistant can draft the pages after you pick the contact.
-
-7. **What should the primary App Store category be?**
-   - Options: Health & Fitness; Sports; another category Jack names.
-   - Recommended: Health & Fitness as primary, with Sports as an optional secondary. Store copy should stay about counting and competing, not medical diagnosis or treatment.
+1. **What public contact email should the privacy policy, support page, and App Store listing use?**
+   - Jack already decided the pages will live at `https://reproyale.vercel.app/privacy` and `https://reproyale.vercel.app/support`. The assistant can draft those pages after Jack names the public email that will appear there and in App Store Connect. Do not put a personal phone number in this public repo.
 
 ## Decision log
 
@@ -284,3 +261,4 @@ Database tests already cover `delete_my_account` and `block_user`. New report or
 | 2026-11-29 | On [#107](https://github.com/jackroseman/pushup-counter/issues/107), Jack said token revocation is needed before the first App Store submission. | Jack |
 | 2026-11-29 | RFC 0003 database hardening, including Sign in with Apple only, accepted and later implemented in [PR #111](https://github.com/jackroseman/pushup-counter/pull/111). The earlier RFC 0005 question 6 is closed. Confirm the Auth dashboard toggle before submit. | Jack |
 | 2026-12-01 | Readiness review: re-audited `origin/dev` at `562fbcc`, `origin/main` at `8caced2`, and App Store Connect read-only. Production / TestFlight are 1.3.2 build 7. Replaced remaining owner mentions that used the old first name with Jack. No agreements accepted, no builds started, nothing submitted. | Grok Bot |
+| 2026-12-01 | Jack accepted the recommended product decisions: first listing is free with no In-App Purchases; United States only; keep the name **Rep Royale: Push-up Battles**; keep iOS 26 as the minimum; screenshots only for the first listing (an existing 30-second 1280 × 720, 60 fps, H.264 hype video is not a valid iPhone app preview and may be recut later to Apple’s specifications, with mostly in-app footage); privacy and support pages on `reproyale.vercel.app`; Health & Fitness primary and Sports secondary. The public contact email for those pages and the store listing remains open. | Jack |

@@ -99,7 +99,11 @@ The EAS workflows in `.eas/workflows/` have **no push trigger**. They only run w
    `Closes #N` close automatically when this merge lands on `main`.
 4. Watch **Actions -> CI** (the merge commit's `checks`, then `ship` if the change is
    shippable) and **Actions -> EAS ship** on GitHub. If `checks` is red, nothing is
-   published and no build is started.
+   published and no build is started. If production does not yet have the four
+   `APPLE_*` Edge Function secrets for `apple-token`, set them on production with
+   Jack's OK (see [below](#sign-in-with-apple-secrets-on-production)). Staging
+   already has them. Until they are set, account deletion still works, but Apple
+   is not told to drop Sign in with Apple access.
    * OTA: TestFlight installs get it on the next launch and run it on the launch after.
    * Build: follow the link to the EAS workflow. Testers get it in TestFlight once Apple has
      processed it (about 10-30 min; the first build of a version for external testers needs
@@ -141,3 +145,31 @@ See CONTRIBUTING.md section 9 (`eas update:republish`, revert PRs).
   production profile and list store builds). Without it, ship warns and ships nothing,
   and the auto version bump cannot run.
 * EAS credentials (App Store Connect API key) for the upload, stored on EAS. Never commit a `.p8`.
+* Sign in with Apple revocation secrets for the `apple-token` Edge Function: staging
+  already has them; production is set at release (next section).
+
+## Sign in with Apple secrets on production
+
+The `apple-token` function reads four Edge Function secrets. Staging
+(`qkfdkeoijboazztnliob`) already has them. Set them on production
+(`qjvmkqajlvpzfyynbetn`) **only at release, and only with Jack's OK**. Use
+`--env-file` or stdin so the private key is never printed or pasted into chat.
+
+| Name | Production value | Secret? |
+|------|------------------|---------|
+| `APPLE_TEAM_ID` | `S8KKL73JCN` | no |
+| `APPLE_SIWA_KEY_ID` | `H6447WLANT` | no |
+| `APPLE_CLIENT_ID` | `com.jackroseman.pushupcounter` | no |
+| `APPLE_SIWA_PRIVATE_KEY` | contents of `/home/box/secrets/siwa/AuthKey_H6447WLANT.p8` | **yes** |
+
+```bash
+# After Jack has said yes. Write a mode-600 env file (never commit it) and:
+supabase secrets set --remote=qjvmkqajlvpzfyynbetn --env-file <that file> --yes
+```
+
+The `.p8` lives at `/home/box/secrets/siwa/AuthKey_H6447WLANT.p8` on the bot box
+(mode 600). Apple will not let you download it again, so keep a backup copy
+somewhere safe. Never commit it, print it, or put it in chat.
+
+Until these four are set, `apple-token` on production stores nothing and leaves
+the revocation queue alone.

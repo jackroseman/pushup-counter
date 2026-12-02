@@ -348,6 +348,10 @@ per CONTRIBUTING.
   Apple's `/auth/revoke`. The delete never waits on Apple. The function needs
   `APPLE_TEAM_ID`, `APPLE_SIWA_KEY_ID`, `APPLE_CLIENT_ID` and `APPLE_SIWA_PRIVATE_KEY` as
   Edge Function secrets; until all four are set it stores nothing and the queue waits.
+  Staging already has them. Production is set at release, with Jack's OK
+  ([docs/RELEASING.md](../RELEASING.md#sign-in-with-apple-secrets-on-production)).
+  The `.p8` is `/home/box/secrets/siwa/AuthKey_H6447WLANT.p8` on the bot box;
+  keep a backup copy (Apple only lets you download it once).
 * **Push**: `notify` Edge Function. A Supabase secret key (`apikey` header) may notify any
   users (used by later phases); a signed-in user may only send a test push to themselves.
   Tokens Expo reports as `DeviceNotRegistered` are disabled. Push receipts are not checked

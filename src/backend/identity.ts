@@ -139,6 +139,8 @@ export async function sendTestPush(client: SupabaseClient): Promise<{ ok: boolea
 export async function deleteAccount(client: SupabaseClient): Promise<{ ok: boolean; message?: string }> {
   const { error } = await client.rpc('delete_my_account');
   if (error) return { ok: false, message: error.message };
+  // The delete queued the Apple token revocation (#107); wake the server to send it now.
+  client.functions.invoke('apple-token', { body: { drain: true } }).catch(() => {});
   await client.auth.signOut({ scope: 'local' }).catch(() => {});
   return { ok: true };
 }

@@ -24,6 +24,11 @@ export async function signInWithApple(): Promise<SignInResult> {
     if (!credential.identityToken) return { ok: false, cancelled: false, message: 'Apple did not return a token.' };
     const { error } = await supabase.auth.signInWithIdToken({ provider: 'apple', token: credential.identityToken });
     if (error) return { ok: false, cancelled: false, message: error.message };
+    // Lets the server revoke Apple access if the account is deleted later (#107). Sign-in
+    // does not wait for it or fail because of it.
+    if (credential.authorizationCode) {
+      supabase.functions.invoke('apple-token', { body: { authorizationCode: credential.authorizationCode } }).catch(() => {});
+    }
     // Apple shares the name only on the first sign-in: keep it to prefill the profile.
     const name = [credential.fullName?.givenName, credential.fullName?.familyName].filter(Boolean).join(' ').trim();
     if (name) await AsyncStorage.setItem(PENDING_DISPLAY_NAME_KEY, name).catch(() => {});

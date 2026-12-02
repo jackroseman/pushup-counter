@@ -339,8 +339,15 @@ per CONTRIBUTING.
   skipped for good; network errors retry later. Clearing local history keeps the backup.
 * **Account deletion**: `delete_my_account()` deletes the auth user; FKs cascade. Battles the
   user created and other people's results stay (the creator / inviter becomes null).
-  Follow-up: Apple asks apps to also revoke the Sign in with Apple token on deletion; that
-  needs an Apple key (client secret) in a server function (not done yet).
+  Apple token revocation (#107): at sign-in the app sends Apple's one-time authorization
+  code to the `apple-token` Edge Function, which trades it with Apple for a refresh token
+  and stores it in `private.apple_tokens` (one row per user, server-only). Deleting the auth
+  user cascades to that row, and a trigger moves the token into
+  `private.apple_token_revocations` in the same transaction. `apple-token` (`{ drain: true }`,
+  woken by the app after Delete account and by pg_cron every 10 minutes) sends each one to
+  Apple's `/auth/revoke`. The delete never waits on Apple. The function needs
+  `APPLE_TEAM_ID`, `APPLE_SIWA_KEY_ID`, `APPLE_CLIENT_ID` and `APPLE_SIWA_PRIVATE_KEY` as
+  Edge Function secrets; until all four are set it stores nothing and the queue waits.
 * **Push**: `notify` Edge Function. A Supabase secret key (`apikey` header) may notify any
   users (used by later phases); a signed-in user may only send a test push to themselves.
   Tokens Expo reports as `DeviceNotRegistered` are disabled. Push receipts are not checked

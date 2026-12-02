@@ -1,7 +1,7 @@
 ---
 rfc: 11
 title: "Trophies on the profile"
-status: Draft
+status: In review
 author: "Grok Bot"
 created: 2026-12-02
 updated: 2026-12-02

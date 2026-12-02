@@ -213,8 +213,8 @@ or start a build.
 
 It serves `https://reproyale.vercel.app`: the friend invite page at `/i/<code>`
 (server-rendered by `web/api/invite.js`, which calls `friend_invite_preview` as
-`anon`), `/.well-known/apple-app-site-association` for universal links, and a small
-home page. The Vercel project's Root Directory is `web`. Pull requests get preview
+`anon`), `/.well-known/apple-app-site-association` for universal links, a small
+home page, and the public privacy policy (`/privacy`) and support (`/support`) pages. The Vercel project's Root Directory is `web`. Pull requests get preview
 deployments; `main` deploys to production. Details, commands, and environment
 variable *names* are in [web/README.md](../web/README.md).
 

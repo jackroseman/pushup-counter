@@ -5,7 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const config = require('../config');
-const { renderInvitePage, renderHome } = require('../lib/render');
+const { renderInvitePage, renderHome, renderPrivacy, renderSupport } = require('../lib/render');
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1';
 const DESKTOP = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15';
@@ -33,6 +33,12 @@ if (require.main === module) {
   (async () => {
     const root = path.join(__dirname, '..');
     fs.writeFileSync(path.join(root, 'public', 'index.html'), renderHome());
+    const privacyDir = path.join(root, 'public', 'privacy');
+    const supportDir = path.join(root, 'public', 'support');
+    fs.mkdirSync(privacyDir, { recursive: true });
+    fs.mkdirSync(supportDir, { recursive: true });
+    fs.writeFileSync(path.join(privacyDir, 'index.html'), renderPrivacy());
+    fs.writeFileSync(path.join(supportDir, 'index.html'), renderSupport());
     const dir = process.argv[2];
     if (dir) {
       fs.mkdirSync(dir, { recursive: true });

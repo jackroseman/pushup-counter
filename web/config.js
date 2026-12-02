@@ -2,6 +2,10 @@
 module.exports = {
   /** Production origin (same host as src/invites/inviteLinks.json in the app). Used for absolute og:image URLs. */
   ORIGIN: 'https://reproyale.vercel.app',
+  /** Public contact for the privacy policy and support pages (also the App Store support email). */
+  CONTACT_EMAIL: 'jackroseman33@yahoo.com',
+  PRIVACY_PATH: '/privacy',
+  SUPPORT_PATH: '/support',
   /** Public TestFlight link (group "Family & Friends"). It serves the newest build that passed beta review. */
   TESTFLIGHT_JOIN_URL: 'https://testflight.apple.com/join/BgusSC4Z',
   /** Apple's TestFlight app on the App Store. */

@@ -1,6 +1,6 @@
 # web/: invite page and apple-app-site-association
 
-Serves `https://reproyale.vercel.app`:
+Serves `https://reproyale.vercel.app` (privacy and support pages use public contact email `jackroseman33@yahoo.com`):
 
 - `/i/<code>`: the friend invite page (server-rendered by `api/invite.js`, so Messages link
   previews show the inviter's name). On iPhone it shows three numbered steps (get TestFlight,
@@ -9,6 +9,8 @@ Serves `https://reproyale.vercel.app`:
 - `/.well-known/apple-app-site-association` and `/apple-app-site-association`: universal
   links for `/i/*`, for both the production and the dev app ids. Served as JSON, no redirect.
 - `/`: a small home page (`public/index.html`, generated).
+- `/privacy`: the privacy policy (`public/privacy/index.html`, generated).
+- `/support`: the support page (`public/support/index.html`, generated).
 
 Not part of the app bundle or the EAS fingerprint. CI's `should-ship` ignores `web/**`, so a
 web-only merge never publishes an OTA or starts a build.

@@ -208,6 +208,8 @@ The last sentence matches the recommended answer to question 8. If you choose to
 
 After you block, the person leaves your league and Friends list. They move to the Blocked section, where Unblock already exists. These two frames show today's screens, with Brett blocked in the preview data.
 
+![CURRENT: League before blocking, with Jack, You, and Brett on the podium.](assets/0010/current-league.png)
+
 ![CURRENT: League after blocking Brett. Brett is gone from the podium.](assets/0010/after-block-league.png)
 
 ![CURRENT: Friends after blocking Brett. Friends · 3, and a Blocked section with Brett and Unblock.](assets/0010/after-block-friends.png)

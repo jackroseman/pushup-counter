@@ -2462,3 +2462,53 @@ Object.assign(checks, {
     ok(Number(notifs.new_kinds) === 0 && Number(notifs.invite_push) >= 1, 'notifs ' + JSON.stringify(notifs));
   },
 });
+
+// #107: Sign in with Apple token storage and revocation on account delete.
+const AT1 = 'd7d7d7d7-d7d7-4d7d-8d7d-d7d7d7d7d7d7', AT2 = 'd8d8d8d8-d8d8-4d8d-8d8d-d8d8d8d8d8d8', AT3 = 'd9d9d9d9-d9d9-4d9d-8d9d-d9d9d9d9d9d9';
+const asService = `select set_config('request.jwt.claim.sub','',false); set role service_role;`;
+steps.push(
+  ['apple: setup users', `insert into auth.users values ('${AT1}'),('${AT2}'),('${AT3}');`],
+  ['apple: service role stores one token per user; a later sign-in replaces it', `${asService} select save_apple_token('${AT1}','com.jackroseman.pushupcounter','r1-old'); select save_apple_token('${AT1}','com.jackroseman.pushupcounter','r1'); select save_apple_token('${AT2}','com.jackroseman.pushupcounter.dev','r2'); reset role; select (select count(*) from private.apple_tokens where user_id='${AT1}')::int at1_rows, (select refresh_token from private.apple_tokens where user_id='${AT1}') at1_token, (select client_id from private.apple_tokens where user_id='${AT2}') at2_client, (select count(*) from private.apple_token_revocations)::int queued;`],
+  ['apple: empty tokens are refused (expect ERR)', `${asService} select save_apple_token('${AT3}','com.jackroseman.pushupcounter',''); reset role;`],
+  ['apple: users cannot store tokens (expect ERR)', `${as(AT1)} select save_apple_token('${AT1}','com.jackroseman.pushupcounter','mine'); reset role;`],
+  ['apple: anon cannot store tokens (expect ERR)', `set role anon; select save_apple_token('${AT1}','com.jackroseman.pushupcounter','x'); reset role;`],
+  ["apple: users cannot read anyone's tokens (expect ERR)", `${as(AT2)} select refresh_token from private.apple_tokens; reset role;`],
+  ['apple: users cannot read the revocation queue (expect ERR)', `${as(AT2)} select refresh_token from private.apple_token_revocations; reset role;`],
+  ['apple: users cannot lease revocations (expect ERR)', `${as(AT2)} select * from lease_apple_revocations(50); reset role;`],
+  ['apple: users cannot settle revocations (expect ERR)', `${as(AT2)} select settle_apple_revocations('{}'::bigint[], '{}'::bigint[]); reset role;`],
+  ['apple: deleting an account queues its token and still succeeds', `${as(AT1)} select delete_my_account(); reset role; select (select count(*) from auth.users where id='${AT1}')::int users, (select count(*) from private.apple_tokens where user_id='${AT1}')::int tokens, (select count(*) from private.apple_token_revocations where refresh_token='r1' and client_id='com.jackroseman.pushupcounter')::int queued_r1, (select count(*) from private.apple_token_revocations)::int queued, (select count(*) from private.apple_tokens where user_id='${AT2}')::int other_user_tokens;`],
+  ['apple: deleting an account with no token still succeeds and queues nothing', `${as(AT3)} select delete_my_account(); reset role; select (select count(*) from auth.users where id='${AT3}')::int users, (select count(*) from private.apple_token_revocations)::int queued;`],
+  ['apple: lease hands each due row out once; settle deletes revoked rows and backs off failed ones', `${as(AT2)} select delete_my_account(); reset role; ${asService} select count(*)::int first_lease from lease_apple_revocations(50); select count(*)::int second_lease from lease_apple_revocations(50); reset role; select set_config('t.r1', (select id::text from private.apple_token_revocations where refresh_token='r1'), false), set_config('t.r2', (select id::text from private.apple_token_revocations where refresh_token='r2'), false); ${asService} select settle_apple_revocations(array[current_setting('t.r1')::bigint], array[current_setting('t.r2')::bigint]); reset role; select (select count(*) from private.apple_token_revocations)::int left_rows, (select refresh_token from private.apple_token_revocations) left_token, (select attempts from private.apple_token_revocations) attempts, (select leased_until > now() + interval '50 minutes' from private.apple_token_revocations) backed_off; ${asService} select count(*)::int while_backing_off from lease_apple_revocations(50); reset role;`],
+  ['apple: a row that keeps failing is dropped', `update private.apple_token_revocations set attempts = 20, leased_until = null; ${asService} select count(*)::int leased from lease_apple_revocations(50); reset role; select count(*)::int left_rows from private.apple_token_revocations;`],
+  ['apple: users cannot register the apple-token url (expect ERR)', `${as(A)} select register_apple_token_url('https://evil.example/x'); reset role;`],
+  ['apple: service role registers the apple-token url', `${asService} select register_apple_token_url('https://example.supabase.co/functions/v1/apple-token'); reset role; select value from private.server_config where key='apple_token_url';`],
+);
+Object.assign(checks, {
+  'apple: service role stores one token per user; a later sign-in replaces it': (r) => {
+    const x = r[r.length - 1][0];
+    ok(x.at1_rows === 1 && x.at1_token === 'r1' && x.at2_client === 'com.jackroseman.pushupcounter.dev' && x.queued === 0, JSON.stringify(x));
+  },
+  'apple: deleting an account queues its token and still succeeds': (r) => {
+    const x = r[r.length - 1][0];
+    ok(x.users === 0 && x.tokens === 0 && x.queued_r1 === 1 && x.queued === 1 && x.other_user_tokens === 1, JSON.stringify(x));
+  },
+  'apple: deleting an account with no token still succeeds and queues nothing': (r) => {
+    const x = r[r.length - 1][0];
+    ok(x.users === 0 && x.queued === 1, JSON.stringify(x));
+  },
+  'apple: lease hands each due row out once; settle deletes revoked rows and backs off failed ones': (r) => {
+    const first = r.find((rows) => rows[0] && 'first_lease' in rows[0])?.[0];
+    const second = r.find((rows) => rows[0] && 'second_lease' in rows[0])?.[0];
+    const left = r.find((rows) => rows[0] && 'left_rows' in rows[0])?.[0];
+    const again = r[r.length - 1][0];
+    ok(first?.first_lease === 2 && second?.second_lease === 0, 'lease ' + JSON.stringify({ first, second }));
+    ok(left?.left_rows === 1 && left.left_token === 'r2' && left.attempts === 1 && left.backed_off === true, 'settle ' + JSON.stringify(left));
+    ok(again.while_backing_off === 0, 'released too early ' + JSON.stringify(again));
+  },
+  'apple: a row that keeps failing is dropped': (r) => {
+    ok(r[0][0].leased === 0 && r[1][0].left_rows === 0, JSON.stringify(r));
+  },
+  'apple: service role registers the apple-token url': (r) => {
+    ok(r[r.length - 1][0].value === 'https://example.supabase.co/functions/v1/apple-token', JSON.stringify(r));
+  },
+});

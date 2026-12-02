@@ -26,8 +26,8 @@ export async function isAvailableAsync(): Promise<boolean> {
   return true;
 }
 
-export async function signInAsync(): Promise<{ identityToken: string; fullName: null; user: string }> {
-  return { identityToken: 'preview', fullName: null, user: 'preview' };
+export async function signInAsync(): Promise<{ identityToken: string; authorizationCode: null; fullName: null; user: string }> {
+  return { identityToken: 'preview', authorizationCode: null, fullName: null, user: 'preview' };
 }
 
 export function AppleAuthenticationButton({

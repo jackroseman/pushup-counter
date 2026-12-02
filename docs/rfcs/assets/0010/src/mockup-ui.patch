@@ -1,0 +1,31 @@
+diff --git a/src/navigation/routes/ChallengeRoutes.tsx b/src/navigation/routes/ChallengeRoutes.tsx
+index 2e9a330..9b20060 100644
+--- a/src/navigation/routes/ChallengeRoutes.tsx
++++ b/src/navigation/routes/ChallengeRoutes.tsx
+@@ -170,7 +170,10 @@ export function FriendRoute({ navigation, route }: Props<'Friend'>) {
+ 
+ export function InviteRoute({ navigation, route }: Props<'Invite'>) {
+   const { enrollments } = useAppState();
+-  useLayoutEffect(() => navigation.setOptions({ title: 'Invite' }), [navigation]);
++  useLayoutEffect(
++    () => navigation.setOptions({ title: 'Invite', headerRight: () => <IconButton icon="ellipsis" accessibilityLabel="More" onPress={() => {}} /> }),
++    [navigation],
++  );
+   useEffect(() => {
+     holdChallengeInvite(route.params.token);
+   }, [route.params.token]);
+diff --git a/src/screens/SettingsScreen.tsx b/src/screens/SettingsScreen.tsx
+index 3d65640..756131c 100644
+--- a/src/screens/SettingsScreen.tsx
++++ b/src/screens/SettingsScreen.tsx
+@@ -117,6 +117,10 @@ export function SettingsScreen({
+             {account.onInviteLink ? <ListRow icon="link" title="Invite link" chevron onPress={account.onInviteLink} /> : null}
+             <ListRow icon="check" title="Sets backed up" value={account.backupValue} chevron onPress={account.onBackup} />
+           </ListGroup>
++          <SectionHeader title="Support" />
++          <ListGroup inset={ICON_ROW_INSET}>
++            <ListRow icon="info" title="Contact support" chevron onPress={() => {}} />
++          </ListGroup>
+           <ListGroup style={styles.actions}>
+             <ListRow title="Sign out" onPress={account.onSignOut} />
+             <ListRow title="Delete account" destructive onPress={account.onDelete} />

@@ -81,6 +81,9 @@ main.legal{max-width:680px;padding-top:40px;padding-bottom:64px}
 <h3>Friends</h3>
 <p>If you add friends or send invite links, we store those friendships and links. Friends can see your username, display name, and the workout and challenge information the app shows them.</p>
 
+<h3>Reports and blocking</h3>
+<p>You can report another person from the app, and you can block them. A report stores who you reported, the username and display name they had at the time, the reason you picked, where in the app you made it, and which account made it. We use reports only to review problems and keep people safe. We do not tell the person you reported who reported them. Blocking is stored with your friends list.</p>
+
 <h3>Notifications and this device</h3>
 <p>If you turn on notifications, we store an Expo push token for this iPhone, plus a record of the install (an ID the app creates, the device model, and the iOS version). We also store your notification preferences, such as a daily reminder, quiet hours, a ping when a friend passes you, and a weekly recap.</p>
 
@@ -105,6 +108,7 @@ main.legal{max-width:680px;padding-top:40px;padding-bottom:64px}
 <ul>
 <li><b>Apple.</b> You sign in with Apple. If you delete your account, we ask Apple to turn off the app's Sign in with Apple access. If you allow notifications, Apple's push service helps deliver them.</li>
 <li><b>Supabase.</b> This is where your account and app data are stored, and where the server-side parts of the app run. As part of signing you in, that service may also keep standard technical information such as an IP address and user agent for a time, to operate and secure the service. The app itself does not use your IP address.</li>
+<li><b>Resend.</b> When someone is reported, an email with the reason and the two people's usernames and display names goes to the app's operator through Resend, an email service.</li>
 <li><b>Expo.</b> Expo delivers over-the-air app updates. If you allow notifications, Expo also sends those notifications to your phone.</li>
 <li><b>This website (hosted by Vercel).</b> These pages are static. The friend invite page may look up the inviter's username and display name so it can show who invited you. It does not have your workout history.</li>
 </ul>
@@ -112,6 +116,7 @@ main.legal{max-width:680px;padding-top:40px;padding-bottom:64px}
 
 <h2>How long we keep it</h2>
 <p>We keep your account and the data tied to it while the account exists. When you delete your account in Settings, we delete your profile, friends, backed-up sets, challenge entries, devices, push tokens, and invite links. We also queue a request to Apple to revoke the app's Sign in with Apple access, then remove that token. Account deletion still finishes even if Apple cannot be reached at that moment.</p>
+<p>Reports are kept after either account is deleted, so repeat problems can be handled. A kept report no longer links to a deleted account, but it still holds the username and display name from when it was made. If we remove an account for breaking the rules, we also keep its Apple identifier so the same Apple ID cannot sign up again.</p>
 <p>Challenges you created may stay up for other people who are still in them, with your name removed. Sets saved on this phone stay on this phone. Our service providers may keep limited operational logs for a short time as part of running the service.</p>
 
 <h2>Your choices</h2>

@@ -20,3 +20,7 @@ export const inviteUrl = (code: string) => `${INVITE_WEB_ORIGIN}/i/${code}`;
 export const inviteLinkLabel = (code: string) => `${INVITE_WEB_HOST}/i/${code}`;
 
 export const INVITE_SHARE_TITLE = 'Join me on Rep Royale';
+
+export const PRIVACY_POLICY_URL = `${INVITE_WEB_ORIGIN}/privacy`;
+export const SUPPORT_URL = `${INVITE_WEB_ORIGIN}/support`;
+export const SUPPORT_EMAIL = 'jackroseman33@yahoo.com';

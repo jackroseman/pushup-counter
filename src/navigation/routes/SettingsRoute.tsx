@@ -4,6 +4,7 @@ import * as Application from 'expo-application';
 import * as Notifications from 'expo-notifications';
 
 import { SettingsScreen } from '../../screens/SettingsScreen';
+import { PRIVACY_POLICY_URL, SUPPORT_URL } from '../../invites/links';
 import { DailyReminderScreen, QuietHoursScreen } from '../../screens/DailyReminderScreen';
 import { useBackend } from '../../backend/BackendProvider';
 import { useIdentity, isReadyProfile } from '../../backend/IdentityProvider';
@@ -119,6 +120,14 @@ export function SettingsRoute({ navigation }: Props<'Settings'>) {
         account={account}
         message={message}
         version={Application.nativeApplicationVersion}
+        onPrivacyPolicy={() => {
+          setMessage(null);
+          Linking.openURL(PRIVACY_POLICY_URL).catch(() => setMessage('Could not open the link. Try again.'));
+        }}
+        onSupport={() => {
+          setMessage(null);
+          Linking.openURL(SUPPORT_URL).catch(() => setMessage('Could not open the link. Try again.'));
+        }}
       />
     </Frame>
   );

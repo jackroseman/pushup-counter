@@ -40,6 +40,8 @@ export function SettingsScreen({
   account,
   message,
   version,
+  onPrivacyPolicy,
+  onSupport,
 }: {
   /** Null = no daily goal (E15). */
   goalValue: string | null;
@@ -56,6 +58,8 @@ export function SettingsScreen({
   account: SettingsAccount | null;
   message: string | null;
   version: string | null;
+  onPrivacyPolicy: () => void;
+  onSupport: () => void;
 }) {
   const hasGoal = goalValue != null;
   return (
@@ -123,6 +127,12 @@ export function SettingsScreen({
           </ListGroup>
         </>
       ) : null}
+
+      <SectionHeader title="About" />
+      <ListGroup>
+        <ListRow title="Privacy Policy" chevron onPress={onPrivacyPolicy} />
+        <ListRow title="Support" chevron onPress={onSupport} />
+      </ListGroup>
 
       {message ? (
         <Text variant="footnote" style={styles.message}>

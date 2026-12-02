@@ -6,7 +6,7 @@ const assert = require('assert/strict');
 const fs = require('fs');
 const path = require('path');
 const config = require('../config');
-const { renderHome, renderInvitePage } = require('../lib/render');
+const { renderHome, renderInvitePage, renderPrivacy, renderSupport } = require('../lib/render');
 const { fetchPreview } = require('../lib/preview');
 const { renderAll, IPHONE } = require('./render');
 
@@ -31,11 +31,48 @@ const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
   assert.ok(!vercel.redirects, 'no redirects (AASA must be served without one)');
 
   assert.equal(read('public/index.html'), renderHome(), 'public/index.html is stale: run npm --prefix web run render');
+  assert.equal(read('public/privacy/index.html'), renderPrivacy(), 'public/privacy/index.html is stale: run npm --prefix web run render');
+  assert.equal(read('public/support/index.html'), renderSupport(), 'public/support/index.html is stale: run npm --prefix web run render');
   for (const f of ['public/icon-512.png', 'public/apple-touch-icon.png']) assert.ok(fs.statSync(path.join(root, f)).size > 1000, f);
+
+  const privacy = read('public/privacy/index.html');
+  const support = read('public/support/index.html');
+  const home = read('public/index.html');
+  assert.match(config.CONTACT_EMAIL, /^[^@\s]+@[^@\s]+\.[^@\s]+$/);
+  for (const [name, html] of [['home', home], ['privacy', privacy], ['support', support]]) {
+    assert.ok(html.includes(config.CONTACT_EMAIL) || name === 'home', `${name} includes contact email`);
+    assert.ok(html.includes('href="/privacy"') && html.includes('href="/support"'), `${name} links to privacy and support`);
+    assert.ok(!html.includes('/home/box'), `${name} must not mention box paths`);
+    assert.ok(!/AuthKey_|\.p8\b|secrets\/asc/i.test(html), `${name} must not mention key files`);
+  }
+  assert.match(home, /href="\/privacy"/);
+  assert.match(privacy, /front camera/i);
+  assert.match(privacy, /do not upload photos or video/i);
+  assert.match(privacy, /Delete account/);
+  assert.match(privacy, /Sign in with Apple/);
+  assert.match(privacy, /not ask Apple for your email/i);
+  assert.match(privacy, /do not use a third-party analytics or crash SDK/i);
+  assert.match(privacy, /children under 13/i);
+  assert.match(privacy, /Jack Roseman/);
+  assert.ok(!/sell your information/i.test(privacy) || privacy.includes('We do not sell your information'));
+  assert.match(support, /Delete account/);
+  assert.match(support, /You, tap the gear/);
+  assert.match(support, /href="\/privacy"/);
 
   // Same host as the app (src/invites/inviteLinks.json), when the repo is around it.
   const appLinks = path.join(root, '..', 'src', 'invites', 'inviteLinks.json');
   if (fs.existsSync(appLinks)) assert.equal(config.ORIGIN, `https://${JSON.parse(fs.readFileSync(appLinks, 'utf8')).webHost}`, 'ORIGIN matches the app');
+  const appLegal = path.join(root, '..', 'src', 'invites', 'links.ts');
+  if (fs.existsSync(appLegal)) {
+    const src = fs.readFileSync(appLegal, 'utf8');
+    // The public site can ship before the app. Once the app defines these, they must match.
+    const appHasLegalUrls =
+      src.includes('PRIVACY_POLICY_URL') || src.includes('SUPPORT_URL') || src.includes('SUPPORT_EMAIL');
+    if (appHasLegalUrls) {
+      assert.ok(src.includes("`${INVITE_WEB_ORIGIN}/privacy`") && src.includes("`${INVITE_WEB_ORIGIN}/support`"), 'app legal URLs');
+      assert.ok(src.includes(`SUPPORT_EMAIL = '${config.CONTACT_EMAIL}'`), 'app support email matches the site');
+    }
+  }
 
   // Links used by the page.
   assert.match(config.TESTFLIGHT_JOIN_URL, /^https:\/\/testflight\.apple\.com\/join\/[A-Za-z0-9]+$/);

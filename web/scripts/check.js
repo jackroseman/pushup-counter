@@ -65,8 +65,13 @@ const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
   const appLegal = path.join(root, '..', 'src', 'invites', 'links.ts');
   if (fs.existsSync(appLegal)) {
     const src = fs.readFileSync(appLegal, 'utf8');
-    assert.ok(src.includes("`${INVITE_WEB_ORIGIN}/privacy`") && src.includes("`${INVITE_WEB_ORIGIN}/support`"), 'app legal URLs');
-    assert.ok(src.includes(`SUPPORT_EMAIL = '${config.CONTACT_EMAIL}'`), 'app support email matches the site');
+    // The public site can ship before the app. Once the app defines these, they must match.
+    const appHasLegalUrls =
+      src.includes('PRIVACY_POLICY_URL') || src.includes('SUPPORT_URL') || src.includes('SUPPORT_EMAIL');
+    if (appHasLegalUrls) {
+      assert.ok(src.includes("`${INVITE_WEB_ORIGIN}/privacy`") && src.includes("`${INVITE_WEB_ORIGIN}/support`"), 'app legal URLs');
+      assert.ok(src.includes(`SUPPORT_EMAIL = '${config.CONTACT_EMAIL}'`), 'app support email matches the site');
+    }
   }
 
   // Links used by the page.

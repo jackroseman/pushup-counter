@@ -40,6 +40,7 @@ export function SettingsScreen({
   account,
   message,
   version,
+  onContactSupport,
 }: {
   /** Null = no daily goal (E15). */
   goalValue: string | null;
@@ -56,6 +57,7 @@ export function SettingsScreen({
   account: SettingsAccount | null;
   message: string | null;
   version: string | null;
+  onContactSupport: () => void;
 }) {
   const hasGoal = goalValue != null;
   return (
@@ -117,11 +119,19 @@ export function SettingsScreen({
             {account.onInviteLink ? <ListRow icon="link" title="Invite link" chevron onPress={account.onInviteLink} /> : null}
             <ListRow icon="check" title="Sets backed up" value={account.backupValue} chevron onPress={account.onBackup} />
           </ListGroup>
-          <ListGroup style={styles.actions}>
-            <ListRow title="Sign out" onPress={account.onSignOut} />
-            <ListRow title="Delete account" destructive onPress={account.onDelete} />
-          </ListGroup>
         </>
+      ) : null}
+
+      <SectionHeader title="Support" />
+      <ListGroup inset={ICON_ROW_INSET}>
+        <ListRow icon="info" title="Contact support" chevron onPress={onContactSupport} />
+      </ListGroup>
+
+      {account ? (
+        <ListGroup style={styles.actions}>
+          <ListRow title="Sign out" onPress={account.onSignOut} />
+          <ListRow title="Delete account" destructive onPress={account.onDelete} />
+        </ListGroup>
       ) : null}
 
       {message ? (

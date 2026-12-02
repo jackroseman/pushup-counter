@@ -119,6 +119,19 @@ jobs:
             echo "::warning::notify did not answer 200; the notify-drain cron job stays idle until the app first calls notify."
           fi
 
+      # Wake `report-alert` once so it registers its URL with the database
+      # (public.register_report_alert_url) for the 'report-alert-drain' cron job. With no email
+      # secrets set it sends nothing and leaves queued report alerts alone.
+      - name: Register the report-alert function with pg_cron
+        run: |
+          code=$(curl -sS -o /tmp/report-alert.json -w '%{http_code}' -X POST \
+            "https://${SUPABASE_PROJECT_REF}.supabase.co/functions/v1/report-alert" \
+            -H 'Content-Type: application/json' -d '{"drain": true}' || echo 000)
+          echo "report-alert drain -> HTTP $code: $(cat /tmp/report-alert.json 2>/dev/null)"
+          if [ "$code" != "200" ]; then
+            echo "::warning::report-alert did not answer 200; the report-alert-drain cron job stays idle until the app first calls it."
+          fi
+
   # A red migrate job must not stay buried in the Actions tab. Opens (or
   # comments on) a `deploy-failed` issue and mentions @jackroseman.
   report-failure:

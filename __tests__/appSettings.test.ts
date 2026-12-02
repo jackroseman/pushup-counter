@@ -1,4 +1,4 @@
-import { DEFAULT_APP_SETTINGS, fetchAppSettings, parseAppSettings, parseFormScoreWeights, SettingsSource } from '../src/backend/appSettings';
+import { DEFAULT_APP_SETTINGS, fetchAppSettings, parseAppSettings, parseFormScoreWeights, parseReportSettings, SettingsSource } from '../src/backend/appSettings';
 
 const seed = [
   { key: 'form_score_weights', value: { depth: 0.5, consistency: 0.3, tempo: 0.2 } },
@@ -139,5 +139,29 @@ describe('invite_accept_days', () => {
       { key: 'async_battle_defaults', value: { invite_accept_days: 0 } },
     ]);
     expect(bad.asyncBattleDefaults.inviteAcceptDays).toBe(3);
+  });
+});
+
+describe('report_settings', () => {
+  it('bundles no support address; it comes from the server row', () => {
+    expect(DEFAULT_APP_SETTINGS.report.supportEmail).toBeNull();
+    expect(DEFAULT_APP_SETTINGS.report.reasons.map((r) => r.key)).toEqual(['offensive_name', 'harassment', 'spam', 'other']);
+    expect(DEFAULT_APP_SETTINGS.report.reviewHours).toBe(24);
+  });
+
+  it('reads the reasons, the review promise and the support address from the server row', () => {
+    const s = parseAppSettings([
+      {
+        key: 'report_settings',
+        value: { reasons: [{ key: 'spam', label: ' Spam ' }, { key: 'Bad Key', label: 'x' }, { label: 'no key' }], per_day: 20, review_hours: 48, support_email: 'help@example.com' },
+      },
+    ]);
+    expect(s.report).toEqual({ reasons: [{ key: 'spam', label: 'Spam' }], reviewHours: 48, supportEmail: 'help@example.com' });
+  });
+
+  it('keeps the defaults for a missing or malformed row', () => {
+    expect(parseAppSettings([]).report).toEqual(DEFAULT_APP_SETTINGS.report);
+    expect(parseReportSettings('nope')).toEqual(DEFAULT_APP_SETTINGS.report);
+    expect(parseReportSettings({ reasons: [], review_hours: 0, support_email: 'not an email' })).toEqual(DEFAULT_APP_SETTINGS.report);
   });
 });

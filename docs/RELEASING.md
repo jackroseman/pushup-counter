@@ -147,6 +147,9 @@ See CONTRIBUTING.md section 9 (`eas update:republish`, revert PRs).
 * EAS credentials (App Store Connect API key) for the upload, stored on EAS. Never commit a `.p8`.
 * Sign in with Apple revocation secrets for the `apple-token` Edge Function: staging
   already has them; production is set at release (next section).
+* Report email secrets for the `report-alert` Edge Function (`RESEND_API_KEY`,
+  `REPORT_ALERT_EMAIL`): set per project, after the Resend account exists (see
+  [Report email alerts](#report-email-alerts)).
 
 ## Sign in with Apple secrets on production
 
@@ -172,3 +175,23 @@ download. Never commit the key, print it, or put it in chat.
 
 Until these four are set, `apple-token` on production stores nothing and leaves
 the revocation queue alone.
+
+## Report email alerts
+
+When someone reports a person (#104), the `report-alert` Edge Function emails the
+reviewer through [Resend](https://resend.com). It reads two required secrets and one
+optional one. Set them per project with `supabase secrets set` from a mode-600 env file
+(never committed, never printed, never put in chat):
+
+* `RESEND_API_KEY` — a Resend API key with sending access. The only real secret.
+* `REPORT_ALERT_EMAIL` — the address that gets the alerts. Not in the repo or the app.
+* `REPORT_ALERT_FROM` — optional sender, such as `Rep Royale <alerts@your-domain>`. Without
+  it the function uses Resend's test sender (`onboarding@resend.dev`), which can only
+  deliver to the address the Resend account was created with.
+
+Resend's free plan allows 100 emails a day and 3,000 a month. Until both required
+secrets are set, `report-alert` sends nothing and leaves reports in the queue; they are
+emailed once the secrets exist. Check the queue any time with
+`select * from private.report_queue;`. Reviewers resolve a report with
+`select private.resolve_report(<id>, 'dismiss' | 'reset_name' | 'remove', '<note>');`
+run as the database owner.

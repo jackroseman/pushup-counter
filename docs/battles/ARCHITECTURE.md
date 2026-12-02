@@ -351,6 +351,14 @@ per CONTRIBUTING.
   Staging already has them. Production is set at release, with Jack's OK
   ([docs/RELEASING.md](../RELEASING.md#sign-in-with-apple-secrets-on-production)).
   The key owner should keep a private backup, because Apple allows only one download.
+* **Reports** (#104, RFC 0010): `report_user` stores a report in `private.user_reports`
+  (rate limited, one open report per person, target and reason). `report-alert` (`{ drain: true }`,
+  woken by the app after a report and by pg_cron every 5 minutes) leases unsent reports with
+  `lease_report_alerts`, emails each one through Resend, and settles them. It needs the
+  `RESEND_API_KEY` and `REPORT_ALERT_EMAIL` Edge Function secrets; until both are set it
+  sends nothing and the queue waits. `private.resolve_report` (database owner only) dismisses,
+  resets a name, or removes an account and records its Apple ID in `private.banned_identities`
+  so the same Apple ID cannot get a new profile.
 * **Push**: `notify` Edge Function. A Supabase secret key (`apikey` header) may notify any
   users (used by later phases); a signed-in user may only send a test push to themselves.
   Tokens Expo reports as `DeviceNotRegistered` are disabled. Push receipts are not checked

@@ -85,12 +85,20 @@ export const api = {
   removeFriend: (c: SupabaseClient, userId: string) => rpc<unknown>(c, 'remove_friend', { p_user: userId }),
   blockUser: (c: SupabaseClient, userId: string) => rpc<unknown>(c, 'block_user', { p_user: userId }),
   unblockUser: (c: SupabaseClient, userId: string) => rpc<unknown>(c, 'unblock_user', { p_user: userId }),
+  reportUser: (c: SupabaseClient, userId: string, reason: string, context: string, challengeId?: string | null) =>
+    rpc<null>(c, 'report_user', { p_user: userId, p_reason: reason, p_context: context, p_challenge: challengeId ?? null }),
+  inviteCreator: (c: SupabaseClient, token: string) => rpc<string>(c, 'invite_creator', { p_token: token }),
   challengeRecordPeriods: (c: SupabaseClient) => rpc<ChallengeRecordPeriod[]>(c, 'challenge_record_periods'),
   friendRecord: (c: SupabaseClient, userId: string, from?: string, to?: string) =>
     rpc<FriendRecord>(c, 'friend_challenge_record', { p_user: userId, p_from: from ?? null, p_to: to ?? null }),
 
   kickNotify(c: SupabaseClient): void {
     c.functions.invoke('notify', { body: { drain: true } }).catch(() => {});
+  },
+
+  /** Asks the report-alert function to email any new report now. The cron safety net covers a miss. */
+  kickReportAlert(c: SupabaseClient): void {
+    c.functions.invoke('report-alert', { body: { drain: true } }).catch(() => {});
   },
 
   async submitSet(c: SupabaseClient, payload: Record<string, unknown>): Promise<SubmitResult> {

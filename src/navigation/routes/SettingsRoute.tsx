@@ -6,6 +6,8 @@ import * as Notifications from 'expo-notifications';
 import { SettingsScreen } from '../../screens/SettingsScreen';
 import { DailyReminderScreen, QuietHoursScreen } from '../../screens/DailyReminderScreen';
 import { useBackend } from '../../backend/BackendProvider';
+import { canCopy, copyText } from '../../invites/native';
+import { contactSupport } from '../../support/contact';
 import { useIdentity, isReadyProfile } from '../../backend/IdentityProvider';
 import { resetToSignIn } from './OnboardingRoutes';
 import { deviceTimeZone } from '../../backend/profile';
@@ -37,7 +39,7 @@ function useNotificationPermission(navigation: Props<'Settings'>['navigation']):
 /** Was the Account screen (frame 29, E15). */
 export function SettingsRoute({ navigation }: Props<'Settings'>) {
   const { settings, updateSettings, nudges, updateNudges, enrollments } = useAppState();
-  const { session } = useBackend();
+  const { session, appSettings } = useBackend();
   const { profile, profileError, refreshProfile, sync, push, signOut, deleteAccount } = useIdentity();
   const [permission, rereadPermission] = useNotificationPermission(navigation);
   const [message, setMessage] = useState<string | null>(null);
@@ -58,6 +60,14 @@ export function SettingsRoute({ navigation }: Props<'Settings'>) {
     }
     Linking.openSettings().catch(() => {});
   };
+
+  const onContactSupport = () =>
+    contactSupport({
+      email: appSettings.report.supportEmail,
+      openUrl: (url) => Linking.openURL(url),
+      copy: async (text) => canCopy() && (await copyText(text)),
+      alert: (title, text) => Alert.alert(title, text),
+    });
 
   const confirmDelete = () =>
     Alert.alert(
@@ -119,6 +129,7 @@ export function SettingsRoute({ navigation }: Props<'Settings'>) {
         account={account}
         message={message}
         version={Application.nativeApplicationVersion}
+        onContactSupport={onContactSupport}
       />
     </Frame>
   );

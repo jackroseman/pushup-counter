@@ -1,7 +1,7 @@
 ---
 rfc: 10
 title: "Report and block users"
-status: In review
+status: Implemented
 author: "Grok Bot"
 created: 2026-12-01
 updated: 2026-12-01
@@ -13,15 +13,15 @@ owner: "Jack Roseman"
 
 ## In plain words
 
-You will be able to report a person from every place you see one: a friend's profile, a friend request, a search result, a challenge, and a challenge invite link. You tap the three dots, tap Report, and pick a reason. Rep Royale sends the report to Jack and offers to block that person right away. Blocking already exists, so people only get a few new menu items and a thank-you message. Settings gets a Contact support row.
+You will be able to report a person from every place you see one: a friend's profile, a friend request, a search result, a challenge, and a challenge invite link. You tap the three dots, tap Report, and pick a reason. Rep Royale emails the report to Jack and offers to block that person right away. Blocking already exists, so people only get a few new menu items and a thank-you message. Settings gets a Contact support row.
 
-Jack gets a notification on his phone for each report. The plan is that he or the assistant reviews each one within 24 hours, if Jack agrees to that promise in question 4. A reviewer can dismiss the report, reset an offensive name, or remove the account for good. The person who was reported is never told who reported them.
+Jack gets an email for each report. He or the assistant reviews each one within 24 hours. A reviewer can dismiss the report, reset an offensive name, or remove the account for good. The person who was reported is never told who reported them.
 
 Apple will not approve an app that lets users see other users without these tools. This is one of the open items in the App Store launch plan, [RFC 0005](0005-app-store-launch.md).
 
 ## Summary
 
-Apple [Guideline 1.2](https://developer.apple.com/app-store/review/guidelines/#user-generated-content) requires four things from an app with user-generated content: a filter for objectionable material, a way to report it with timely responses, a way to block abusive users, and published contact information. Rep Royale already has block. It has no report screen and no in-app contact. Nothing tells Jack when someone is reported.
+Apple [Guideline 1.2](https://developer.apple.com/app-store/review/guidelines/#user-generated-content) requires four things from an app with user-generated content: a filter for objectionable material, a way to report it with timely responses, a way to block abusive users, and published contact information. Rep Royale already has block. It has no report screen and no in-app contact. Nothing tells Jack when someone is reported. Jack decided reports reach him by email, not push.
 
 This RFC designs the report path, the contact row, the review queue, and what a reviewer can do. It uses one shared person menu in every place a person appears. The database owns every rule: who can report, how often, what is stored, and what a review action does. The app shows menus and sends a reason.
 
@@ -100,7 +100,7 @@ It does not remove a person from a challenge you both already joined.
 | Apple requires | This RFC |
 | --- | --- |
 | A filter for objectionable material | Not here. The display name filter is separate work. Report is the backstop until it ships. |
-| A way to report, with timely responses | Report from six places, a private queue, a push to Jack, and a 24-hour promise, pending question 4. |
+| A way to report, with timely responses | Report from six places, a private queue, an email to Jack, and a 24-hour promise. |
 | The ability to block abusive users | Block from the same menus, and Remove with a permanent block for a reviewer. |
 | Published contact information | A Contact support row in Settings, plus the support page from the privacy and support pull request. |
 
@@ -284,7 +284,7 @@ Two reports from different people about the same person each stay open until res
 
 The back end owns the rules. The app calls one RPC and renders one list.
 
-**Table `public.user_reports`.** No client can read or write it directly. RLS is on, and no policy grants access, so only the service role and security definer functions touch it.
+**Table `private.user_reports`.** It lives in the `private` schema, which the Data API does not expose. RLS is on, and no policy grants access, so only the database owner and security definer functions touch it. (The first draft put it in `public`. `private` is safer and needs no policy.)
 
 | Column | Meaning |
 | --- | --- |
@@ -294,18 +294,20 @@ The back end owns the rules. The app calls one RPC and renders one list.
 | `reported_username`, `reported_display_name` | A snapshot at report time. The name may change or the account may be deleted, and the reviewer needs what the reporter saw. |
 | `reason` | One of `offensive_name`, `harassment`, `spam`, `other`. |
 | `context` | Where the report came from: `profile`, `request`, `search`, `challenge`, or `invite_link`. |
-| `challenge_id` | Set when the context is a challenge or invite link. |
-| `note` | Reserved for alternative B. Always null in this version. |
+| `challenge_id` | Set when the context is a challenge or invite link and the challenge exists. |
 | `status`, `action`, `resolution_note` | `open`, `dismissed`, or `actioned`, with the action taken. |
 | `created_at`, `resolved_at` | Timestamps. |
+| `alerted_at`, `alert_attempts`, `alert_leased_until` | Email alert bookkeeping. `alerted_at` is set when the email goes out. |
+
+There is no `note` column. Question 1 was answered with two native sheets and no note, and a note can be added later with one migration.
 
 **RPC `public.report_user(p_user uuid, p_reason text, p_context text, p_challenge uuid default null)`.** Security definer, callable by signed-in people with a profile. It decides everything:
 
 - The person must exist, and cannot be you.
 - The reason must be one the settings list.
 - A second open report from you about the same person for the same reason is accepted and ignored, so a retry after a dropped connection is safe.
-- A limit of 20 reports per person per day, from `app_settings`. Over the limit raises an error the app maps to the limit alert.
-- It stores the snapshot and adds a notification for each reviewer.
+- A limit of 20 reports per person in any 24 hours, from `app_settings` (`per_day`). Over the limit raises an error the app maps to the limit alert.
+- It stores the snapshot. The email alert is sent separately (see below), so a mail problem never fails a report.
 - It returns nothing about the other person, so it cannot be used to check whether an account exists.
 
 **Setting `report_settings` in `public.app_settings`.** For example:
@@ -328,13 +330,23 @@ Older app builds ignore this key. The app falls back to the same values when it 
 
 **View `private.report_queue`.** Open reports, oldest first. It joins the reporter's username, counts how many other open reports name the same person, and shows the person's current name next to the snapshot. This is the list a reviewer reads. It is not exposed to the Data API.
 
-**Function `private.resolve_report(p_report bigint, p_action text, p_note text)`.** Service role only. It applies Dismiss, Reset name, or Remove, closes every open report on that person for Reset name and Remove, and records who and when. Reset name writes through a function that guarantees the new username matches the existing username rule and is unique.
+**Function `private.resolve_report(p_report bigint, p_action text, p_note text)`.** Run as the database owner (the SQL editor or the project's SQL tool). Never granted to app roles. It applies `dismiss`, `reset_name`, or `remove`, closes every open report on that person for Reset name and Remove, and records the note and time. Reset name writes a generated username (`player_` and six hex digits) that matches the username rule and the name filter, and retries on a rare clash. Remove records the person's Apple subject in `private.banned_identities` first, then deletes the auth user.
 
-**Table `private.moderators`.** The user ids that get a notification. It is seeded by hand with Jack's id. It is not in the migration, so the repo does not name an account.
+**Table `private.banned_identities`.** Holds the Apple subject of removed accounts. A trigger on `profiles` refuses to create a profile for a banned subject, with the message "This account can't be used." This is what makes Remove permanent. The person can still sign in with Apple, but cannot pick a username, so no one sees them.
 
-**Table `private.banned_identities`.** Holds the Apple subject of removed accounts. A check at profile creation rejects a banned subject. This is what makes Remove permanent.
+**RPC `public.invite_creator(p_token text)`.** The challenge invite preview is readable by anyone with the link, so it does not carry the creator's user id. A signed-in person who opens the menu on an invite asks for the creator's id here. It fails for an unknown token and for your own link.
 
-**Notification kind `report_filed`.** The outbox check constraint gains one kind, using the same drop and re-add pattern as `friend_joined` in `20261126170000_friend_invite_links.sql`. The `notify` Edge Function gets one new message for it: "New report" and the reason. It tells the reviewer a report exists. It does not include the reported person's name, so a lock screen does not show it.
+### Email alert
+
+Jack decided that a report reaches him by email, not by push, so there is no `private.moderators` table and no `report_filed` notification kind.
+
+1. `report_user` stores the report with `alerted_at` empty. That is the queue.
+2. The `report-alert` Edge Function drains it. It leases unsent reports (`public.lease_report_alerts`, service role only), sends one email per report through Resend, and settles them (`public.settle_report_alerts`). Failed sends retry with a backoff of 10 minutes per try, up to 6 hours, and stop after 20 tries. This is the same shape as the Apple token queue from #107.
+3. The app wakes the function right after a successful report. A pg_cron job (`report-alert-drain`, every 5 minutes) wakes it for anything that did not go through then, such as a phone that lost its connection. The function registers its own URL with the database (`public.register_report_alert_url`), as `apple-token` does.
+4. The email says the reason, where it came from, who was reported (username and display name), who reported, the time, and how many other open reports name that person. It also shows the query and the `resolve_report` call to run. It goes only to Jack, so it can name both people.
+5. Two Edge Function secrets turn it on: `RESEND_API_KEY` and `REPORT_ALERT_EMAIL` (the address that gets the alerts). `REPORT_ALERT_FROM` is optional. With either required secret missing, the function sends nothing and leases nothing, so reports wait in the queue and are emailed once the secrets exist. The repo contains no key and no alert address.
+
+Resend's free plan allows 100 emails a day and 3,000 a month. Until a domain is verified in Resend, its test sender (`onboarding@resend.dev`) can only deliver to the address the Resend account was created with. Jack's own address works if he signs up with it. A report limit of 20 per person per day keeps the volume far below the cap in normal use.
 
 No existing table, view, or RPC changes in this version. `my_challenges`, `my_open_challenges`, and `my_league` stay as they are, unless question 8 is answered with hide the name.
 
@@ -356,7 +368,9 @@ Follow the testing philosophy in [docs/developer-guide.md](../developer-guide.md
 - Resolve with Dismiss closes one report and changes nothing else.
 - Resolve with Reset name clears the display name, sets a valid unique username, and closes every open report on that person.
 - Resolve with Remove deletes the account, queues the Apple token revocation, closes the reports, and a new sign up with the same Apple subject is rejected.
-- `report_filed` is queued for each moderator and for no one else.
+- The email alert queue leases each unsent report once, marks sent ones, and backs failed ones off. Only the service role can lease or settle.
+- A new profile for a removed account's Apple ID is refused, and other Apple IDs still sign up.
+- Only a signed-in person can look up the creator of an invite link, and not their own.
 
 On the client, test that the menu for each entry point has the right items in the right order, that choosing a reason calls `report_user` with the reason key and the context, that the limit error shows the limit alert, that a failed call shows Try again and does not show Report sent, and that Block after a report asks for confirmation. Do not test the iOS sheet itself.
 
@@ -365,8 +379,8 @@ On the client, test that the menu for each entry point has the right items in th
 - Migrations land on staging when the implementation merges to `dev`, and on production when the release merges to `main`.
 - The app change is JavaScript only. It uses `ActionSheetIOS`, `Alert`, and `Linking`, which are part of React Native, and adds no native package. The native fingerprint should not change. Check it with `eas fingerprint:generate` before the release, and do not start a build unless Jack agrees to one.
 - Builds already installed keep working. They have no Report item, and the migration changes nothing they call.
-- The `notify` Edge Function deploys with the release. Until it does, a `report_filed` row stays in the outbox, because an unknown kind is held for a newer sender.
-- The one safety fact: this migration adds a table, an RPC, a view, and two private tables, and it changes one existing object, the outbox kind constraint. The constraint only limits what can be inserted, and every existing row already satisfies a longer list. The same drop and re-add was done for `friend_joined`.
+- The `report-alert` Edge Function deploys with the release, and the deploy workflow wakes it once so it registers its URL. Until Jack sets the two secrets it sends nothing, and reports wait in the queue.
+- The one safety fact: this migration adds tables, RPCs, a view, and a trigger on `profiles`, and changes no existing object. Its settings row is new, and `my_challenges`, `my_open_challenges`, and `my_league` do not change.
 - Apple should see Report and Block working in the build it reviews. Say in the review notes where to find each entry point, and give the support address.
 - The privacy policy should say that reports are kept, and that the Apple identifier of a removed account is kept so the account cannot return. The privacy label answers need the same fact. Both belong to the privacy and support pull request and the launch work in RFC 0005.
 
@@ -390,13 +404,13 @@ On the client, test that the menu for each entry point has the right items in th
    - Recommended: these four. Cheating is a scoring issue, not an offensive-content one. A photo reason arrives with #79.
 
 3. **How should a report reach you?**
-   - Options: a push notification on your phone (recommended); an email to jackroseman33@yahoo.com sent by an email service; both; neither, and the assistant checks the queue on a schedule.
-   - Recommended: push. It uses the notification system the app already has and needs no new account. Email needs an email service account and a sender address, and can be added later.
+   - Options: a push notification on your phone; an email to jackroseman33@yahoo.com sent by an email service; both; neither, and the assistant checks the queue on a schedule.
+   - Decided: email. Jack does not want push notifications. The first draft recommended push; this RFC now describes email.
 
 4. **Who reviews, and what do we promise?**
    - Options: the assistant reads the queue each day and recommends an action, and you approve every Remove (recommended); you review everything yourself.
    - Promise: 24 hours (recommended), 48 hours, or 72 hours.
-   - Recommended: assistant triage, 24 hours. Apple asks for timely responses, and the push gets your attention for removals.
+   - Recommended: assistant triage, 24 hours. Apple asks for timely responses, and the email gets your attention for removals.
 
 5. **What can a reviewer do?**
    - Options: Dismiss, Reset name, and Remove with a permanent block of that Apple ID (recommended); the same, but Remove can be undone by signing up again.
@@ -427,3 +441,6 @@ On the client, test that the menu for each entry point has the right items in th
 | Date | Decision | By |
 | --- | --- | --- |
 | 2026-12-01 | Design the full experience and show Jack the mockups before anything is built. This PR contains no implementation. | Jack |
+| 2026-12-01 | Accepted the RFC. Take the recommended answer to every open question except question 3: two native sheets with no note (1), the four reasons (2), assistant triage with a 24-hour promise (4), Dismiss, Reset name, and a permanent Remove (5), offer Block in the Report sent alert (6), no reply to the reporter (7), keep today's behavior for shared challenges (8), all six entry points (9), and a Support section that opens Mail (10). | Jack |
+| 2026-12-01 | Question 3: reports reach Jack by email, not push. | Jack |
+| 2026-12-01 | Implemented. `user_reports` is in `private`, the `note` column is left out, there is no `moderators` table or `report_filed` kind, and `invite_creator` is added because the invite preview has no creator id. | Grok Bot |

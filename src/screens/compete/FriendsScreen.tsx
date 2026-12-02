@@ -1,5 +1,5 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { ActionSheetIOS, ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -10,6 +10,7 @@ import { api } from '../../battles/api';
 import { friendRowSubtitle } from '../../battles/friendsView';
 import { Friend, friendlyError, groupFriends, personName } from '../../battles/model';
 import { newFirst, newFriendIds, takeFriendsSeenAt } from '../../invites/newFriends';
+import { usePersonMenu } from './usePersonMenu';
 import { Avatar, Button, EmptyState, Icon, ListGroup, ListRow, Pill, SectionHeader, Text, color, gutter, space, MAX_FONT_SIZE_MULTIPLIER, type, radius } from '../../ui';
 
 export interface FriendsScreenHandle {
@@ -77,26 +78,23 @@ export const FriendsScreen = forwardRef<FriendsScreenHandle, { onOpenFriend: (f:
     };
 
     const accept = (f: Friend) => act(() => api.respondFriendRequest(supabase!, f.userId, true));
-    const requestMenu = (f: Friend) => {
-      const ignore = () => act(() => api.respondFriendRequest(supabase!, f.userId, false));
-      if (Platform.OS === 'ios') {
-        ActionSheetIOS.showActionSheetWithOptions(
-          {
-            title: `${personName(f)} (@${f.username})`,
-            options: ['Add friend', 'Ignore', 'Cancel'],
-            destructiveButtonIndex: 1,
-            cancelButtonIndex: 2,
-          },
-          (i) => (i === 0 ? accept(f) : i === 1 ? ignore() : undefined),
-        );
-      } else {
-        Alert.alert(personName(f), `@${f.username}`, [
-          { text: 'Add friend', onPress: () => accept(f) },
-          { text: 'Ignore', style: 'destructive', onPress: ignore },
-          { text: 'Cancel', style: 'cancel' },
-        ]);
-      }
-    };
+    const menu = usePersonMenu();
+    // Every other person row opens the same menu as the Friend profile and the challenge (#104).
+    const requestMenu = (f: Friend) =>
+      menu.open('request', f, {
+        handlers: { add: () => accept(f), ignore: () => act(() => api.respondFriendRequest(supabase!, f.userId, false)) },
+        onBlocked: load,
+      });
+    const searchMenu = (f: Friend) =>
+      menu.open('search', f, {
+        handlers:
+          f.relation === 'none'
+            ? { add: () => act(() => api.sendFriendRequest(supabase!, f.username), `Request sent to @${f.username}.`) }
+            : f.relation === 'incoming'
+              ? { add: () => accept(f) }
+              : {},
+        onBlocked: load,
+      });
 
     const g = groupFriends(rows ?? []);
     const fresh = newFriendIds(g.friends, seenAt);
@@ -151,7 +149,7 @@ export const FriendsScreen = forwardRef<FriendsScreenHandle, { onOpenFriend: (f:
                     <Button title="Add" size="small" onPress={() => accept(f)} />
                   ) : undefined
                 }
-                onPress={f.relation === 'friend' ? () => onOpenFriend(f) : undefined}
+                onPress={f.relation === 'friend' ? () => onOpenFriend(f) : f.relation === 'blocked' ? undefined : () => searchMenu(f)}
                 chevron={f.relation === 'friend'}
               />
             ))}

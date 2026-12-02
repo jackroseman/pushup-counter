@@ -37,6 +37,7 @@ import { flushBattleUploads, onBattleUploads } from '../../battles/uploader';
 import { loadBattleQueue } from '../../battles/uploadQueue';
 import { ChallengeNotifications, NotificationOptInBanner } from '../../components/NotificationPrompt';
 import { formatCount, formatDeadline } from '../../progress';
+import { usePersonMenu } from './usePersonMenu';
 import { Avatar, Button, Card, EmptyState, Icon, ListGroup, ListRow, NotAcceptedPill, ProgressBar, SectionHeader, Text, color, gutter, hero, space } from '../../ui';
 
 export type ChallengeMenuItem = { label: string; destructive?: boolean; onPress: () => void };
@@ -185,6 +186,7 @@ export function ChallengeScreen({
     }
   }, [share, b, profile, shareLink]);
 
+  const personMenu = usePersonMenu();
   const invited = !!b && (openRow?.needsResponse ?? b.needsResponse) === true;
   const over = !!b && !isOpen(b);
   const isCreator = !!b && b.createdBy === readyProfile(profile)?.id;
@@ -196,6 +198,9 @@ export function ChallengeScreen({
       for (const link of b.inviteLinks) {
         menu.push({ label: 'Turn off invite link', onPress: () => run(() => api.revokeInviteLink(supabase!, link.token)) });
       }
+    }
+    if (b.participants.some((p) => !p.isMe && p.userId)) {
+      menu.push({ label: 'Report or block a player', onPress: () => personMenu.openForChallenge(b.id, b.participants, () => load()) });
     }
     if (isCreator && b.status === 'pending') {
       menu.push({
@@ -227,7 +232,7 @@ export function ChallengeScreen({
       });
     }
     onHeader({ title: invited ? 'Invite' : over ? 'Result' : kindLabel(b), menu });
-  }, [b, invited, over, isCreator, onHeader, shareLink, run, onClosed, openRow]);
+  }, [b, invited, over, isCreator, onHeader, shareLink, run, onClosed, openRow, personMenu, load]);
 
   const notifications = <ChallengeNotifications justActed={justActed} onConsumed={() => setJustActed(false)} />;
   const optInBanner = <NotificationOptInBanner style={styles.top} />;

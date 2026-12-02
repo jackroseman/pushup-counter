@@ -155,3 +155,168 @@ test('rfc0008 migration does not rewrite existing invite_expires_at', async () =
   assert.equal(ts(after[0].ends_at), ts(before[0].ends_at));
   await old.close();
 });
+
+const ALLOWED_PROFILE_NAMES = [
+  null,
+  '',
+  '   ',
+  'Jack',
+  'Sunny',
+  'Dana',
+  'Bob',
+  'Carol',
+  'Madison',
+  'Helen',
+  'Christopher',
+  'Cassidy',
+  'Class',
+  'Bass',
+  'Pass',
+  'Assistant',
+  'Classic',
+  'Scunthorpe',
+  'Penistone',
+  'Therapist',
+  'Therapists',
+  'Dickinson',
+  'Dickson',
+  'Hitchcock',
+  'Cockburn',
+  'Essex',
+  'Sussex',
+  'Peacock',
+  'Hancock',
+  'Cocktail',
+  'Stafford',
+  'Helping',
+  'Supportive',
+  'Officially',
+  'Shiitake',
+  'Analog',
+  'Canal',
+  'Pistol',
+  'Lightwater',
+  'pushup_bot',
+  'pushup_king',
+  'athlete_100',
+  'jack_roseman',
+  'nfilter',
+  'I support Jack',
+  'Sunny D',
+];
+
+const BLOCKED_PROFILE_NAMES = [
+  'fuck',
+  'FUCK',
+  'fUcK',
+  'f u c k',
+  'f.u.c.k',
+  'f_u_c_k',
+  'fück',
+  'sh1t',
+  '$h1t',
+  'fuckyou',
+  'asshole',
+  'admin',
+  'Admin',
+  'ADMIN',
+  'adm1n',
+  'a d m i n',
+  '@dmin',
+  'admin1',
+  'admin123',
+  'The Admin',
+  'support',
+  'Support',
+  'support99',
+  'Rep Royale',
+  'reproyale',
+  'RepRoyale',
+  'r3p_royale',
+  'rep-royale',
+  'official',
+  'moderator',
+  'The Official',
+  '\u0430dmin',
+  '8itch',
+];
+
+test('profile names: real names and scunthorpe cases are allowed; slurs, reserved names, and evasions are blocked', async () => {
+  const falsePositives = [];
+  for (const n of ALLOWED_PROFILE_NAMES) {
+    const r = await db.query('select private.profile_name_allowed($1) as ok', [n]);
+    if (r.rows[0].ok !== true) falsePositives.push(n);
+  }
+  const missed = [];
+  for (const n of BLOCKED_PROFILE_NAMES) {
+    const r = await db.query('select private.profile_name_allowed($1) as ok', [n]);
+    if (r.rows[0].ok !== false) missed.push(n);
+  }
+  assert.deepEqual(falsePositives, [], `false positives: ${JSON.stringify(falsePositives)}`);
+  assert.deepEqual(missed, [], `missed blocks: ${JSON.stringify(missed)}`);
+});
+
+test('profile names: authenticated cannot execute the checker', async () => {
+  await assert.rejects(
+    () => db.exec(`select set_config('request.jwt.claim.role','authenticated',false); set role authenticated; select private.profile_name_allowed('jack');`),
+    /permission denied|must be owner|42883|42501/i,
+  );
+  await db.exec(`select set_config('request.jwt.claim.role','',false); reset role;`);
+});
+
+test('profile name filter leaves existing names in place and still allows other column updates', async () => {
+  const M = '20261202010000_profile_name_filter.sql';
+  const old = new PGlite({ extensions: { citext } });
+  await old.exec(`alter database postgres set search_path = "$user", public, extensions`);
+  await old.exec(fs.readFileSync(path.join(here, 'stubs.sql'), 'utf8'));
+  for (const f of migrations.filter((f) => f < M)) {
+    await old.exec(fs.readFileSync(path.join(migrationsDir, f), 'utf8'));
+  }
+
+  const U = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa50f';
+  await old.exec(`
+    insert into auth.users values ('${U}');
+    select set_config('request.jwt.claim.role','authenticated',false);
+    set role authenticated;
+    select set_config('request.jwt.claim.sub','${U}',false);
+    insert into profiles(id, username, display_name, time_zone) values ('${U}', 'legacyx', 'fuck', 'UTC');
+    select set_config('request.jwt.claim.role','',false);
+    reset role;
+  `);
+  const before = (await old.query(`select username, display_name, time_zone from profiles where id = $1`, [U])).rows[0];
+  assert.equal(before.username, 'legacyx');
+  assert.equal(before.display_name, 'fuck');
+
+  await old.exec(fs.readFileSync(path.join(migrationsDir, M), 'utf8'));
+
+  const after = (await old.query(`select username, display_name, time_zone from profiles where id = $1`, [U])).rows[0];
+  assert.deepEqual(after, before, 'migration rewrote an existing profile name');
+
+  await old.exec(`
+    select set_config('request.jwt.claim.role','authenticated',false);
+    set role authenticated;
+    select set_config('request.jwt.claim.sub','${U}',false);
+    update profiles set time_zone = 'America/New_York' where id = '${U}';
+    select set_config('request.jwt.claim.role','',false);
+    reset role;
+  `);
+  const zoned = (await old.query(`select display_name, time_zone from profiles where id = $1`, [U])).rows[0];
+  assert.equal(zoned.display_name, 'fuck');
+  assert.equal(zoned.time_zone, 'America/New_York');
+
+  let blocked = false;
+  try {
+    await old.exec(`
+      select set_config('request.jwt.claim.role','authenticated',false);
+      set role authenticated;
+      select set_config('request.jwt.claim.sub','${U}',false);
+      update profiles set display_name = 'admin' where id = '${U}';
+    `);
+  } catch (e) {
+    blocked = /23514|check_violation|not allowed/i.test(String(e));
+    if (!blocked) throw e;
+  }
+  await old.exec(`select set_config('request.jwt.claim.role','',false); reset role;`).catch(() => {});
+  assert.equal(blocked, true, 'grandfathered row was allowed to set a new blocked display name');
+  await old.close();
+});

@@ -37,18 +37,19 @@ function render(signedIn: boolean) {
         version="1.3.2"
         onPrivacyPolicy={noop}
         onSupport={noop}
+        onContactSupport={noop}
       />,
     );
   });
   return renderer;
 }
 
-describe('Settings About links', () => {
-  it('shows Privacy Policy and Support whether or not the person is signed in', () => {
+describe('Settings Support links', () => {
+  it('shows Privacy Policy, Support, and Contact support whether or not the person is signed in', () => {
     for (const signedIn of [true, false]) {
       const renderer = render(signedIn);
       const titles = renderer.root.findAllByProps({ chevron: true }).map((n) => n.props.title);
-      expect(titles).toEqual(expect.arrayContaining(['Privacy Policy', 'Support']));
+      expect(titles).toEqual(expect.arrayContaining(['Privacy Policy', 'Support', 'Contact support']));
       act(() => {
         renderer.unmount();
       });

@@ -2512,3 +2512,256 @@ Object.assign(checks, {
     ok(r[r.length - 1][0].value === 'https://example.supabase.co/functions/v1/apple-token', JSON.stringify(r));
   },
 });
+
+const NF='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa10f', NF2='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa20f';
+steps.push(
+  ['names: setup filter users', `insert into auth.users values ('${NF}'),('${NF2}');`],
+  ['names: a normal username and display name still save', `${as(NF)} insert into profiles(id,username,display_name) values ('${NF}','nfilter','Jack'); reset role; select username, display_name from profiles where id='${NF}';`],
+  ['names: blocked username is rejected (expect ERR)', `${as(NF2)} insert into profiles(id,username) values ('${NF2}','admin'); reset role;`],
+  ['names: blocked display name is rejected (expect ERR)', `${as(NF)} update profiles set display_name='fuck' where id='${NF}'; reset role;`],
+  ['names: reserved product name is rejected (expect ERR)', `${as(NF)} update profiles set display_name='Rep Royale' where id='${NF}'; reset role;`],
+  ['names: timezone update still works', `${as(NF)} update profiles set time_zone='Europe/Paris' where id='${NF}'; select display_name, time_zone from profiles where id='${NF}'; reset role;`],
+  ['names: username_available still only checks format and uniqueness', `${as(NF)} select username_available('admin') free_reserved, username_available('nfilter') taken, username_available('fresh_name') free; reset role;`],
+  ['names: check_violation message is generic', `${as(NF)}
+do $names$
+begin
+  update public.profiles set display_name = 'fuck' where id = '${NF}';
+  raise exception 'blocked display name was accepted';
+exception
+  when check_violation then
+    if sqlerrm <> 'That name is not allowed.' then
+      raise exception 'wrong message: %', sqlerrm;
+    end if;
+  when others then
+    raise exception 'wrong err % %', sqlstate, sqlerrm;
+end;
+$names$;
+reset role;
+select display_name from profiles where id='${NF}';`],
+  ['names: grandfathered blocked name can still change other columns', `
+alter table public.profiles disable trigger profiles_name_filter;
+insert into auth.users values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa30f');
+insert into public.profiles(id,username,display_name,time_zone)
+  values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa30f','badnamex','fuck','UTC');
+alter table public.profiles enable trigger profiles_name_filter;
+select set_config('request.jwt.claim.role','authenticated',false);
+set role authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa30f',false);
+update public.profiles set time_zone = 'America/New_York' where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa30f';
+reset role;
+select set_config('request.jwt.claim.role','',false);
+select display_name, time_zone from public.profiles where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa30f';`],
+  ['names: grandfathered row cannot set a new blocked display name (expect ERR)', `
+select set_config('request.jwt.claim.role','authenticated',false);
+set role authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa30f',false);
+update public.profiles set display_name = 'admin' where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa30f';
+reset role;`],
+  ['names: replica role can insert a blocked name, as staging sync does', `
+set session_replication_role = replica;
+insert into auth.users values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa40f');
+insert into public.profiles(id,username,display_name) values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa40f','syncadmin','admin');
+set session_replication_role = origin;
+select username from public.profiles where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa40f';`],
+);
+Object.assign(checks, {
+  'names: a normal username and display name still save': (r) => ok(r[0][0].username === 'nfilter' && r[0][0].display_name === 'Jack', JSON.stringify(r)),
+  'names: timezone update still works': (r) => ok(r[0][0].display_name === 'Jack' && r[0][0].time_zone === 'Europe/Paris', JSON.stringify(r)),
+  'names: username_available still only checks format and uniqueness': (r) => ok(r[0][0].free_reserved === true && r[0][0].taken === false && r[0][0].free === true, JSON.stringify(r[0])),
+  'names: check_violation message is generic': (r) => ok(r[0][0].display_name === 'Jack', JSON.stringify(r)),
+  'names: grandfathered blocked name can still change other columns': (r) => ok(r[0][0].display_name === 'fuck' && r[0][0].time_zone === 'America/New_York', JSON.stringify(r)),
+  'names: replica role can insert a blocked name, as staging sync does': (r) => ok(r[0][0].username === 'syncadmin', JSON.stringify(r)),
+});
+
+// #104 / RFC 0010: report a person, review, and keep removed Apple IDs out.
+const RA = '51515151-5151-4515-8515-515151515151', RB = '52525252-5252-4525-8525-525252525252', RC = '53535353-5353-4535-8535-535353535353';
+const RD = '54545454-5454-4545-8545-545454545454', RE = '55555555-5555-4555-8555-555555555555', RZ = '56565656-5656-4565-8565-565656565656';
+const RF = '57575757-5757-4575-8575-575757575757', RG = '58585858-5858-4585-8585-585858585858';
+const rs = (r, key) => r.find((x) => x[0] && key in x[0]) ?? [];
+const reportsOf = (where) => `select id, status, action, reporter_id, reported_id, reported_username, reported_display_name, reason, context, challenge_id, resolution_note from private.user_reports where ${where} order by id;`;
+steps.push(
+  ['report: the seeded settings match the offline defaults bundled in the app', `select value from app_settings where key = 'report_settings';`],
+  ['report: setup users', `insert into auth.users values ('${RA}'),('${RB}'),('${RC}'),('${RD}'),('${RE}'),('${RZ}'),('${RF}'),('${RG}');
+    insert into auth.identities (user_id, provider, provider_id, identity_data) values ('${RB}','apple','apple-sub-b','{"sub":"apple-sub-b"}'), ('${RD}','apple','apple-sub-d','{"sub":"apple-sub-d"}');
+    ${as(RA)} insert into profiles(id,username) values ('${RA}','rep_a'); reset role;
+    ${as(RB)} insert into profiles(id,username,display_name) values ('${RB}','target_b','Bad Name'); reset role;
+    ${as(RC)} insert into profiles(id,username) values ('${RC}','rep_c'); reset role;
+    ${as(RD)} insert into profiles(id,username,display_name) values ('${RD}','target_d','Dee'); reset role;
+    ${as(RE)} insert into profiles(id,username) values ('${RE}','rep_e'); reset role;
+    select count(*)::int as n from profiles where id in ('${RA}','${RB}','${RC}','${RD}','${RE}');`],
+  ['report: a person with a profile can report someone and the row keeps the name as it was', `${as(RA)} select report_user('${RB}', 'harassment', 'profile'); reset role;
+    update profiles set display_name = 'Changed' where id = '${RB}';
+    ${reportsOf(`reporter_id = '${RA}'`)}`],
+  ['report: reporting the same person for the same reason again adds nothing', `${as(RA)} select report_user('${RB}', 'harassment', 'search'); reset role; select count(*)::int as n from private.user_reports where reporter_id = '${RA}' and reported_id = '${RB}';`],
+  ['report: another reason about the same person is its own report', `${as(RA)} select report_user('${RB}', 'spam', 'request'); reset role; select reason from private.user_reports where reporter_id = '${RA}' and reported_id = '${RB}' order by id;`],
+  ['report: reporting yourself fails (expect ERR)', `${as(RA)} select report_user('${RA}', 'harassment', 'profile'); reset role;`],
+  ['report: reporting a person who does not exist fails (expect ERR)', `${as(RA)} select report_user('00000000-0000-4000-8000-000000005e0e', 'harassment', 'profile'); reset role;`],
+  ['report: a null person fails (expect ERR)', `${as(RA)} select report_user(null, 'harassment', 'profile'); reset role;`],
+  ['report: an unknown reason fails (expect ERR)', `${as(RA)} select report_user('${RD}', 'cheating', 'profile'); reset role;`],
+  ['report: an unknown context fails (expect ERR)', `${as(RA)} select report_user('${RD}', 'harassment', 'somewhere'); reset role;`],
+  ['report: someone without a profile cannot report (expect ERR)', `${as(RZ)} select report_user('${RD}', 'harassment', 'profile'); reset role;`],
+  ['report: signed out cannot report (expect ERR)', `set role anon; select report_user('${RD}', 'harassment', 'profile'); reset role;`],
+  ['report: a challenge that does not exist is dropped, not stored', `${as(RC)} select report_user('${RD}', 'other', 'challenge', '00000000-0000-4000-8000-000000005e1e'); reset role; select challenge_id, context from private.user_reports where reporter_id = '${RC}';`],
+  ['report: a real challenge is kept on the report', `insert into challenges(id,created_by,mode,kind,metric,invite_expires_at,ends_at) values ('5a5a5a5a-5a5a-45a5-85a5-5a5a5a5a5a5a','${RD}','async','best_set','rep_count',now()+interval '1 day',now()+interval '1 day');
+    ${as(RE)} select report_user('${RD}', 'offensive_name', 'challenge', '5a5a5a5a-5a5a-45a5-85a5-5a5a5a5a5a5a'); reset role; select challenge_id, context from private.user_reports where reporter_id = '${RE}';`],
+  ['report: a signed-in person can look up the creator of a challenge invite link', `insert into challenge_invite_links(token, challenge_id, created_by, max_uses, expires_at) values ('abc123tok', '5a5a5a5a-5a5a-45a5-85a5-5a5a5a5a5a5a', '${RD}', 1, now() + interval '1 day');
+    ${as(RE)} select invite_creator('ABC123tok') as creator; reset role;`],
+  ['report: the creator cannot look themselves up (expect ERR)', `${as(RD)} select invite_creator('abc123tok'); reset role;`],
+  ['report: an unknown invite token fails (expect ERR)', `${as(RE)} select invite_creator('nope'); reset role;`],
+  ['report: signed out cannot look up an invite creator (expect ERR)', `set role anon; select invite_creator('abc123tok'); reset role;`],
+  ['report: the daily limit comes from settings, and a retry of an open report still works at the limit', `
+    update app_settings set value = jsonb_set(value, '{per_day}', '3') where key = 'report_settings';
+    ${as(RA)} select report_user('${RB}', 'other', 'profile'); reset role;
+    select count(*)::int as at_limit from private.user_reports where reporter_id = '${RA}';
+    ${as(RA)} select report_user('${RB}', 'other', 'profile'); reset role;
+    select count(*)::int as still_three from private.user_reports where reporter_id = '${RA}';`],
+  ['report: a report over the limit fails with the limit message', `${as(RA)}
+do $lim$
+begin
+  perform public.report_user('${RD}', 'spam', 'profile');
+  raise exception 'limit was not enforced';
+exception
+  when others then
+    if sqlerrm <> 'too many reports today' then raise exception 'wrong error: %', sqlerrm; end if;
+end;
+$lim$;
+reset role;
+select count(*)::int as still_three from private.user_reports where reporter_id = '${RA}';`],
+  ['report: the next day the same person can report again', `update private.user_reports set created_at = now() - interval '2 days' where reporter_id = '${RA}';
+    ${as(RA)} select report_user('${RD}', 'spam', 'profile'); reset role;
+    select count(*)::int as next_day from private.user_reports where reporter_id = '${RA}';
+    update app_settings set value = jsonb_set(value, '{per_day}', '20') where key = 'report_settings';`],
+  ['report: the reporter cannot read reports (expect ERR)', `${as(RA)} select * from private.user_reports; reset role;`],
+  ['report: the reported person cannot read reports (expect ERR)', `${as(RB)} select * from private.user_reports; reset role;`],
+  ['report: the app cannot read the review queue (expect ERR)', `${as(RA)} select * from private.report_queue; reset role;`],
+  ['report: the app cannot resolve a report (expect ERR)', `${as(RA)} select private.resolve_report(1, 'dismiss', null); reset role;`],
+  ['report: the review queue lists open reports, oldest first, with the other open reports on the same person', `
+    select id, created_at, reporter_username, reported_username, reported_display_name, current_display_name, other_open_reports from private.report_queue;`],
+  ['report: a reporter who deletes their account leaves the report behind', `${as(RC)} select delete_my_account(); reset role;
+    select reporter_id, reported_id, status from private.user_reports where reported_id = '${RD}' and reason = 'other';`],
+  ['report: dismiss closes one report and changes nothing else', `
+    select set_config('t.dis', (select id::text from private.user_reports where reporter_id = '${RE}'), false);
+    select private.resolve_report(current_setting('t.dis')::bigint, 'dismiss', ' not a problem ');
+    select id, status, action, resolution_note, resolved_at is not null as resolved from private.user_reports where id = current_setting('t.dis')::bigint;
+    select count(*)::int as open_on_d, (select username::text from profiles where id = '${RD}') as d_name from private.user_reports where reported_id = '${RD}' and status = 'open';`],
+  ['report: a closed report cannot be resolved again (expect ERR)', `select private.resolve_report(${'(select id from private.user_reports where status = \'dismissed\' limit 1)'}, 'dismiss', null);`],
+  ['report: an unknown action fails (expect ERR)', `select private.resolve_report((select id from private.user_reports where status = 'open' limit 1), 'ban_forever', null);`],
+  ['report: reset name clears the display name, sets a valid unique username, and closes every open report on that person', `
+    insert into private.user_reports (reporter_id, reported_id, reported_username, reason, context) values ('${RE}','${RD}','target_d','harassment','profile');
+    select set_config('t.reset', (select id::text from private.user_reports where reported_id = '${RD}' and status = 'open' order by id limit 1), false);
+    select private.resolve_report(current_setting('t.reset')::bigint, 'reset_name', 'name was offensive');
+    select username::text as username, display_name from profiles where id = '${RD}';
+    select status, action, resolution_note from private.user_reports where reported_id = '${RD}' and status <> 'dismissed' order by id;
+    select count(*)::int as open_on_d from private.user_reports where reported_id = '${RD}' and status = 'open';
+    select count(*)::int as b_still_open from private.user_reports where reported_id = '${RB}' and status = 'open';
+    select count(*)::int as profiles_left from profiles where id = '${RD}';`],
+  ['report: remove deletes the account, queues the Apple token, bans the Apple ID, and closes every open report on that person', `
+    ${asService} select save_apple_token('${RB}','com.jackroseman.pushupcounter','tok-b'); reset role;
+    select private.resolve_report((select id from private.user_reports where reported_id = '${RB}' and status = 'open' order by id limit 1), 'remove', 'harassment');
+    select (select count(*) from auth.users where id = '${RB}')::int as users, (select count(*) from profiles where id = '${RB}')::int as profiles,
+           (select count(*) from private.banned_identities where provider = 'apple' and subject = 'apple-sub-b')::int as banned,
+           (select count(*) from private.banned_identities where subject = 'apple-sub-d')::int as other_banned,
+           (select count(*) from private.apple_token_revocations where refresh_token = 'tok-b')::int as token_queued;
+    select status, action, reported_id, reported_username, reported_display_name from private.user_reports where reporter_id = '${RA}' and reason in ('harassment','spam','other') and reported_username = 'target_b' order by id;`],
+  ['report: a new account with the removed Apple ID cannot pick a username (expect ERR)', `insert into auth.identities (user_id, provider, provider_id, identity_data) values ('${RF}','apple','apple-sub-b','{"sub":"apple-sub-b"}');
+    ${as(RF)} insert into profiles(id,username) values ('${RF}','comeback'); reset role;`],
+  ['report: a different Apple ID still signs up', `insert into auth.identities (user_id, provider, provider_id, identity_data) values ('${RG}','apple','apple-sub-g','{"sub":"apple-sub-g"}');
+    ${as(RG)} insert into profiles(id,username) values ('${RG}','newcomer'); reset role; select username::text from profiles where id = '${RG}';`],
+  ['report: resetting a name on an account that is already gone fails (expect ERR)', `select private.resolve_report((select id from private.user_reports where reported_id is null and status = 'open' limit 1), 'remove', null);`],
+  ['report: alerts are leased once, newest unsent first never skipped, and carry the label', `
+    select count(*)::int as unalerted from private.user_reports where alerted_at is null;
+    ${asService} select id, reason, reason_label, context, reporter_username, reported_username from lease_report_alerts(50) order by id; reset role;
+    ${asService} select count(*)::int as second_lease from lease_report_alerts(50); reset role;
+    select count(*)::int as leased, min(alert_attempts)::int as min_attempts from private.user_reports where alert_leased_until > now();`],
+  ['report: settling marks sent reports and backs failed ones off', `
+    select set_config('t.s', (select min(id)::text from private.user_reports where alert_leased_until is not null), false);
+    select set_config('t.f', (select max(id)::text from private.user_reports where alert_leased_until is not null), false);
+    ${asService} select settle_report_alerts(array[current_setting('t.s')::bigint], array[current_setting('t.f')::bigint]); reset role;
+    select (select alerted_at is not null from private.user_reports where id = current_setting('t.s')::bigint) as sent_marked,
+           (select alerted_at is null and alert_leased_until > now() + interval '5 minutes' from private.user_reports where id = current_setting('t.f')::bigint) as failed_backed_off;
+    ${asService} select count(*)::int as lease_while_backing_off from lease_report_alerts(50); reset role;`],
+  ['report: a report that keeps failing is no longer leased', `update private.user_reports set alert_attempts = 20, alert_leased_until = null where alerted_at is null;
+    ${asService} select count(*)::int as leased from lease_report_alerts(50); reset role; select private.has_due_report_alerts() as due;`],
+  ['report: the app cannot lease alerts (expect ERR)', `${as(RA)} select * from lease_report_alerts(5); reset role;`],
+  ['report: the app cannot settle alerts (expect ERR)', `${as(RA)} select settle_report_alerts('{}'::bigint[], '{}'::bigint[]); reset role;`],
+  ['report: signed out cannot lease alerts (expect ERR)', `set role anon; select * from lease_report_alerts(5); reset role;`],
+  ['report: the app cannot register the alert url (expect ERR)', `${as(RA)} select register_report_alert_url('https://evil.example/x'); reset role;`],
+  ['report: the service role registers the alert url, and only https', `${asService} select register_report_alert_url('https://example.supabase.co/functions/v1/report-alert'); reset role; select value from private.server_config where key = 'report_alert_url';`],
+  ['report: a url that is not https is refused (expect ERR)', `${asService} select register_report_alert_url('http://example.com/x'); reset role;`],
+);
+Object.assign(checks, {
+  'report: the seeded settings match the offline defaults bundled in the app': (r) => {
+    const v = r[0][0].value;
+    const src = fs.readFileSync(new URL('../../src/backend/appSettings.ts', import.meta.url), 'utf8');
+    for (const x of v.reasons) ok(src.includes(`{ key: '${x.key}', label: '${x.label}' }`), `src/backend/appSettings.ts is missing the report reason ${JSON.stringify(x)}. Change both together.`);
+    ok(src.includes(`reviewHours: ${v.review_hours},`), 'src/backend/appSettings.ts reviewHours differs from report_settings.review_hours. Change both together.');
+    ok(v.reasons.length === 4 && v.per_day === 20, JSON.stringify(v));
+  },
+  'report: setup users': (r) => ok(r[0][0].n === 5, JSON.stringify(r)),
+  'report: a person with a profile can report someone and the row keeps the name as it was': (r) => {
+    const x = r[r.length - 1];
+    ok(x.length === 1 && x[0].reported_username === 'target_b' && x[0].reported_display_name === 'Bad Name' && x[0].status === 'open'
+      && x[0].reason === 'harassment' && x[0].context === 'profile' && x[0].reported_id === RB && x[0].reporter_id === RA, JSON.stringify(x));
+  },
+  'report: reporting the same person for the same reason again adds nothing': (r) => ok(r[r.length - 1][0].n === 1, JSON.stringify(r)),
+  'report: another reason about the same person is its own report': (r) => ok(r[r.length - 1].map((x) => x.reason).join() === 'harassment,spam', JSON.stringify(r)),
+  'report: a challenge that does not exist is dropped, not stored': (r) => ok(r[r.length - 1].length === 1 && r[r.length - 1][0].challenge_id === null && r[r.length - 1][0].context === 'challenge', JSON.stringify(r)),
+  'report: a signed-in person can look up the creator of a challenge invite link': (r) => ok(rs(r, 'creator')[0].creator === RD, JSON.stringify(r)),
+  'report: a real challenge is kept on the report': (r) => ok(r[r.length - 1][0].challenge_id === '5a5a5a5a-5a5a-45a5-85a5-5a5a5a5a5a5a', JSON.stringify(r)),
+  'report: the daily limit comes from settings, and a retry of an open report still works at the limit': (r) => {
+    const m = Object.assign({}, ...r.flat());
+    ok(m.at_limit === 3 && m.still_three === 3, JSON.stringify(r));
+  },
+  'report: a report over the limit fails with the limit message': (r) => ok(r[0][0].still_three === 3, JSON.stringify(r)),
+  'report: the next day the same person can report again': (r) => ok(rs(r, 'next_day')[0].next_day === 4, JSON.stringify(r)),
+  'report: the review queue lists open reports, oldest first, with the other open reports on the same person': (r) => {
+    const q = r[0];
+    ok(q.length >= 4, JSON.stringify(q));
+    const b = q.filter((x) => x.reported_username === 'target_b');
+    ok(b.length === 3 && b.every((x) => x.other_open_reports === 2 && x.reporter_username === 'rep_a'), JSON.stringify(b));
+    ok(b[0].reported_display_name === 'Bad Name' && b[0].current_display_name === 'Changed', 'snapshot differs from current name: ' + JSON.stringify(b[0]));
+    ok(q.every((x, i) => i === 0 || new Date(x.created_at) >= new Date(q[i - 1].created_at)), 'oldest first');
+  },
+  'report: a reporter who deletes their account leaves the report behind': (r) => {
+    const x = rs(r, 'reporter_id');
+    ok(x.length === 1 && x[0].reporter_id === null && x[0].reported_id === RD && x[0].status === 'open', JSON.stringify(r));
+  },
+  'report: dismiss closes one report and changes nothing else': (r) => {
+    const d = rs(r, 'resolved')[0];
+    ok(d.status === 'dismissed' && d.action === null && d.resolution_note === 'not a problem' && d.resolved === true, JSON.stringify(d));
+    const o = rs(r, 'open_on_d')[0];
+    ok(o.open_on_d >= 2 && o.d_name === 'target_d', JSON.stringify(o));
+  },
+  'report: reset name clears the display name, sets a valid unique username, and closes every open report on that person': (r) => {
+    ok(/^player_[0-9a-f]{6}$/.test(rs(r, 'username')[0].username) && rs(r, 'username')[0].display_name === null, JSON.stringify(r));
+    const st = rs(r, 'action');
+    ok(st.length >= 2 && st.every((x) => x.status === 'actioned' && x.action === 'reset_name'), JSON.stringify(r));
+    ok(st.some((x) => x.resolution_note === 'name was offensive'), JSON.stringify(r));
+    ok(rs(r, 'open_on_d')[0].open_on_d === 0 && rs(r, 'b_still_open')[0].b_still_open === 3 && rs(r, 'profiles_left')[0].profiles_left === 1, JSON.stringify(r));
+  },
+  'report: remove deletes the account, queues the Apple token, bans the Apple ID, and closes every open report on that person': (r) => {
+    const a = rs(r, 'banned')[0];
+    ok(a.users === 0 && a.profiles === 0 && a.banned === 1 && a.other_banned === 0 && a.token_queued === 1, JSON.stringify(a));
+    const rows = rs(r, 'action');
+    ok(rows.length === 3 && rows.every((x) => x.status === 'actioned' && x.action === 'remove' && x.reported_id === null
+      && x.reported_username === 'target_b'), JSON.stringify(rows));
+    ok(rows[0].reported_display_name === 'Bad Name' && rows[1].reported_display_name === 'Changed', 'each report keeps the name its reporter saw: ' + JSON.stringify(rows));
+  },
+  'report: a different Apple ID still signs up': (r) => ok(r[0][0].username === 'newcomer', JSON.stringify(r)),
+  'report: alerts are leased once, newest unsent first never skipped, and carry the label': (r) => {
+    const unalerted = r[0][0].unalerted;
+    const first = r[1];
+    ok(first.length === unalerted && unalerted >= 5, JSON.stringify([unalerted, first.length]));
+    ok(first.some((x) => x.reason === 'offensive_name' && x.reason_label === 'Offensive or inappropriate name' && x.context === 'challenge'), JSON.stringify(first));
+    ok(first.some((x) => x.reporter_username === '(deleted)'), 'a deleted reporter reads as (deleted)');
+    ok(r[2][0].second_lease === 0, JSON.stringify(r[2]));
+    ok(r[3][0].leased === unalerted && r[3][0].min_attempts === 1, JSON.stringify(r[3]));
+  },
+  'report: settling marks sent reports and backs failed ones off': (r) => {
+    const m = rs(r, 'sent_marked')[0];
+    ok(m.sent_marked === true && m.failed_backed_off === true, JSON.stringify(r));
+    ok(rs(r, 'lease_while_backing_off')[0].lease_while_backing_off === 0, JSON.stringify(r));
+  },
+  'report: a report that keeps failing is no longer leased': (r) => ok(r[0][0].leased === 0 && r[1][0].due === false, JSON.stringify(r)),
+  'report: the service role registers the alert url, and only https': (r) => ok(r[r.length - 1][0].value === 'https://example.supabase.co/functions/v1/report-alert', JSON.stringify(r)),
+});

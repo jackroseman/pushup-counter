@@ -273,3 +273,8 @@ live on EAS.
   download. Staging already has these four secrets. Production is set at release,
   with Jack's OK; see
   [docs/RELEASING.md](docs/RELEASING.md#sign-in-with-apple-secrets-on-production).
+* **Report email alerts** (`report-alert` Edge Function) use two Edge Function secrets,
+  set the same way: `RESEND_API_KEY` (the only secret) and `REPORT_ALERT_EMAIL` (where
+  alerts go; not in the repo or the app). `REPORT_ALERT_FROM` is optional. Until both
+  are set, the function sends nothing and reports wait in the queue; see
+  [docs/RELEASING.md](docs/RELEASING.md#report-email-alerts).

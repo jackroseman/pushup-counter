@@ -243,6 +243,9 @@ export function groupFriends(rows: readonly Friend[]) {
   return { incoming: by('incoming'), friends: by('friend'), outgoing: by('outgoing'), blocked: by('blocked') };
 }
 
+/** The daily report limit, so the report flow can show it as its own alert. */
+export const isReportLimit = (message: string | undefined | null) => (message ?? '').toLowerCase().includes('too many reports');
+
 export function friendlyError(message: string | undefined | null): string {
   const m = (message ?? '').toLowerCase();
   if (m.includes('not signed in')) return 'Sign in first.';
@@ -259,6 +262,7 @@ export function friendlyError(message: string | undefined | null): string {
   if (m.includes('that is you')) return "That's you!";
   if (m.includes('too many new invite links')) return "You've reset your link a lot today. Try again tomorrow.";
   if (m.includes('too many invite links')) return "You've added a lot of people with links today. Try again tomorrow.";
+  if (m.includes('too many reports')) return "You've sent a lot of reports today. Try again tomorrow, or contact support.";
   if (m.includes('too many pending')) return 'Too many open friend requests. Wait for some answers.';
   if (m.includes('no attempts left')) return 'You already did your attempt.';
   if (m.includes('not recent')) return 'That set is too old to use. Start a new attempt in the challenge.';

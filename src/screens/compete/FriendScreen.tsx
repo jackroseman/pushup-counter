@@ -11,8 +11,7 @@ import { Friend, FriendRecord, friendlyError, personName } from '../../battles/m
 import { formatCount } from '../../progress';
 import { Avatar, Button, Card, Icon, ListGroup, PendingNamesRow, SectionHeader, Text, color, gutter, space } from '../../ui';
 import { NOT_ACCEPTED_LABEL } from '../../ui/Pill';
-
-export type FriendMenuItem = { label: string; destructive?: boolean; onPress: () => void };
+import { usePersonMenu } from './usePersonMenu';
 
 const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
@@ -27,7 +26,8 @@ export function FriendScreen({
   onChallenge: (f: Friend) => void;
   onOpenBattle: (id: string) => void;
   onRemoved: () => void;
-  onHeader: (menu: FriendMenuItem[]) => void;
+  /** Hands the screen's person menu (Report, Block, Remove friend) to the header button. */
+  onHeader: (openMenu: () => void) => void;
 }) {
   const name = personName(friend);
   const [rec, setRec] = useState<FriendRecord | null>(null);
@@ -68,28 +68,24 @@ export function FriendScreen({
     },
     [onRemoved],
   );
+  const menu = usePersonMenu();
+  const openMenu = useCallback(
+    () =>
+      menu.open('profile', friend, {
+        handlers: {
+          remove: () =>
+            Alert.alert(`Remove ${name}?`, undefined, [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Remove', style: 'destructive', onPress: () => leave(() => api.removeFriend(supabase!, friend.userId)) },
+            ]),
+        },
+        onBlocked: onRemoved,
+      }),
+    [menu, friend, name, leave, onRemoved],
+  );
   useLayoutEffect(() => {
-    onHeader([
-      {
-        label: 'Remove friend',
-        destructive: true,
-        onPress: () =>
-          Alert.alert(`Remove ${name}?`, undefined, [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Remove', style: 'destructive', onPress: () => leave(() => api.removeFriend(supabase!, friend.userId)) },
-          ]),
-      },
-      {
-        label: 'Block',
-        destructive: true,
-        onPress: () =>
-          Alert.alert(`Block ${name}?`, 'Open invites between you are declined.', [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Block', style: 'destructive', onPress: () => leave(() => api.blockUser(supabase!, friend.userId)) },
-          ]),
-      },
-    ]);
-  }, [friend.userId, name, onHeader, leave]);
+    onHeader(openMenu);
+  }, [onHeader, openMenu]);
 
   const rows = useMemo(() => friendChallengeRows(friend.userId, rec, now, timeZone(), open), [friend.userId, rec, now, open]);
   const wins = rec?.wins ?? rec?.won ?? 0;

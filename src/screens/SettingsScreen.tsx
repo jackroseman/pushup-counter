@@ -42,6 +42,7 @@ export function SettingsScreen({
   version,
   onPrivacyPolicy,
   onSupport,
+  onContactSupport,
 }: {
   /** Null = no daily goal (E15). */
   goalValue: string | null;
@@ -60,6 +61,7 @@ export function SettingsScreen({
   version: string | null;
   onPrivacyPolicy: () => void;
   onSupport: () => void;
+  onContactSupport: () => void;
 }) {
   const hasGoal = goalValue != null;
   return (
@@ -121,18 +123,22 @@ export function SettingsScreen({
             {account.onInviteLink ? <ListRow icon="link" title="Invite link" chevron onPress={account.onInviteLink} /> : null}
             <ListRow icon="check" title="Sets backed up" value={account.backupValue} chevron onPress={account.onBackup} />
           </ListGroup>
-          <ListGroup style={styles.actions}>
-            <ListRow title="Sign out" onPress={account.onSignOut} />
-            <ListRow title="Delete account" destructive onPress={account.onDelete} />
-          </ListGroup>
         </>
       ) : null}
 
-      <SectionHeader title="About" />
-      <ListGroup>
-        <ListRow title="Privacy Policy" chevron onPress={onPrivacyPolicy} />
-        <ListRow title="Support" chevron onPress={onSupport} />
+      <SectionHeader title="Support" />
+      <ListGroup inset={ICON_ROW_INSET}>
+        <ListRow icon="info" title="Privacy Policy" chevron onPress={onPrivacyPolicy} />
+        <ListRow icon="link" title="Support" chevron onPress={onSupport} />
+        <ListRow icon="info" title="Contact support" chevron onPress={onContactSupport} />
       </ListGroup>
+
+      {account ? (
+        <ListGroup style={styles.actions}>
+          <ListRow title="Sign out" onPress={account.onSignOut} />
+          <ListRow title="Delete account" destructive onPress={account.onDelete} />
+        </ListGroup>
+      ) : null}
 
       {message ? (
         <Text variant="footnote" style={styles.message}>

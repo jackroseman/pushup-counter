@@ -8,7 +8,7 @@ import { IconButton } from '../../ui';
 import { NewChallengeSheet } from '../../screens/compete/NewChallengeSheet';
 import { LeagueInfoSheet } from '../../screens/compete/LeagueInfoSheet';
 import { FriendsScreen, type FriendsScreenHandle } from '../../screens/compete/FriendsScreen';
-import { FriendScreen, type FriendMenuItem } from '../../screens/compete/FriendScreen';
+import { FriendScreen } from '../../screens/compete/FriendScreen';
 import { useBackend } from '../../backend/BackendProvider';
 import { useAppState } from '../appState';
 import { Frame } from '../frame';
@@ -146,10 +146,10 @@ export function FriendsRoute({ navigation, route }: Props<'Friends'>) {
 
 export function FriendRoute({ navigation, route }: Props<'Friend'>) {
   const onHeader = useCallback(
-    (menu: FriendMenuItem[]) =>
+    (openMenu: () => void) =>
       navigation.setOptions({
         title: '',
-        headerRight: () => <IconButton icon="ellipsis" accessibilityLabel="More" onPress={() => showMenu(menu)} />,
+        headerRight: () => <IconButton icon="ellipsis" accessibilityLabel="More" onPress={openMenu} />,
       }),
     [navigation],
   );
@@ -170,7 +170,14 @@ export function FriendRoute({ navigation, route }: Props<'Friend'>) {
 
 export function InviteRoute({ navigation, route }: Props<'Invite'>) {
   const { enrollments } = useAppState();
-  useLayoutEffect(() => navigation.setOptions({ title: 'Invite' }), [navigation]);
+  const onHeader = useCallback(
+    (openMenu: (() => void) | null) =>
+      navigation.setOptions({
+        title: 'Invite',
+        headerRight: openMenu ? () => <IconButton icon="ellipsis" accessibilityLabel="More" onPress={openMenu} /> : undefined,
+      }),
+    [navigation],
+  );
   useEffect(() => {
     holdChallengeInvite(route.params.token);
   }, [route.params.token]);
@@ -178,6 +185,7 @@ export function InviteRoute({ navigation, route }: Props<'Invite'>) {
     <Frame kind="header">
       <LinkInviteScreen
         token={route.params.token}
+        onHeader={onHeader}
         hasGoal={openGoal(enrollments)}
         onNeedGoal={() => navigation.navigate('GoalSetup')}
         onProfile={() => navigation.navigate('ProfileSetup', { returnTo: { name: 'Invite', token: route.params.token } })}

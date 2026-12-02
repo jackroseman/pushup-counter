@@ -1,5 +1,14 @@
 import { HOWTO_KEY } from '../src/progress/howto';
-import { ONBOARDED_KEY, loadOnboarded, markOnboarded, needsOnboarding } from '../src/progress/onboarding';
+import {
+  GOAL_SEEN_KEY,
+  ONBOARDED_KEY,
+  loadAccountFlags,
+  loadOnboarded,
+  markGoalSeen,
+  markOnboarded,
+  nextAccountScreen,
+  type AccountGateInput,
+} from '../src/progress/onboarding';
 import { DEFAULT_PROGRAM, goalSummary, programBars, programCards } from '../src/ui/models/goal';
 import { PROGRAMS, type GoalEnrollment } from '../src/progress';
 
@@ -14,28 +23,55 @@ function memory(initial: Record<string, string> = {}) {
   };
 }
 
-describe('onboarding gate', () => {
-  const fresh = { onboarded: false, howToSeen: false, setCount: 0, signedIn: false };
-  it('a fresh install sees Welcome → goal → How it works', () => {
-    expect(needsOnboarding(fresh)).toBe(true);
+const fresh: AccountGateInput = {
+  onboarded: false,
+  howToSeen: false,
+  setCount: 0,
+  goalSeen: false,
+  signedIn: false,
+  hasProfile: false,
+};
+
+describe('account gate', () => {
+  it('no session: Welcome on a fresh install, Sign in to continue after the app has been used', () => {
+    expect(nextAccountScreen(fresh)).toBe('welcome');
+    expect(nextAccountScreen({ ...fresh, onboarded: true })).toBe('continue');
+    expect(nextAccountScreen({ ...fresh, howToSeen: true })).toBe('continue');
+    expect(nextAccountScreen({ ...fresh, setCount: 3 })).toBe('continue');
   });
-  it('existing users skip it', () => {
-    expect(needsOnboarding({ ...fresh, onboarded: true })).toBe(false);
-    expect(needsOnboarding({ ...fresh, howToSeen: true })).toBe(false);
-    expect(needsOnboarding({ ...fresh, setCount: 3 })).toBe(false);
-    expect(needsOnboarding({ ...fresh, signedIn: true })).toBe(false);
+
+  it('session without a username always goes to the username screen, with no skip', () => {
+    expect(nextAccountScreen({ ...fresh, signedIn: true, hasProfile: false })).toBe('username');
+    expect(nextAccountScreen({ ...fresh, signedIn: true, hasProfile: false, onboarded: true, setCount: 5 })).toBe('username');
+    expect(nextAccountScreen({ ...fresh, signedIn: true, hasProfile: false, goalSeen: true })).toBe('username');
   });
-  it('reads both keys and writes the done flag', async () => {
+
+  it('session with a username: remaining first-run screens, or Today once the app has been used', () => {
+    expect(nextAccountScreen({ ...fresh, signedIn: true, hasProfile: true })).toBe('goal');
+    expect(nextAccountScreen({ ...fresh, signedIn: true, hasProfile: true, goalSeen: true })).toBe('howto');
+    expect(nextAccountScreen({ ...fresh, signedIn: true, hasProfile: true, onboarded: true })).toBe('ready');
+    expect(nextAccountScreen({ ...fresh, signedIn: true, hasProfile: true, howToSeen: true })).toBe('ready');
+    expect(nextAccountScreen({ ...fresh, signedIn: true, hasProfile: true, setCount: 2 })).toBe('ready');
+  });
+
+  it('reads onboarded, How it works, and goal-seen flags, and writes them', async () => {
     const kv = memory({ [HOWTO_KEY]: '1' });
     expect(await loadOnboarded(kv)).toEqual({ onboarded: false, howToSeen: true });
+    expect(await loadAccountFlags(kv)).toEqual({ onboarded: false, howToSeen: true, goalSeen: false });
+    await markGoalSeen(kv);
+    expect(kv.data.get(GOAL_SEEN_KEY)).toBe('1');
+    expect(await loadAccountFlags(kv)).toEqual({ onboarded: false, howToSeen: true, goalSeen: true });
     await markOnboarded(kv);
     expect(kv.data.get(ONBOARDED_KEY)).toBe('1');
-    expect(await loadOnboarded(kv)).toEqual({ onboarded: true, howToSeen: true });
+    expect(await loadAccountFlags(kv)).toEqual({ onboarded: true, howToSeen: true, goalSeen: true });
   });
-  it('unreadable storage never traps anyone in onboarding', async () => {
+
+  it('unreadable storage never traps anyone in first-run onboarding', async () => {
     const broken = { getItem: async () => Promise.reject(new Error('x')), setItem: async () => {} };
-    const stored = await loadOnboarded(broken);
-    expect(needsOnboarding({ ...stored, setCount: 0, signedIn: false })).toBe(false);
+    const stored = await loadAccountFlags(broken);
+    expect(stored).toEqual({ onboarded: true, howToSeen: true, goalSeen: true });
+    expect(nextAccountScreen({ ...stored, setCount: 0, signedIn: false, hasProfile: false })).toBe('continue');
+    expect(nextAccountScreen({ ...stored, setCount: 0, signedIn: true, hasProfile: true })).toBe('ready');
   });
 });
 

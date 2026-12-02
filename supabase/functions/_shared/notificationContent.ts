@@ -66,6 +66,7 @@ interface RecapFacts {
   reps?: number | null;
   goalDaysHit?: number | null;
   goalDaysScheduled?: number | null;
+  /** Present on older recap payloads; ignored in copy. */
   totalRank?: number | null;
   improvementRank?: number | null;
   totalCrown?: boolean;
@@ -118,7 +119,6 @@ function isWindow(c?: ChallengeFacts): boolean {
   return c?.kind === 'total' || c?.kind === 'streak' || c?.kind === 'team';
 }
 
-/** "most reps this week", "best set · 60 s". */
 export function challengePhrase(c?: ChallengeFacts): string {
   if (!c) return 'a challenge';
   if (c.kind === 'total') {
@@ -133,13 +133,11 @@ export function challengePhrase(c?: ChallengeFacts): string {
   return 'a challenge';
 }
 
-/** A bare number for "is on 28" / "32 to 28". Rep challenges use counted reps. */
 export function standingNumber(s: Score | undefined, metric: string | null | undefined): string {
   if (!metric || metric === 'rep_count') return String(s?.validReps ?? 0);
   return s?.metricValue == null ? '-' : `${Math.round(s.metricValue)}`;
 }
 
-/** "28 reps", or the metric value for score-based challenges. */
 export function scoreText(s: Score | undefined, metric: string | undefined): string {
   if (!s) return '0';
   if (!metric || metric === 'rep_count') {
@@ -149,7 +147,6 @@ export function scoreText(s: Score | undefined, metric: string | undefined): str
   return s.metricValue == null ? '-' : `${Math.round(s.metricValue)}`;
 }
 
-/** "Fri 6:00 PM" in the recipient's time zone (falls back to UTC). */
 export function deadlineText(iso: string | undefined, timeZone: string | undefined): string | null {
   if (!iso) return null;
   const d = new Date(iso);
@@ -169,7 +166,6 @@ export function hoursLeft(iso: string | undefined, now: Date): number | null {
   return Math.max(0, Math.round(ms / 3_600_000));
 }
 
-/** Push text for one outbox row, or null when there is nothing worth sending. */
 export function buildNotification(n: ClaimedNotification, now: Date = new Date()): PushContent | null {
   const f = n.facts ?? {};
   const c = f.challenge;
@@ -229,23 +225,19 @@ export function buildNotification(n: ClaimedNotification, now: Date = new Date()
     }
     case 'pass_ping': {
       const pass = f.pass;
-      if (!pass || pass.theirs == null || pass.mine == null || pass.theirs <= pass.mine) return null;
-      const body = pass.board === 'improvement'
-        ? `${short(f.actor)} passed you this week on improvement — ${pass.theirs} to your ${pass.mine}.`
-        : `${short(f.actor)} passed you this week — ${pass.theirs} to your ${pass.mine}.`;
-      return { title: 'League', body, data: { type: n.kind, url: LEAGUE_URL } };
+      if (!pass || pass.board === 'improvement' || pass.theirs == null || pass.mine == null || pass.theirs <= pass.mine) return null;
+      return {
+        title: 'League',
+        body: `${short(f.actor)} passed you this week, ${pass.theirs} to your ${pass.mine}.`,
+        data: { type: n.kind, url: LEAGUE_URL },
+      };
     }
     case 'weekly_recap': {
       const recap = f.recap;
       if (!recap || recap.reps == null) return null;
       let body = `${recap.reps} push-ups`;
       if ((recap.goalDaysScheduled ?? 0) > 0) body += ` · ${recap.goalDaysHit ?? 0}/${recap.goalDaysScheduled} goal days`;
-      if (recap.friends && recap.totalRank && recap.improvementRank) {
-        body += ` · ${ordinal(recap.totalRank)} on total, ${ordinal(recap.improvementRank)} on improvement.`;
-      } else {
-        body += '.';
-      }
-      if (recap.totalCrown) body += ' You took the total crown.';
+      body += '.';
       return { title: 'Your week', body, data: { type: n.kind, url: LEAGUE_URL } };
     }
     case 'challenge_result': {

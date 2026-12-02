@@ -25,19 +25,12 @@ export {
 export type { Badge, DayBucket, LifetimePoint, PeriodBucket, ProgramRow, ProgressModel, ShelfRecord } from './progress';
 export {
   CROWN_CAPTION,
-  DEFAULT_LEAGUE_WEIGHTS,
   FRIEND_WEEK_SUBTITLE,
   FRIENDS_LEAGUE_COPY,
   NO_FRIENDS,
   formatLeagueNumber,
-  friendWeekLine,
-  improvementDetail,
-  leaguePoints,
-  leagueUsual,
-  parseLeagueWeights,
   rankLeague,
 } from './league';
-export type { LeagueWeights } from './league';
 export {
   DAILY_NUDGE_ID,
   DEFAULT_NUDGE_PREFS,
@@ -48,7 +41,6 @@ export {
   holdUntil,
   loadNudges,
   nextLocalReminder,
-  parseRecapRanks,
   prefsFromServer,
   sanitizeNudgeSync,
   sanitizeNudges,
@@ -57,7 +49,7 @@ export {
   weekCard,
   weekCardLine,
 } from './nudges';
-export type { NudgePrefs, NudgeSyncAction, NudgeSyncState, WeekCardModel, WeekRanks } from './nudges';
+export type { NudgePrefs, NudgeSyncAction, NudgeSyncState, WeekCardModel } from './nudges';
 export { buildToday, celebrate, presentToday, streaks, travelLine } from './today';
 export type { Celebration, CelebrationKind, TodayModel } from './today';
 export { countsForStreak, PERSONAL_BACKFILL_MS, workoutDate, workoutFromRecord } from './workouts';

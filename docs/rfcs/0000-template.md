@@ -19,6 +19,11 @@ owner: ""
 
 # RFC 0000: Short descriptive title
 
+## In plain words
+
+A short, jargon-free restatement of what changes for a user and why. Fill this
+in last, after the rest of the draft.
+
 ## Summary
 
 A few sentences: what this proposes, and why now.
@@ -73,7 +78,7 @@ window, an RLS denial). Follow the Testing philosophy in
 - Migrations land on staging when this work merges to `dev`, and on production
   when the release merges to `main`.
 - Is an EAS / native build required, or is the change OTA-safe? Say whether
-  the native fingerprint changes, and do not start a build unless Sunny has
+  the native fingerprint changes, and do not start a build unless Jack has
   agreed to one.
 - Note anything backwards compatible (or not) with the app version already
   installed.

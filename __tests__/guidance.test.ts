@@ -44,7 +44,6 @@ describe('evaluatePose', () => {
     expect(evaluatePose(good(0, 0.45, { offsetX: -0.15 })).hint).toBe('shift-right');
     expect(evaluatePose(good(0, 0.45, { offsetY: 0.15, offsetX: 0.05 })).hint).toBe('shift-back');
     expect(evaluatePose(good(0, 0.45, { offsetY: -0.15 })).hint).toBe('shift-forward');
-    // small offsets are within tolerance
     expect(evaluatePose(good(0, 0.45, { offsetX: 0.05, offsetY: 0.04 })).centered).toBe('ok');
   });
 
@@ -120,17 +119,14 @@ describe('CalibrationGuide', () => {
     const g = new CalibrationGuide();
     let snap = g.add({ t: 0, tracked: false, distance: 0 });
     expect(snap.pose.hint).toBe('find-face');
-    // first, too close: no progress
     for (let t = 0; t < 500; t += 33) snap = g.add(good(t, 0.2));
     expect(snap.progress).toBe(0);
     expect(snap.message).toMatch(/Too close/);
-    // then a good hold
     for (let t = 500; t <= 2600 && !snap.result; t += 33) snap = g.add(good(t, 0.42 + (t % 66 ? 0.002 : -0.002)));
     expect(snap.result).not.toBeNull();
     expect(snap.result!.calibration.topDistance).toBeCloseTo(0.42, 2);
     expect(snap.message).toBe('Locked: top at 42 cm');
     expect(g.locked).toBe(true);
-    // further samples do not change the lock
     expect(g.add(good(3000, 0.6)).result!.calibration.topDistance).toBeCloseTo(0.42, 2);
   });
 

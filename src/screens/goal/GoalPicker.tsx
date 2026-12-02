@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Card, Icon, ListRow, Text } from '../../ui';
+import { Card, Icon, ListRow, Text, space, radius } from '../../ui';
 import { color } from '../../ui/tokens';
 import { programCards } from '../../ui/models/goal';
 import type { ProgramId } from '../../progress';
@@ -9,7 +9,6 @@ import { GoalBars } from './GoalBars';
 
 const CARDS = programCards();
 
-/** The three program cards and "Set my own number" (frame 2; also the goal sheet's Change program). */
 export function GoalPicker({
   selected,
   onSelect,
@@ -20,9 +19,7 @@ export function GoalPicker({
   selected: ProgramId | null;
   onSelect: (id: ProgramId) => void;
   onCustom: () => void;
-  /** Shown at the right of "Set my own number" when the goal is a custom number. */
   customValue?: number | null;
-  /** Cards inside a sheet use the elevated surface. */
   elevated?: boolean;
 }) {
   return (
@@ -32,7 +29,7 @@ export function GoalPicker({
         return (
           <Card
             key={card.id}
-            padding={16}
+            padding={space.md}
             elevated={elevated}
             selected={on}
             onPress={() => onSelect(card.id)}
@@ -63,12 +60,12 @@ export function GoalPicker({
 }
 
 const styles = StyleSheet.create({
-  card: { marginTop: 12 },
+  card: { marginTop: space.sm },
   clip: { overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.inset },
   grow: { flex: 1, minWidth: 0 },
-  summary: { marginTop: 2 },
-  length: { marginTop: 8 },
-  radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: color.tertiary, alignItems: 'center', justifyContent: 'center' },
+  summary: { marginTop: space.hair },
+  length: { marginTop: space.xs },
+  radio: { width: 24, height: 24, borderRadius: radius.control, borderWidth: 1.5, borderColor: color.tertiary, alignItems: 'center', justifyContent: 'center' },
   radioOn: { backgroundColor: color.label, borderWidth: 0 },
 });

@@ -18,7 +18,7 @@ import {
   subscribeNotificationOptInStorage,
   type BannerDismiss,
 } from '../notifications/prompt';
-import { Button, Card, Icon, Text, color, radius, space } from '../ui';
+import { Button, Card, Icon, Text, color, radius, space, type } from '../ui';
 
 function useNotificationOptIn(justActed: boolean) {
   const { session } = useBackend();
@@ -92,7 +92,6 @@ function useNotificationOptIn(justActed: boolean) {
   return { sheet, banner, action, answered, turnOnSheet, enable, dismissBanner };
 }
 
-/** The sheet after the first create, accept, or join, including an invite-link join (once). */
 export function ChallengeNotifications({ justActed, onConsumed }: { justActed: boolean; onConsumed: () => void }) {
   const insets = useSafeAreaInsets();
   const optIn = useNotificationOptIn(justActed);
@@ -131,7 +130,6 @@ export function ChallengeNotifications({ justActed, onConsumed }: { justActed: b
   );
 }
 
-/** Soft-nudge on Today and on the challenge screen after Not now or an iOS denial. */
 export function NotificationOptInBanner({ style }: { style?: StyleProp<ViewStyle> }) {
   const optIn = useNotificationOptIn(false);
   if (!optIn.banner) return null;
@@ -169,23 +167,23 @@ const styles = StyleSheet.create({
     borderColor: color.separator,
     paddingHorizontal: space.xl,
   },
-  grabber: { width: 36, height: 5, borderRadius: 3, backgroundColor: color.fill.grabber, alignSelf: 'center', marginTop: 6 },
+  grabber: { width: 36, height: 5, borderRadius: radius.grabber, backgroundColor: color.fill.grabber, alignSelf: 'center', marginTop: space.tight },
   tile: {
     width: 64,
     height: 64,
-    borderRadius: 18,
+    borderRadius: radius.bubble,
     backgroundColor: color.elevated,
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'center',
-    marginTop: 28,
+    marginTop: space.section,
   },
-  title: { marginTop: 18 },
-  line: { marginTop: space.xs, lineHeight: 23 },
-  actions: { marginTop: 26 },
-  notNow: { marginTop: 2 },
-  banner: { padding: 12, paddingLeft: 14, paddingRight: 10 },
-  bannerTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  title: { marginTop: space.loose },
+  line: { marginTop: space.xs, lineHeight: type.bodyLoose.lineHeight },
+  actions: { marginTop: space.mid },
+  notNow: { marginTop: space.hair },
+  banner: { padding: space.sm, paddingLeft: space.inset, paddingRight: space.compact },
+  bannerTop: { flexDirection: 'row', alignItems: 'flex-start', gap: space.compact },
   bannerTile: {
     width: 30,
     height: 30,
@@ -193,10 +191,10 @@ const styles = StyleSheet.create({
     backgroundColor: color.elevated,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 1,
+    marginTop: space[1],
   },
   bannerCopy: { flex: 1, minWidth: 0 },
-  bannerTitle: { fontSize: 15, lineHeight: 20 },
-  bannerDismiss: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center', marginTop: -2 },
-  bannerAction: { alignItems: 'flex-end', marginTop: 10, marginLeft: 40 },
+  bannerTitle: { fontSize: type.subhead.fontSize, lineHeight: type.subhead.lineHeight },
+  bannerDismiss: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center', marginTop: -space.hair },
+  bannerAction: { alignItems: 'flex-end', marginTop: space.compact, marginLeft: space.display },
 });

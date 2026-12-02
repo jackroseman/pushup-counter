@@ -1,14 +1,13 @@
 import React from 'react';
 import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 
-import { color } from './tokens';
+import { color, MAX_FONT_SIZE_MULTIPLIER } from './tokens';
 
 export function initialOf(name: string): string {
   const trimmed = name.trim().replace(/^@/, '');
   return trimmed ? [...trimmed][0].toUpperCase() : '?';
 }
 
-/** Initial on a graphite circle; the user's own avatar ("you") is white with a black initial. */
 export function Avatar({
   name,
   size = 34,
@@ -19,7 +18,6 @@ export function Avatar({
   name: string;
   size?: number;
   me?: boolean;
-  /** 2 pt ring in the surface color, for overlapping stacks. */
   ringColor?: string;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -33,14 +31,19 @@ export function Avatar({
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <Text style={[styles.initial, { fontSize: Math.round(size * 0.4), color: me ? color.bg : color.label }]}>{initialOf(name)}</Text>
+      <Text
+        allowFontScaling={false}
+        maxFontSizeMultiplier={MAX_FONT_SIZE_MULTIPLIER}
+        style={[styles.initial, { fontSize: Math.round(size * 0.4), color: me ? color.bg : color.label }]}
+      >
+        {initialOf(name)}
+      </Text>
     </View>
   );
   if (!ringColor) return circle;
   return <View style={[{ borderWidth: 2, borderColor: ringColor, borderRadius: size / 2 + 2 }, style]}>{circle}</View>;
 }
 
-/** Overlapping avatars (Today league card, Compete sign-in). */
 export function AvatarStack({
   people,
   size = 28,

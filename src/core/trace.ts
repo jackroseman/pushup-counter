@@ -6,9 +6,7 @@
 export type TracePoint = [number, number | null];
 
 export interface TraceRecorderOptions {
-  /** Bucket size in ms (100 ms = 10 Hz). */
   bucketMs: number;
-  /** When exceeded, the trace is halved in resolution so very long sets stay small. */
   maxPoints: number;
 }
 
@@ -16,7 +14,6 @@ export const DEFAULT_TRACE_OPTIONS: TraceRecorderOptions = { bucketMs: 100, maxP
 
 const round4 = (v: number) => Math.round(v * 10000) / 10000;
 
-/** Downsamples ~30 Hz face-distance samples into fixed-size buckets (mean of tracked samples). */
 export class TraceRecorder {
   private recorded: TracePoint[] = [];
   private bucketMs: number;
@@ -56,10 +53,6 @@ export class TraceRecorder {
     }
   }
 
-  /**
-   * Face samples received per second between the set start and endAt (tracked and untracked).
-   * Null when there is too little to measure.
-   */
   sampleHz(endAt: number): number | null {
     const seconds = (endAt - this.startAt) / 1000;
     if (!(seconds >= 1) || this.samples === 0) return null;
@@ -72,7 +65,6 @@ export class TraceRecorder {
     return [...this.recorded, [this.bucket * this.bucketMs, this.n ? round4(this.sum / this.n) : null]];
   }
 
-  /** Returns the trace so far (including the open bucket). */
   finish(): TracePoint[] {
     this.flush();
     return this.recorded.slice();
@@ -87,7 +79,6 @@ export class TraceRecorder {
     if (this.recorded.length > this.options.maxPoints) this.decimate();
   }
 
-  /** Writes null for each untracked bucket between the last point and the bucket holding t. */
   private fillGap(t: number): void {
     for (;;) {
       const last = this.recorded[this.recorded.length - 1];

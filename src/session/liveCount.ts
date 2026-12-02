@@ -1,12 +1,9 @@
 import { countOf, judgeRecord, type Rep, type RepQuality, type RepVerdict, type TracePoint } from '../core';
 
-/** SessionRecord.version for sets recorded now: depth counting with timing and a trace. */
 export const RECORD_VERSION = 2;
 
 export interface LiveCount {
-  /** Reps that count so far. */
   count: number;
-  /** The verdict for the rep that just completed. */
   latest: RepVerdict | null;
   /** The pill under the counter: the grade of a rep that counted, or Shallow; null keeps the last one. */
   shown: RepQuality | null;

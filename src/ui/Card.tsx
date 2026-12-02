@@ -3,7 +3,6 @@ import { Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native'
 
 import { color, radius, space } from './tokens';
 
-/** Surface card: #111113, 16 pt corners, 1 pt separator border. `elevated` for cards inside sheets. */
 export function Card({
   children,
   padding = space.md,
@@ -16,7 +15,6 @@ export function Card({
   children: React.ReactNode;
   padding?: number;
   elevated?: boolean;
-  /** 1.5 pt white border (picked option). */
   selected?: boolean;
   onPress?: () => void;
   accessibilityLabel?: string;

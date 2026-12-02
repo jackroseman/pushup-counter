@@ -2,9 +2,8 @@ import React from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 
 import { NOTIFICATION_PROMPT_COPY } from '../notifications/prompt';
-import { Button, ICON_ROW_INSET, ListGroup, ListRow, SectionHeader, Text, color, gutter } from '../ui';
+import { Button, ICON_ROW_INSET, ListGroup, ListRow, SectionHeader, Text, color, gutter, space } from '../ui';
 
-/** Friend pings, signed in only (no mockup spot; kept under Notifications). Toggles save at once. */
 export interface SettingsPings {
   passPing: boolean;
   onPassPing: (value: boolean) => void;
@@ -13,10 +12,8 @@ export interface SettingsPings {
 }
 
 export interface SettingsAccount {
-  /** `@sunny`, `Not set` while there is no username, or empty while it loads. */
   profileValue: string;
   onProfile: () => void;
-  /** Opens your invite link sheet; absent until there is a username. */
   onInviteLink?: () => void;
   backupValue: string;
   onBackup: () => void;
@@ -41,7 +38,6 @@ export function SettingsScreen({
   onQuietHours,
   pings,
   account,
-  signIn,
   message,
   version,
 }: {
@@ -52,17 +48,12 @@ export function SettingsScreen({
   onCountOutLoud: (value: boolean) => void;
   notificationsValue: string;
   onNotifications: () => void;
-  /** `6:00 PM`, or `Off`. */
   reminderValue: string;
   onReminder: () => void;
   quietHoursValue: string;
   onQuietHours: () => void;
-  /** Signed in: Pass ping and Sunday recap. */
   pings: SettingsPings | null;
-  /** Signed in. */
   account: SettingsAccount | null;
-  /** Signed out and Sign in with Apple is available. */
-  signIn: (() => void) | null;
   message: string | null;
   version: string | null;
 }) {
@@ -131,13 +122,6 @@ export function SettingsScreen({
             <ListRow title="Delete account" destructive onPress={account.onDelete} />
           </ListGroup>
         </>
-      ) : signIn ? (
-        <>
-          <SectionHeader title="Account" />
-          <ListGroup inset={ICON_ROW_INSET}>
-            <ListRow icon="person" title="Sign in" subtitle="Save your sets and compete with friends" chevron onPress={signIn} />
-          </ListGroup>
-        </>
       ) : null}
 
       {message ? (
@@ -156,8 +140,8 @@ export function SettingsScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.bg },
-  content: { paddingHorizontal: gutter, paddingBottom: 32 },
-  actions: { marginTop: 20 },
-  message: { marginTop: 12, marginHorizontal: 4 },
-  version: { marginTop: 24 },
+  content: { paddingHorizontal: gutter, paddingBottom: space.xxl },
+  actions: { marginTop: space.lg },
+  message: { marginTop: space.sm, marginHorizontal: space.xxs },
+  version: { marginTop: space.xl },
 });

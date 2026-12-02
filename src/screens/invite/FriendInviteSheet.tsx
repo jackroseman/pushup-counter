@@ -1,10 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import * as AppleAuthentication from 'expo-apple-authentication';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { isAppleSignInAvailable } from '../../backend/auth';
-import { Avatar, Button, Icon, Text, color, gutter, space } from '../../ui';
+import { Avatar, Button, Icon, Text, color, gutter, space, type, radius } from '../../ui';
 
 export type FriendInviteState =
   | { kind: 'loading' }
@@ -13,8 +11,6 @@ export type FriendInviteState =
   | { kind: 'already'; name: string }
   | { kind: 'own'; name: string }
   | { kind: 'invalid' }
-  | { kind: 'signedOut'; name: string; error?: string | null }
-  | { kind: 'needsUsername'; name: string }
   | { kind: 'error'; message: string };
 
 export type FriendInviteActions = {
@@ -22,14 +18,10 @@ export type FriendInviteActions = {
   onChallenge: () => void;
   onShare: () => void;
   onSearch: () => void;
-  onSignIn: () => void;
-  onPickUsername: () => void;
   onRetry: () => void;
-  /** Not now / Done. */
   onClose: () => void;
 };
 
-/** A friend's invite link opened in the app (invite frames b1–b6). */
 export function FriendInviteSheet({ state, ...a }: { state: FriendInviteState } & FriendInviteActions) {
   const { bottom } = useSafeAreaInsets();
   return (
@@ -139,24 +131,6 @@ function Body({ state, ...a }: { state: FriendInviteState } & FriendInviteAction
           />
         </>
       );
-    case 'signedOut':
-      return (
-        <>
-          <Head art={<Avatar name={state.name} size={76} />} title={`${state.name} invited you`} sub={`Sign in to add ${state.name} as a friend.`} subLarge />
-          {state.error ? <ErrorLine text={state.error} /> : null}
-          <Actions primary={<AppleButton onPress={a.onSignIn} />} secondary={{ title: 'Not now', onPress: a.onClose }} />
-        </>
-      );
-    case 'needsUsername':
-      return (
-        <>
-          <Head art={<Avatar name={state.name} size={76} />} title={`${state.name} invited you`} sub={`Pick a username to add ${state.name} as a friend.`} subLarge />
-          <Actions
-            primary={<Button title="Pick a username" onPress={a.onPickUsername} style={styles.primaryTight} />}
-            secondary={{ title: 'Not now', onPress: a.onClose }}
-          />
-        </>
-      );
     case 'error':
       return (
         <>
@@ -187,55 +161,30 @@ function ErrorLine({ text }: { text: string }) {
   );
 }
 
-function AppleButton({ onPress }: { onPress: () => void }) {
-  const [available, setAvailable] = useState(false);
-  useEffect(() => {
-    isAppleSignInAvailable().then(setAvailable);
-  }, []);
-  if (!available) {
-    return (
-      <Text variant="subhead" tone="secondary" align="center" style={styles.unavailable}>
-        Sign in with Apple isn't available here.
-      </Text>
-    );
-  }
-  return (
-    <AppleAuthentication.AppleAuthenticationButton
-      buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
-      buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
-      cornerRadius={28}
-      style={styles.apple}
-      onPress={onPress}
-    />
-  );
-}
-
 const styles = StyleSheet.create({
-  root: { backgroundColor: color.surface, paddingHorizontal: gutter, paddingTop: 33 },
-  loading: { marginVertical: 80 },
+  root: { backgroundColor: color.surface, paddingHorizontal: gutter, paddingTop: space[33] },
+  loading: { marginVertical: space[80] },
   art: { alignItems: 'center' },
-  title: { marginTop: 18 },
-  sub: { marginTop: 4 },
-  subLarge: { marginTop: 6, fontSize: 16, lineHeight: 22 },
+  title: { marginTop: space.loose },
+  sub: { marginTop: space.xxs },
+  subLarge: { marginTop: space.tight, fontSize: type.calloutList.fontSize, lineHeight: type.body.lineHeight },
   actions: { marginTop: 0 },
-  primary: { marginTop: 28 },
-  primaryTight: { marginTop: 26 },
-  plain: { marginTop: 4 },
+  primary: { marginTop: space.section },
+  primaryTight: { marginTop: space.mid },
+  plain: { marginTop: space.xxs },
   badge: {
     position: 'absolute',
     right: -4,
     bottom: -4,
     width: 30,
     height: 30,
-    borderRadius: 15,
+    borderRadius: radius.pill,
     backgroundColor: color.signal,
     borderWidth: 3,
     borderColor: color.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  linkTile: { width: 76, height: 76, borderRadius: 38, backgroundColor: color.elevated, alignItems: 'center', justifyContent: 'center' },
-  apple: { height: 56, alignSelf: 'stretch', marginTop: 26 },
-  unavailable: { marginTop: 26 },
-  error: { marginTop: 12 },
+  linkTile: { width: 76, height: 76, borderRadius: radius.well, backgroundColor: color.elevated, alignItems: 'center', justifyContent: 'center' },
+  error: { marginTop: space.sm },
 });

@@ -17,7 +17,6 @@
 export interface GravitySample {
   /** ms (Date.now() base) */
   t: number;
-  /** Gravity in g, device frame (+z out of the screen). */
   x: number;
   y: number;
   z: number;
@@ -28,7 +27,6 @@ export interface TiltOptions {
   readyHoldMs: number;
   tripMinDeg: number;
   tripHoldMs: number;
-  /** A gap without samples longer than this restarts both holds (ms). */
   maxGapMs: number;
 }
 
@@ -40,12 +38,10 @@ export const DEFAULT_TILT_OPTIONS: TiltOptions = {
   maxGapMs: 500,
 };
 
-/** Sample rate asked of the native module (Hz). */
 export const GRAVITY_HZ = 50;
 
 const DEG = 180 / Math.PI;
 
-/** Tilt from flat, screen up, in degrees (0..180). Null for an unusable sample. */
 export function tiltDegrees(g: { x: number; y: number; z: number }): number | null {
   if (![g.x, g.y, g.z].every(Number.isFinite)) return null;
   const norm = Math.sqrt(g.x * g.x + g.y * g.y + g.z * g.z);
@@ -54,19 +50,12 @@ export function tiltDegrees(g: { x: number; y: number; z: number }): number | nu
 }
 
 export interface TiltSnapshot {
-  /** Latest tilt (degrees), null before the first usable sample. */
   tiltDeg: number | null;
-  /** Screen faces up (tilt under 90°). */
   screenUp: boolean;
-  /** Within the ready threshold right now. */
   flat: boolean;
-  /** 0..1 progress of the ready hold. */
   readyProgress: number;
-  /** Held flat long enough. Latched until reset(). */
   ready: boolean;
-  /** Tilted past the trip threshold long enough. Latched until reset(). */
   tripped: boolean;
-  /** Level bubble offset for the UI, -1..1 on each axis (gravity x / y). */
   bubbleX: number;
   bubbleY: number;
 }
@@ -87,7 +76,6 @@ export class TiltMonitor {
     return this.snap;
   }
 
-  /** Clears both holds and both latches (e.g. when the user is asked to place the phone again). */
   reset(): void {
     this.lastT = null;
     this.flatSince = null;

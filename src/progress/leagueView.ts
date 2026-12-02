@@ -1,21 +1,8 @@
-import type { LeagueBoard, LeagueImprovementRow, LeagueTotalRow } from '../backend/leagueClient';
+import type { LeagueBoard, LeagueTotalRow } from '../backend/leagueClient';
 import { personName } from '../battles/model';
-
-/**
- * League segment of Compete (frames 18, 19, E8, E9), as pure rules.
- * Numbers and ranks come from the server (`my_league`); nothing here recomputes them.
- */
-
-export type LeagueMode = 'total' | 'improvement';
-
-export const LEAGUE_MODE_LABEL: Record<LeagueMode, string> = {
-  total: 'Total',
-  improvement: 'Improvement',
-};
 
 export interface LeaguePerson {
   userId: string;
-  /** Display name (never "You"; the view swaps that in for `me`). */
   name: string;
   score: number;
   rank: number;
@@ -23,9 +10,7 @@ export interface LeaguePerson {
 }
 
 export type LeagueView =
-  /** Only the user on the board (frame 19). */
   | { kind: 'empty' }
-  /** Friends, but nobody has a rep this week (E8): everyone at 0, user first. */
   | { kind: 'newWeek'; header: string; people: LeaguePerson[] }
   /** Others are on the board, the user is at 0 (E9): ranked list without the user, user pinned below. */
   | {
@@ -46,11 +31,6 @@ export type LeagueView =
       line: string;
     };
 
-type Row = LeagueTotalRow | LeagueImprovementRow;
-
-const scoreOf = (mode: LeagueMode, row: Row) => (mode === 'total' ? row.reps : (row as LeagueImprovementRow).points);
-
-/** 1st, 2nd, 3rd, 4th … 11th, 12th, 13th … 21st. */
 export function ordinal(n: number): string {
   const tens = n % 100;
   if (tens >= 11 && tens <= 13) return `${n}th`;
@@ -66,7 +46,6 @@ export function ordinal(n: number): string {
   }
 }
 
-/** Offset of `timeZone` from UTC at `ms`, in ms (local wall clock minus UTC). */
 function zoneOffset(ms: number, timeZone: string): number {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone,
@@ -83,7 +62,6 @@ function zoneOffset(ms: number, timeZone: string): number {
   return wall - (ms - (ms % 1000));
 }
 
-/** Midnight at the start of `isoDate` in `timeZone`, as epoch ms. */
 export function zonedMidnight(isoDate: string, timeZone: string): number {
   const [y, m, d] = isoDate.split('-').map(Number);
   const utc = Date.UTC(y, m - 1, d);
@@ -93,7 +71,6 @@ export function zonedMidnight(isoDate: string, timeZone: string): number {
   return guess;
 }
 
-/** "4d 7h", "7h 12m", "12m". Whole units only, rounded down. */
 export function formatEndsIn(msLeft: number): string {
   const minutes = Math.max(0, Math.floor(msLeft / 60_000));
   const days = Math.floor(minutes / 1440);
@@ -120,7 +97,6 @@ export function leagueHeader(board: Pick<LeagueBoard, 'weekEnd' | 'timeZone'>, n
   return `${lead} · ends in ${formatEndsIn(end - now)}`;
 }
 
-/** True when nobody on the board has a rep this week. */
 export function isNewWeek(board: Pick<LeagueBoard, 'total'>): boolean {
   return board.total.every((row) => row.reps === 0);
 }
@@ -128,42 +104,37 @@ export function isNewWeek(board: Pick<LeagueBoard, 'total'>): boolean {
 const byName = (a: LeaguePerson, b: LeaguePerson) =>
   a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }) || a.userId.localeCompare(b.userId);
 
-/** Server rank, then score, then name: ties always land in the same order. */
 const byRank = (a: LeaguePerson, b: LeaguePerson) => a.rank - b.rank || b.score - a.score || byName(a, b);
 
-/** "45 more to pass Jack" needs the closest person ahead: lowest score above the user's. */
 function nextAhead(people: readonly LeaguePerson[], me: LeaguePerson): LeaguePerson | null {
   const ahead = people.filter((p) => !p.me && p.score > me.score);
   if (ahead.length === 0) return null;
   return ahead.reduce((best, p) => (p.score < best.score || (p.score === best.score && byRank(p, best) > 0) ? p : best));
 }
 
-/** Pass someone = one more than they have. */
 export const toPass = (me: number, them: number) => them - me + 1;
 
-export function leagueView(input: { board: LeagueBoard; meId: string | null; mode: LeagueMode; now: number }): LeagueView {
-  const { board, meId, mode, now } = input;
+export function leagueView(input: { board: LeagueBoard; meId: string | null; now: number }): LeagueView {
+  const { board, meId, now } = input;
   if (board.total.length <= 1) return { kind: 'empty' };
   const newWeek = isNewWeek(board);
   const header = leagueHeader(board, newWeek, now);
-  const toPerson = (row: Row): LeaguePerson => ({
+  const toPerson = (row: LeagueTotalRow): LeaguePerson => ({
     userId: row.userId,
     name: personName(row),
-    score: newWeek ? 0 : scoreOf(mode, row),
+    score: newWeek ? 0 : row.reps,
     rank: row.rank,
     me: row.userId === meId,
   });
 
   if (newWeek) {
-    // Everyone from the total board (it lists every friend), the user first, then by name.
     const people = board.total.map(toPerson);
     const mine = people.filter((p) => p.me);
     const others = people.filter((p) => !p.me).sort(byName);
     return { kind: 'newWeek', header, people: [...mine, ...others] };
   }
 
-  const rows: Row[] = mode === 'total' ? board.total : board.improvement;
-  const people = rows.map(toPerson).sort(byRank);
+  const people = board.total.map(toPerson).sort(byRank);
   const me = people.find((p) => p.me) ?? null;
   const myReps = board.total.find((row) => row.userId === meId)?.reps ?? 0;
 
@@ -208,10 +179,8 @@ export function leagueView(input: { board: LeagueBoard; meId: string | null; mod
   };
 }
 
-/** The crown sits on first place, once someone has scored. */
 export const hasCrown = (p: LeaguePerson) => p.rank === 1 && p.score > 0;
 
-/** Copy for the league's (i) sheet. Two plain lines; no formulas, weights or thresholds. */
 export const LEAGUE_INFO = {
   title: 'How the league works',
   lines: [

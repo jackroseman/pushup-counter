@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { DayGroup, RangeChart, SetRange, groupByDay, rangeChart } from '../progress/allSets';
 import type { ServerCounts } from '../progress/counted';
 import { SessionRecord } from '../storage/history';
-import { Card, EmptyState, Icon, ListGroup, Pill, SectionHeader, Segmented, Text, color, gutter } from '../ui';
+import { Card, EmptyState, Icon, ListGroup, Pill, SectionHeader, Segmented, Text, color, gutter, space, radius } from '../ui';
 
 const RANGES = [
   { key: 'week', label: 'Week' },
@@ -24,7 +24,7 @@ function Bars({ chart }: { chart: RangeChart }) {
         const fill = b.value === 0 ? color.graphite : b.state === 'current' ? color.label : color.tertiary;
         return (
           <View key={b.key} style={styles.barCol}>
-            <View style={{ height: h, alignSelf: 'stretch', borderRadius: 3, backgroundColor: fill }} />
+            <View style={{ height: h, alignSelf: 'stretch', borderRadius: radius.grabber, backgroundColor: fill }} />
             <Text variant="caption" style={styles.barLabel} numberOfLines={1}>
               {b.label || ' '}
             </Text>
@@ -63,7 +63,6 @@ function Day({ group, onOpen }: { group: DayGroup<SessionRecord>; onOpen: (r: Se
   );
 }
 
-/** All sets (frame 15, E7): Week / Month / Year totals and every set by day. */
 export function AllSetsScreen({
   records,
   now,
@@ -72,11 +71,9 @@ export function AllSetsScreen({
   onOpen,
   onStart,
 }: {
-  /** Null while loading. */
   records: SessionRecord[] | null;
   now: number;
   timeZone: string;
-  /** The server's counted reps for the sets it has; the rest use the phone's count. */
   server?: ServerCounts | null;
   onOpen: (r: SessionRecord) => void;
   onStart: () => void;
@@ -121,14 +118,14 @@ export function AllSetsScreen({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: color.bg, paddingHorizontal: gutter },
-  scroll: { paddingBottom: 32 },
-  segmented: { marginTop: 10 },
-  chartCard: { marginTop: 12 },
+  scroll: { paddingBottom: space.xxl },
+  segmented: { marginTop: space.compact },
+  chartCard: { marginTop: space.sm },
   chartHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  bars: { flexDirection: 'row', alignItems: 'flex-end', height: BAR_H + 20, marginTop: 12 },
-  barCol: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 6 },
+  bars: { flexDirection: 'row', alignItems: 'flex-end', height: BAR_H + 20, marginTop: space.sm },
+  barCol: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: space.tight },
   barLabel: { height: 16 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 16 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48, paddingHorizontal: space.md },
   pressed: { backgroundColor: color.fill.pressed },
   reps: { width: 40 },
   time: { flex: 1 },

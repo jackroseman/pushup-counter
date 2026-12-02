@@ -2,12 +2,9 @@ import { median } from './scoring';
 import { Calibration } from './types';
 
 export interface CalibrationOptions {
-  /** Minimum tracked samples needed (at ~30 Hz, 2 s gives ~60). */
   minSamples: number;
-  /** Plausible top distance range in meters. */
   minDistance: number;
   maxDistance: number;
-  /** Max median absolute deviation (meters); more means the user was moving. */
   maxSpread: number;
 }
 
@@ -22,7 +19,6 @@ export type CalibrationResult =
   | { ok: true; calibration: Calibration; samples: number }
   | { ok: false; reason: 'not-enough-samples' | 'out-of-range' | 'too-much-movement'; samples: number };
 
-/** Collects tracked face distances while the user holds the top (arms extended) position. */
 export class Calibrator {
   private samples: number[] = [];
 

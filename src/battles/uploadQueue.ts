@@ -23,7 +23,6 @@ export interface FailedBattleSet extends QueuedBattleSet {
 
 export interface BattleQueueState {
   pending: QueuedBattleSet[];
-  /** Rejected by the server for good (e.g. deadline passed); kept so the app can say why. */
   failed: FailedBattleSet[];
 }
 
@@ -60,7 +59,6 @@ export async function loadBattleQueue(kv: KeyValueStore): Promise<BattleQueueSta
 
 const save = (kv: KeyValueStore, s: BattleQueueState) => kv.setItem(BATTLE_QUEUE_KEY, JSON.stringify(s));
 
-/** Adds a set (replacing a queued copy with the same set id). */
 export async function enqueueBattleSet(kv: KeyValueStore, challengeId: string, payload: Record<string, unknown>, now = Date.now()) {
   const s = await loadBattleQueue(kv);
   const id = payload.id;

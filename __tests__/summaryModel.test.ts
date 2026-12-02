@@ -1,4 +1,5 @@
 import { depthCaption, formSplit, paceLine, paceSeries, paceText, setClock, setDetails, streakDays, summaryBadge, todayCard } from '../src/progress/summaryModel';
+import { repNumber } from '../src/core';
 import { presentToday } from '../src/progress';
 import type { Rep } from '../src/core';
 import type { SessionRecord } from '../src/storage/history';
@@ -7,7 +8,7 @@ const today = (reps: number, target: number | null, streak = 0, rest = false) =>
   presentToday({ reps, target, rest, currentStreak: streak, travelLine: null });
 
 function rep(index: number, t: number, quality: Rep['quality'], depthRatio: number): Rep {
-  return { index, timestamp: t, quality, bottomDistance: 0.12, topDistance: 0.42, rangeOfMotion: 0.3, depthRatio, faceLostAtBottom: false } as unknown as Rep;
+  return { index: repNumber(index), timestamp: t, quality, bottomDistance: 0.12, topDistance: 0.42, rangeOfMotion: 0.3, depthRatio, faceLostAtBottom: false };
 }
 
 describe('summary model', () => {

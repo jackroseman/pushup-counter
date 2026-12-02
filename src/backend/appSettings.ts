@@ -1,5 +1,3 @@
-import { DEFAULT_LEAGUE_WEIGHTS, parseLeagueWeights, type LeagueWeights } from '../progress/league';
-
 /**
  * Server-tunable product defaults. The source of truth is the `public.app_settings` table
  * (supabase/migrations/*_battles_initial.sql); these values mirror its seed and are used
@@ -12,19 +10,9 @@ export interface FormScoreWeights {
 }
 
 export type FriendsVisibility = 'battle_results_only' | 'league_and_challenge_results';
-export type SoloAccountMode = 'anonymous_optional_sign_in';
-
-export interface SignInPromptSettings {
-  enabled: boolean;
-  /** Show the prompt once the user has saved at least this many solo sets. */
-  afterSets: number;
-  /** After "Not now", wait this many days before asking again. */
-  snoozeDays: number;
-}
 
 export interface InviteLinkSettings {
   scheme: string;
-  /** Universal-link base (e.g. https://example.vercel.app); null until the web page exists. */
   webBaseUrl: string | null;
 }
 
@@ -36,15 +24,11 @@ export interface AsyncBattleDefaults {
   timedDurationsS: number[];
   attemptsAllowed: number;
   linkMaxUses: number;
-  /** Max-reps battle sets end after this long without a rep... */
-  maxRepsIdleEndS: number;
-  /** ...or at this total length. */
   maxRepsCapS: number;
-  /** A solo set can be used as the creator's attempt only if it ended within this many seconds. */
   claimSetMaxAgeS: number;
-  /** Default multi-day window, and the windows the creator can pick (each 1–14 days). */
   multiDayWindowDays: number;
   multiDayWindowOptionsDays: number[];
+  inviteAcceptDays: number;
 }
 
 export interface NotificationSettings {
@@ -71,15 +55,12 @@ export interface AppSettings {
   asyncMaxParticipants: number;
   liveMaxParticipants: number;
   friendsVisibility: FriendsVisibility;
-  /** Seconds after a recorded week ends during which a set can still join that week's league. */
   uploadGraceS: number;
-  leagueWeights: LeagueWeights;
-  soloAccountMode: SoloAccountMode;
-  signInPrompt: SignInPromptSettings;
   inviteLinks: InviteLinkSettings;
   asyncBattleDefaults: AsyncBattleDefaults;
+  setIdleWarnAfterS: number;
+  setIdleCountdownS: number;
   notifications: NotificationSettings;
-  /** Longest custom Most-reps or Team window, in days. */
   challengeCustomMaxDays: number;
   streakLengths: StreakLengths;
   teamTargets: TeamTargets;
@@ -91,10 +72,9 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   liveMaxParticipants: 2,
   friendsVisibility: 'league_and_challenge_results',
   uploadGraceS: 900,
-  leagueWeights: DEFAULT_LEAGUE_WEIGHTS,
-  soloAccountMode: 'anonymous_optional_sign_in',
-  signInPrompt: { enabled: true, afterSets: 3, snoozeDays: 14 },
   inviteLinks: { scheme: 'pushupcounter', webBaseUrl: null },
+  setIdleWarnAfterS: 3,
+  setIdleCountdownS: 5,
   asyncBattleDefaults: {
     deadlineHours: 24,
     deadlineOptionsHours: [24, 72, 168],
@@ -103,11 +83,11 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
     timedDurationsS: [60, 120],
     attemptsAllowed: 1,
     linkMaxUses: 7,
-    maxRepsIdleEndS: 15,
     maxRepsCapS: 600,
     claimSetMaxAgeS: 1800,
     multiDayWindowDays: 7,
     multiDayWindowOptionsDays: [1, 7, 14],
+    inviteAcceptDays: 3,
   },
   notifications: { reminderHoursBefore: 2, reminderAtHalfTime: true },
   challengeCustomMaxDays: 92,
@@ -148,9 +128,9 @@ export function parseAsyncBattleDefaults(v: unknown, fallback = DEFAULT_APP_SETT
     timedDurationsS: intList(v.timed_durations_s, 10, 3600) ?? fallback.timedDurationsS,
     attemptsAllowed: int(v.attempts_allowed, 1, 10) ?? fallback.attemptsAllowed,
     linkMaxUses: int(v.link_max_uses, 1, 50) ?? fallback.linkMaxUses,
-    maxRepsIdleEndS: int(v.max_reps_idle_end_s, 5, 120) ?? fallback.maxRepsIdleEndS,
     maxRepsCapS: int(v.max_reps_cap_s, 30, 7200) ?? fallback.maxRepsCapS,
     claimSetMaxAgeS: int(v.claim_set_max_age_s, 60, 86400) ?? fallback.claimSetMaxAgeS,
+    inviteAcceptDays: int(v.invite_accept_days, 1, 30) ?? fallback.inviteAcceptDays,
     ...multiDayWindow(v, fallback),
   };
 }
@@ -225,20 +205,10 @@ export function parseAppSettings(rows: readonly AppSettingRow[] | null | undefin
       case 'upload_grace_s':
         s.uploadGraceS = int(value, 0, 86400) ?? s.uploadGraceS;
         break;
+      // leftover keys; ignored, no migration
       case 'league_improvement_weights':
-        s.leagueWeights = parseLeagueWeights(value);
-        break;
       case 'solo_account_mode':
-        if (value === 'anonymous_optional_sign_in') s.soloAccountMode = value;
-        break;
       case 'sign_in_prompt':
-        if (isObj(value)) {
-          s.signInPrompt = {
-            enabled: typeof value.enabled === 'boolean' ? value.enabled : s.signInPrompt.enabled,
-            afterSets: int(value.after_sets, 0, 1000) ?? s.signInPrompt.afterSets,
-            snoozeDays: int(value.snooze_days, 0, 365) ?? s.signInPrompt.snoozeDays,
-          };
-        }
         break;
       case 'invite_links':
         if (isObj(value)) {
@@ -253,6 +223,12 @@ export function parseAppSettings(rows: readonly AppSettingRow[] | null | undefin
         break;
       case 'async_battle_defaults':
         s.asyncBattleDefaults = parseAsyncBattleDefaults(value);
+        break;
+      case 'set_idle_warn_after_s':
+        s.setIdleWarnAfterS = int(value, 1, 60) ?? s.setIdleWarnAfterS;
+        break;
+      case 'set_idle_countdown_s':
+        s.setIdleCountdownS = int(value, 1, 60) ?? s.setIdleCountdownS;
         break;
       case 'notifications':
         if (isObj(value)) {
@@ -277,7 +253,6 @@ export function parseAppSettings(rows: readonly AppSettingRow[] | null | undefin
   return s;
 }
 
-/** Minimal shape of the Supabase query we need (keeps this module free of native imports). */
 export interface SettingsSource {
   from(table: 'app_settings'): {
     select(columns: string): PromiseLike<{ data: AppSettingRow[] | null; error: unknown }>;

@@ -1,4 +1,3 @@
-/** Supabase calls for friends and battles (thin wrappers around the phase-3 RPCs). */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ChallengeRecordPeriod, MyChallengeRecord, OpenChallenge } from './openChallenges';
 import type { RematchDefaults } from './newChallenge';
@@ -90,7 +89,6 @@ export const api = {
   friendRecord: (c: SupabaseClient, userId: string, from?: string, to?: string) =>
     rpc<FriendRecord>(c, 'friend_challenge_record', { p_user: userId, p_from: from ?? null, p_to: to ?? null }),
 
-  /** Ask the notify function to send queued pushes now (cron does it within a minute anyway). */
   kickNotify(c: SupabaseClient): void {
     c.functions.invoke('notify', { body: { drain: true } }).catch(() => {});
   },
@@ -107,7 +105,6 @@ export const api = {
         const body = await (ctx as Response).json();
         if (body?.error) message = String(body.error);
       } catch {
-        // not JSON
       }
     }
     return { ok: false, status, error: message };

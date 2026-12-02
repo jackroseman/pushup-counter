@@ -7,7 +7,6 @@ export function clamp01(value: number): number {
   return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
 }
 
-/** Thin progress bar: white fill on graphite (6 pt). Goal done uses signal on signalSoft. */
 export function ProgressBar({
   progress,
   fill = color.label,

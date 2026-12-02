@@ -4,7 +4,6 @@ import { StyleProp, ViewStyle } from 'react-native';
 import type { ChallengeRecordPeriod } from '../battles/openChallenges';
 import { MenuPicker } from '../ui/MenuPicker';
 
-/** Period control for You > Challenges and the friend page. Options and ranges come from the RPC. */
 export function PeriodPicker({
   periods,
   selected,

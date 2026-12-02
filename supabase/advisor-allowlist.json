@@ -1,0 +1,79 @@
+{
+  "failOn": ["WARN", "ERROR"],
+  "schemas": ["public", "private"],
+  "allow": [
+    {
+      "name": "auth_leaked_password_protection",
+      "reason": "Email (email/password) is already disabled on staging and production. The auth_leaked_password_protection WARN is still present on both projects. Keep this entry until leaked-password protection is turned on or the warning clears. This PR does not change Auth settings."
+    },
+    {
+      "name": "anon_security_definer_function_executable",
+      "schema": "public",
+      "entities": ["invite_preview", "friend_invite_preview"],
+      "reason": "Invite links show a preview before sign-in."
+    },
+    {
+      "name": "authenticated_security_definer_function_executable",
+      "schema": "public",
+      "entities": [
+        "block_user",
+        "cancel_challenge",
+        "delete_my_account",
+        "enroll_goal",
+        "ensure_detector_config",
+        "friend_invite_preview",
+        "invite_preview",
+        "my_friend_invite",
+        "my_league",
+        "my_recap_ranks",
+        "redeem_friend_invite",
+        "redeem_invite",
+        "register_push_token",
+        "remove_friend",
+        "reset_friend_invite",
+        "respond_friend_request",
+        "search_users",
+        "send_friend_request",
+        "unblock_user"
+      ],
+      "reason": "Business logic lives in these SECURITY DEFINER RPCs. Each one checks the caller, except ensure_detector_config which now requires sign-in and a published config."
+    },
+    {
+      "name": "rls_enabled_no_policy",
+      "level": "INFO",
+      "schema": "private",
+      "entities": ["friend_invite_redemptions", "notification_outbox", "server_config"],
+      "reason": "Internal tables: RLS on, no policies, privileges revoked from anon and authenticated. Documented, not a failure."
+    },
+    {
+      "name": "rls_enabled_no_policy",
+      "level": "INFO",
+      "schema": "public",
+      "entities": ["friend_invite_links"],
+      "reason": "Reached only through invite functions; table privileges are revoked from anon and authenticated."
+    },
+    {
+      "name": "unused_index",
+      "level": "INFO",
+      "reason": "Traffic-dependent. Production and staging lists differ. Leave the indexes and do not fail CI on this lint."
+    }
+  ],
+  "authenticatedPrivateExecute": [
+    "are_friends",
+    "can_join_challenge_channel",
+    "challenge_rows",
+    "challenge_title",
+    "counted_reps",
+    "is_challenge_member",
+    "me",
+    "person_label",
+    "queue_set_submitted",
+    "standings_best_set",
+    "standings_one",
+    "standings_streak",
+    "standings_team",
+    "standings_total",
+    "today_streak_reps",
+    "upload_grace_s"
+  ]
+}

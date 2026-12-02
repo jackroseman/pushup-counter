@@ -12,7 +12,9 @@ import { FriendScreen, type FriendMenuItem } from '../../screens/compete/FriendS
 import { useBackend } from '../../backend/BackendProvider';
 import { useAppState } from '../appState';
 import { Frame } from '../frame';
-import { gate, openGoal } from './gate';
+import { openGoal } from './gate';
+import { holdChallengeInvite } from './OnboardingRoutes';
+import { formatOpponentNames } from '../../battles/openChallenges';
 import type { Props } from '../types';
 
 function showMenu(items: { label: string; destructive?: boolean; onPress: () => void }[]) {
@@ -69,8 +71,9 @@ export function BattleRoute({ navigation, route }: Props<'Battle'>) {
                 battleId: b.id,
                 format: b.durationS ? 'timed' : 'max_reps',
                 durationS: b.durationS,
-                idleEndS: d.maxRepsIdleEndS,
                 capS: d.maxRepsCapS,
+                pendingAcceptance: !!b.pendingAcceptance,
+                opponentLine: formatOpponentNames(b.opponents ?? []) || undefined,
               },
             })
           }
@@ -168,14 +171,20 @@ export function FriendRoute({ navigation, route }: Props<'Friend'>) {
 export function InviteRoute({ navigation, route }: Props<'Invite'>) {
   const { enrollments } = useAppState();
   useLayoutEffect(() => navigation.setOptions({ title: 'Invite' }), [navigation]);
+  useEffect(() => {
+    holdChallengeInvite(route.params.token);
+  }, [route.params.token]);
   return (
     <Frame kind="header">
       <LinkInviteScreen
-        {...gate(navigation)}
         token={route.params.token}
         hasGoal={openGoal(enrollments)}
         onNeedGoal={() => navigation.navigate('GoalSetup')}
-        onJoined={(challengeId, promptNotifications) => navigation.replace('Battle', { challengeId, promptNotifications })}
+        onProfile={() => navigation.navigate('ProfileSetup', { returnTo: { name: 'Invite', token: route.params.token } })}
+        onJoined={(challengeId, promptNotifications) => {
+          holdChallengeInvite(null);
+          navigation.replace('Battle', { challengeId, promptNotifications });
+        }}
       />
     </Frame>
   );

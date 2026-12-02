@@ -1,6 +1,6 @@
 import { HistoryStore, KeyValueStore, SessionRecord, HISTORY_KEY } from '../src/storage/history';
 import { loadSettings, saveSettings, DEFAULT_SETTINGS } from '../src/storage/settings';
-import { summarize } from '../src/core';
+import { repNumber, summarize } from '../src/core';
 
 class MemoryKV implements KeyValueStore {
   data = new Map<string, string>();
@@ -17,7 +17,7 @@ class MemoryKV implements KeyValueStore {
 
 const record = (id: string, reps: number): SessionRecord => {
   const r = Array.from({ length: reps }, (_, i) => ({
-    index: i + 1,
+    index: repNumber(i + 1),
     timestamp: i,
     quality: 'full' as const,
     bottomDistance: 0.15,

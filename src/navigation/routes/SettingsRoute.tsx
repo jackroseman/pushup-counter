@@ -6,8 +6,8 @@ import * as Notifications from 'expo-notifications';
 import { SettingsScreen } from '../../screens/SettingsScreen';
 import { DailyReminderScreen, QuietHoursScreen } from '../../screens/DailyReminderScreen';
 import { useBackend } from '../../backend/BackendProvider';
-import { useIdentity } from '../../backend/IdentityProvider';
-import { isAppleSignInAvailable, signInWithApple } from '../../backend/auth';
+import { useIdentity, isReadyProfile } from '../../backend/IdentityProvider';
+import { resetToSignIn } from './OnboardingRoutes';
 import { deviceTimeZone } from '../../backend/profile';
 import { addCalendarDays, localDate } from '../../progress';
 import { backupValue, clockLabel, goalValue, quietHoursLabel, reminderPreview, reminderTarget } from '../../progress/settingsView';
@@ -20,7 +20,6 @@ import { quietDirty, quietDraftOf, reminderDirty, reminderDraftOf } from '../../
 
 type Permission = 'granted' | 'denied' | 'undetermined';
 
-/** The phone's notification permission, read again whenever the screen comes back into view. */
 function useNotificationPermission(navigation: Props<'Settings'>['navigation']): [Permission | null, () => void] {
   const [permission, setPermission] = useState<Permission | null>(null);
   const read = useCallback(() => {
@@ -38,21 +37,17 @@ function useNotificationPermission(navigation: Props<'Settings'>['navigation']):
 /** Was the Account screen (frame 29, E15). */
 export function SettingsRoute({ navigation }: Props<'Settings'>) {
   const { settings, updateSettings, nudges, updateNudges, enrollments } = useAppState();
-  const { configured, session } = useBackend();
+  const { session } = useBackend();
   const { profile, profileError, refreshProfile, sync, push, signOut, deleteAccount } = useIdentity();
   const [permission, rereadPermission] = useNotificationPermission(navigation);
-  const [appleAvailable, setAppleAvailable] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  useEffect(() => {
-    isAppleSignInAvailable().then(setAppleAvailable);
-  }, []);
 
   const today = localDate(useFocusNow(navigation), deviceTimeZone());
 
   const onNotifications = async () => {
     setMessage(null);
     if (permission === 'undetermined') {
-      if (session && profile) {
+      if (session && isReadyProfile(profile)) {
         const r = await push.enable();
         if (!r.ok && r.message) setMessage(r.message);
       } else {
@@ -75,7 +70,7 @@ export function SettingsRoute({ navigation }: Props<'Settings'>) {
           style: 'destructive',
           onPress: async () => {
             const r = await deleteAccount();
-            if (r.ok) navigation.goBack();
+            if (r.ok) void resetToSignIn(navigation);
             else setMessage(r.message ?? 'Could not delete the account. Try again.');
           },
         },
@@ -84,28 +79,19 @@ export function SettingsRoute({ navigation }: Props<'Settings'>) {
 
   const account = session
     ? {
-        profileValue: profile ? `@${profile.username}` : profile === null ? 'Not set' : profileError ? 'Retry' : '',
-        onProfile: () => (profile === undefined && profileError ? refreshProfile() : navigation.navigate('ProfileSetup')),
-        onInviteLink: profile ? () => navigation.navigate('InviteLink') : undefined,
+        profileValue: isReadyProfile(profile) ? `@${profile.profile.username}` : profile.kind === 'needsUsername' ? 'Not set' : profileError ? 'Retry' : '',
+        onProfile: () => (profile.kind === 'unknown' && profileError ? refreshProfile() : navigation.navigate('ProfileSetup')),
+        onInviteLink: isReadyProfile(profile) ? () => navigation.navigate('InviteLink') : undefined,
         backupValue: backupValue(sync.status, sync.running),
         onBackup: () => {
           if (!sync.running) void sync.syncNow();
         },
         onSignOut: () => {
-          void signOut().then(() => navigation.goBack());
+          void signOut().then(() => resetToSignIn(navigation));
         },
         onDelete: confirmDelete,
       }
     : null;
-
-  const signIn =
-    !session && configured && appleAvailable
-      ? async () => {
-          setMessage(null);
-          const r = await signInWithApple();
-          if (!r.ok && !r.cancelled) setMessage(r.message ?? 'Sign-in failed.');
-        }
-      : null;
 
   return (
     <Frame kind="header">
@@ -121,7 +107,7 @@ export function SettingsRoute({ navigation }: Props<'Settings'>) {
         quietHoursValue={quietHoursLabel(nudges.quietStart, nudges.quietEnd)}
         onQuietHours={() => navigation.navigate('QuietHours')}
         pings={
-          session && profile
+          session && isReadyProfile(profile)
             ? {
                 passPing: nudges.passPing,
                 onPassPing: (passPing) => updateNudges({ ...nudges, passPing }),
@@ -131,7 +117,6 @@ export function SettingsRoute({ navigation }: Props<'Settings'>) {
             : null
         }
         account={account}
-        signIn={signIn}
         message={message}
         version={Application.nativeApplicationVersion}
       />
@@ -139,7 +124,6 @@ export function SettingsRoute({ navigation }: Props<'Settings'>) {
   );
 }
 
-/** Settings › Daily reminder (frame 30). Edits are a draft until Save; saves to the same prefs as before (`notification_prefs` when signed in). */
 export function DailyReminderRoute({ navigation }: Props<'DailyReminder'>) {
   const { nudges, updateNudges, enrollments } = useAppState();
   const today = localDate(useFocusNow(navigation), deviceTimeZone());
@@ -155,8 +139,7 @@ export function DailyReminderRoute({ navigation }: Props<'DailyReminder'>) {
   // No goal means no reminder (E15): leave if the goal goes away while this is open.
   useEffect(() => {
     if (goalValue(enrollments, today) == null && target == null) leave();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enrollments, today, target]);
+  }, [enrollments, today, target, leave]);
   return (
     <Frame kind="header">
       <DailyReminderScreen

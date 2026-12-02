@@ -2,7 +2,6 @@ import type { Battle } from './model';
 
 const byId = new Map<string, Battle>();
 
-/** Remember challenges the list already loaded so detail can paint before the refresh. */
 export function rememberBattles(battles: readonly Battle[]): void {
   for (const battle of battles) byId.set(battle.id, battle);
 }

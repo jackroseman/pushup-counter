@@ -10,6 +10,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { citext } from '@electric-sql/pglite/contrib/citext';
 import { steps, checks } from './cases.mjs';
 import { assertPublicApiCoverage } from './coverage.mjs';
+import { assertCatalogHardening } from './catalog-assert.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const migrationsDir = path.join(here, '..', 'migrations');
@@ -24,18 +25,29 @@ test('migrations apply', async () => {
   for (const f of migrations) await db.exec(fs.readFileSync(path.join(migrationsDir, f), 'utf8'));
 });
 
+// PGlite cases use SET ROLE the way PostgREST switches roles, but they often
+// skip the JWT role claim. ensure_detector_config is SECURITY DEFINER, so it
+// cannot see current_user as the caller and relies on that claim (or auth.uid()).
+function withJwtRole(sql) {
+  return sql
+    .replaceAll("set role service_role;", "select set_config('request.jwt.claim.role','service_role',false); set role service_role;")
+    .replaceAll("set role authenticated;", "select set_config('request.jwt.claim.role','authenticated',false); set role authenticated;")
+    .replaceAll("set role anon;", "select set_config('request.jwt.claim.role','anon',false); set role anon;")
+    .replaceAll("reset role;", "select set_config('request.jwt.claim.role','',false); reset role;");
+}
+
 for (const [title, sql] of steps) {
   test(title, async () => {
     const expectErr = /expect ERR/.test(title);
     let results;
     try {
-      results = await db.exec(sql);
+      results = await db.exec(withJwtRole(sql));
     } catch (e) {
-      await db.exec('reset role; rollback;').catch(() => {});
+      await db.exec("select set_config('request.jwt.claim.role','',false); reset role; rollback;").catch(() => {});
       if (expectErr) return;
       throw e;
     }
-    await db.exec('reset role;');
+    await db.exec("select set_config('request.jwt.claim.role','',false); reset role;");
     assert.ok(!expectErr, 'expected an error, but the step succeeded');
     const rows = results
       .filter((x) => x.fields.length && !(x.fields.length === 1 && x.fields[0].name === 'set_config'))
@@ -46,6 +58,10 @@ for (const [title, sql] of steps) {
 
 test('public RPCs and views have behavioral coverage', async () => {
   await assertPublicApiCoverage(db, { steps, checks, assert });
+});
+
+test('catalog hardening: search_path, foreign-key indexes, and private execute grants', async () => {
+  await assertCatalogHardening(db, assert);
 });
 
 // RFC 0002 phase 2 re-scores history (decided): a fresh database gets every migration before the
@@ -88,5 +104,54 @@ test('rfc0002 phase 2 migration re-scores reps that counted only through proximi
     { quality: 'good', reason: null, counted: 2 },
     { quality: 'full', reason: null, counted: 2 },
   ]);
+  await old.close();
+});
+
+// RFC 0008 must not rewrite invite_expires_at on challenges that already exist
+// (two pending prod rows keep their current end-of-window expiry).
+test('rfc0008 migration does not rewrite existing invite_expires_at', async () => {
+  const M = '20261201033000_rfc0008_pending_challenge_acceptance.sql';
+  const old = new PGlite({ extensions: { citext } });
+  await old.exec(`alter database postgres set search_path = "$user", public, extensions`);
+  await old.exec(fs.readFileSync(path.join(here, 'stubs.sql'), 'utf8'));
+  for (const f of migrations.filter((f) => f < M)) {
+    await old.exec(fs.readFileSync(path.join(migrationsDir, f), 'utf8'));
+  }
+
+  const sql = fs.readFileSync(path.join(migrationsDir, M), 'utf8');
+  const setLists = [...sql.matchAll(/update\s+public\.challenges\s+set\s+([\s\S]*?)(?:\s+where|\s*;)/gi)].map((m) => m[1]);
+  assert.equal(setLists.some((s) => /invite_expires_at\s*=/.test(s)), false, 'migration updates challenges.invite_expires_at: ' + setLists.join(' || '));
+
+  const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  await old.exec(`
+    insert into auth.users values ('${A}'), ('${B}');
+    select set_config('request.jwt.claim.role','authenticated',false);
+    set role authenticated;
+    select set_config('request.jwt.claim.sub','${A}',false);
+    insert into profiles(id, username, display_name) values ('${A}', 'sunny', 'Sunny');
+    select set_config('request.jwt.claim.sub','${B}',false);
+    insert into profiles(id, username, display_name) values ('${B}', 'bob', 'Bob');
+    select set_config('request.jwt.claim.sub','${A}',false);
+    select send_friend_request('bob');
+    select set_config('request.jwt.claim.sub','${B}',false);
+    select send_friend_request('sunny');
+    select set_config('request.jwt.claim.sub','${A}',false);
+    select create_challenge('{"kind":"total","durationDays":30,"friendIds":["${B}"]}'::jsonb) as created;
+    select set_config('request.jwt.claim.role','',false);
+    reset role;
+  `);
+  const before = (await old.query(`select id, invite_expires_at, ends_at from challenges`)).rows;
+  assert.equal(before.length, 1);
+  assert.ok(before[0].invite_expires_at, 'pre-migration invite_expires_at missing');
+
+  await old.exec(sql);
+
+  const after = (await old.query(`select id, invite_expires_at, ends_at from challenges where id = $1`, [before[0].id])).rows;
+  assert.equal(after.length, 1);
+  const ts = (v) => new Date(v).toISOString();
+  assert.equal(ts(after[0].invite_expires_at), ts(before[0].invite_expires_at),
+    `invite_expires_at rewritten from ${ts(before[0].invite_expires_at)} to ${ts(after[0].invite_expires_at)}`);
+  assert.equal(ts(after[0].ends_at), ts(before[0].ends_at));
   await old.close();
 });

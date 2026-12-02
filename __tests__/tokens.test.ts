@@ -26,6 +26,23 @@ describe('tokens: contrast', () => {
     expect(contrast(color.bg, color.label)).toBeCloseTo(21, 0);
   });
 
+  it('white on destructiveSoft over dark surfaces is at least 4.5:1', () => {
+    for (const bg of [color.bg, color.surface, color.elevated]) {
+      const fill = composite(color.fill.destructiveSoft, bg);
+      const hex = '#' + [fill.r, fill.g, fill.b].map((n) => Math.round(n).toString(16).padStart(2, '0')).join('');
+      expect(contrast(color.label, hex)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('amber on amberSoft over dark surfaces is at least 4.5:1', () => {
+    expect(contrast(color.amber, color.bg)).toBeGreaterThanOrEqual(4.5);
+    for (const bg of [color.bg, color.surface, color.elevated]) {
+      const fill = composite(color.fill.amberSoft, bg);
+      const hex = '#' + [fill.r, fill.g, fill.b].map((n) => Math.round(n).toString(16).padStart(2, '0')).join('');
+      expect(contrast(color.amber, hex)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it('composites translucent colors over the background', () => {
     expect(composite(color.secondary, color.bg)).toEqual({ r: 141, g: 141, b: 147, a: 1 });
     expect(parseColor('#30D158')).toEqual({ r: 48, g: 209, b: 88, a: 1 });
@@ -46,7 +63,9 @@ describe('tokens: values match the plan (§1)', () => {
       tertiary: 'rgba(235,235,245,0.30)',
       signal: '#30D158',
       destructive: '#FF453A',
+      amber: '#FF9F0A',
     });
+    expect(color.fill.amberSoft).toBe('rgba(255, 159, 10, 0.16)');
     expect(color.quality).toEqual({ full: color.signal, good: color.label, shallow: color.graphite });
   });
 
@@ -82,8 +101,10 @@ describe('tokens: values match the plan (§1)', () => {
   });
 
   it('space and radius', () => {
-    expect(Object.values(space)).toEqual([4, 8, 12, 16, 20, 24, 32]);
-    expect(radius).toEqual({ tile: 8, segmented: 9, list: 14, card: 16, sheet: 34, capsule: 999 });
+    expect([space.xxs, space.xs, space.sm, space.md, space.lg, space.xl, space.xxl]).toEqual([
+      4, 8, 12, 16, 20, 24, 32,
+    ]);
+    expect(radius).toMatchObject({ tile: 8, segmented: 9, list: 14, card: 16, sheet: 34, capsule: 999, grabber: 3 });
   });
 });
 

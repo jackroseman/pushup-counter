@@ -1,10 +1,5 @@
 import { DetectorConfig, RepQuality } from './types';
 
-/**
- * Fraction (0..1) of the available travel that was used:
- *   (top - bottom) / (top - floorDistance)
- * 1.0 means the face got as close to the phone as physically possible.
- */
 export function depthRatio(top: number, bottom: number, floorDistance: number): number {
   const available = top - floorDistance;
   if (!(available > 0)) return 0;

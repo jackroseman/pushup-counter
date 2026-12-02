@@ -1,4 +1,3 @@
-/** App-side glue for battle uploads: queue on the phone, then send through submit-set. */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../backend/supabase';
 import { payloadContext } from '../backend/identity';
@@ -10,7 +9,6 @@ import { enqueueBattleSet, flushBattleQueue, FlushResult } from './uploadQueue';
 let running: Promise<FlushResult | null> | null = null;
 const listeners = new Set<(r: FlushResult) => void>();
 
-/** Called after an upload round (screens refresh their standings). */
 export function onBattleUploads(l: (r: FlushResult) => void): () => void {
   listeners.add(l);
   return () => listeners.delete(l);
@@ -36,7 +34,6 @@ export function flushBattleUploads(): Promise<FlushResult | null> {
   return running;
 }
 
-/** Queue a finished battle attempt (even with 0 reps) and try to upload it right away. */
 export async function submitBattleAttempt(
   record: SessionRecord,
   battleId: string,

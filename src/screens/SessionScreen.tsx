@@ -1,27 +1,56 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { LiveDistanceChart } from '../components/charts';
 import { LevelView } from '../components/level';
 import { FaceCentering } from '../session/FaceCentering';
 import { countdownProgress, countingTitle, toBeatLine } from '../session/sessionView';
+import { DEFAULT_APP_SETTINGS } from '../backend/appSettings';
 import { BattleSessionOptions, COUNTDOWN_SECONDS, LIVE_WINDOW_MS, setVoiceOn, useSession } from '../session/useSession';
+import { type IdleRule } from '../session/idleEnd';
 import { rememberedBattle } from '../battles/battleCache';
 import { SessionRecord } from '../storage/history';
 import { Settings } from '../storage/settings';
-import { Button, Card, Countdown, IconButton, QualityPill, RollingNumber, Text, color, gutter, heroLineHeight, heroTrim, type } from '../ui';
+import { Button, Card, Countdown, IconButton, PendingNamesRow, QualityPill, RollingNumber, Text, color, gutter, heroLineHeight, heroTrim, type, hit, space } from '../ui';
 
-/** Top bar of the set screens: close on the left, a small title, an optional action on the right. */
-function SetBar({ title, onClose, right }: { title: string; onClose: () => void; right?: React.ReactNode }) {
+function SetBar({
+  title,
+  onClose,
+  right,
+  opponentLine,
+  pendingAcceptance,
+}: {
+  title: string;
+  onClose: () => void;
+  right?: React.ReactNode;
+  opponentLine?: string;
+  pendingAcceptance?: boolean;
+}) {
+  const detail = opponentLine || pendingAcceptance;
   return (
-    <View style={styles.bar}>
+    <View style={[styles.bar, detail ? styles.barTall : null]}>
       <IconButton icon="xmark" onPress={onClose} accessibilityLabel="Close" />
-      <Text variant="footnote" weight="500" style={styles.barTitle} numberOfLines={1} accessibilityRole="header">
-        {title}
-      </Text>
+      <View style={styles.barCenter} pointerEvents="none">
+        <Text variant="footnote" weight="500" numberOfLines={1} accessibilityRole="header">
+          {title}
+        </Text>
+        {detail ? (
+          <PendingNamesRow
+            names={opponentLine ?? ''}
+            pending={!!pendingAcceptance}
+            textVariant="caption"
+            style={styles.barDetail}
+          />
+        ) : null}
+      </View>
       {right ?? <View style={styles.barSpacer} />}
     </View>
   );
 }
+
+const DEFAULT_IDLE: IdleRule = {
+  warnAfterS: DEFAULT_APP_SETTINGS.setIdleWarnAfterS,
+  countdownS: DEFAULT_APP_SETTINGS.setIdleCountdownS,
+};
 
 export function SessionScreen({
   settings,
@@ -30,33 +59,31 @@ export function SessionScreen({
   battle,
   setNumber = null,
   onHowItWorks,
+  idle = DEFAULT_IDLE,
 }: {
   settings: Settings;
   battle?: BattleSessionOptions;
-  /** Which set of the day this is ("Set 4"); null while unknown. */
   setNumber?: number | null;
   onFinished: (record: SessionRecord) => void;
   onCancel: () => void;
-  /** The (i) on "Get set": opens How it works (frame 3). No (i) when not given. */
   onHowItWorks?: () => void;
+  idle?: IdleRule;
 }) {
-  const { state, finish, live, recalibrate, faceViewShown } = useSession(settings, battle);
+  const { state, finish, live, recalibrate, faceViewShown } = useSession(settings, battle, idle);
   const [voice, setVoice] = useState(true);
   const [elapsedMs, setElapsedMs] = useState(0);
   const lastQuality = state.lastQuality;
   const done = useRef(false);
-  const end = async () => {
+  const end = useCallback(async () => {
     const record = await finish();
     if (done.current) return;
     done.current = true;
     onFinished(record);
-  };
-  // Ends by itself: a challenge timer / pause, or the phone stopped lying flat (same path as End set).
+  }, [finish, onFinished]);
   useEffect(() => {
-    if (state.autoEnd || state.endedByTilt) end();
-  }, [state.autoEnd, state.endedByTilt]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (state.autoEnd || state.endedByTilt) void end();
+  }, [state.autoEnd, state.endedByTilt, end]);
 
-  // Set clock for the title ("Set 4 · 0:41"), from "Go".
   const active = state.phase === 'active';
   useEffect(() => {
     if (!active) return;
@@ -154,36 +181,65 @@ export function SessionScreen({
       <SetBar
         title={title}
         onClose={close}
+        opponentLine={battle?.opponentLine}
+        pendingAcceptance={battle?.pendingAcceptance}
         right={<IconButton icon="speaker" onPress={toggleVoice} accessibilityLabel={voice ? 'Mute voice' : 'Unmute voice'} style={!voice && styles.muted} />}
       />
       <View style={styles.center}>
-        <View accessible accessibilityLabel={`${state.count} reps`} accessibilityLiveRegion="polite">
-          <RollingNumber
-            value={state.count}
-            distance={Math.round(type.counter.fontSize * 0.13)}
-            render={(n) => <Text style={styles.count}>{n}</Text>}
-          />
-        </View>
+        {state.idleCountdown != null ? (
+          <>
+            <Text variant="title2" align="center" style={styles.idleTitle}>
+              {battle ? 'Ending attempt' : 'Ending set'}
+            </Text>
+            <Countdown
+              value={state.idleCountdown}
+              progress={countdownProgress(state.idleCountdown, idle.countdownS)}
+              total={idle.countdownS}
+            />
+            <Text variant="subhead" tone="secondary" align="center" style={styles.idleHint}>
+              Do a push-up to keep going
+            </Text>
+          </>
+        ) : (
+          <View accessible accessibilityLabel={`${state.count} reps`} accessibilityLiveRegion="polite">
+            <RollingNumber
+              value={state.count}
+              distance={Math.round(type.counter.fontSize * 0.13)}
+              render={(n) => (
+                <Text style={styles.count} allowFontScaling={false}>
+                  {n}
+                </Text>
+              )}
+            />
+          </View>
+        )}
         <View style={styles.meta}>
+          {state.idleCountdown != null ? (
+            <Text variant="subhead" weight="700">
+              {state.count}
+            </Text>
+          ) : null}
           <Text variant="subhead" tone="secondary" weight="500">
-            reps
+            {state.idleCountdown != null ? ' reps' : 'reps'}
           </Text>
           {lastQuality ? <QualityPill quality={lastQuality} /> : null}
           {toBeat ? <Text variant="footnote">· {toBeat}</Text> : null}
         </View>
-        <Card style={styles.chartCard}>
-          <View style={styles.chartHead}>
-            <Text variant="footnote" weight="500">
-              Live depth
-            </Text>
-            <Text variant="caption" tone={state.faceVisible ? 'signal' : 'secondary'}>
-              {state.faceVisible ? 'Face centered' : "Can't see your face"}
-            </Text>
-          </View>
-          <View style={styles.chart}>
-            <LiveDistanceChart source={live} windowMs={LIVE_WINDOW_MS} fps={12} />
-          </View>
-        </Card>
+        {state.idleCountdown == null ? (
+          <Card style={styles.chartCard}>
+            <View style={styles.chartHead}>
+              <Text variant="footnote" weight="500">
+                Live depth
+              </Text>
+              <Text variant="caption" tone={state.faceVisible ? 'signal' : 'secondary'}>
+                {state.faceVisible ? 'Face centered' : "Can't see your face"}
+              </Text>
+            </View>
+            <View style={styles.chart}>
+              <LiveDistanceChart source={live} windowMs={LIVE_WINDOW_MS} fps={12} />
+            </View>
+          </Card>
+        ) : null}
       </View>
       {state.phase === 'active' && state.detected === 0 ? <Button title="Start over" kind="plain" onPress={recalibrate} /> : null}
       <Button title={battle ? 'Finish attempt' : 'End set'} kind="gray" onPress={end} />
@@ -192,16 +248,18 @@ export function SessionScreen({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, paddingHorizontal: gutter, paddingBottom: 20, backgroundColor: color.bg },
+  container: { flex: 1, paddingHorizontal: gutter, paddingBottom: space.lg, backgroundColor: color.bg },
   bar: { height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  barTitle: { position: 'absolute', left: 56, right: 56, textAlign: 'center' },
+  barTall: { height: 66, alignItems: 'flex-start', paddingTop: space.hair },
+  barCenter: { position: 'absolute', left: 56, right: 56, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+  barDetail: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: space[1], maxWidth: '100%' },
   barSpacer: { width: 36 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  sub: { marginTop: 8, fontSize: 17, lineHeight: 24, maxWidth: 300 },
-  levelWrap: { flex: 1, paddingTop: 90 },
-  faceWrap: { flex: 1, paddingTop: 18 },
-  readyWrap: { flex: 1, alignItems: 'center', paddingTop: 120 },
-  readyTitle: { marginTop: 44 },
+  sub: { marginTop: space.xs, fontSize: type.body.fontSize, lineHeight: type.bodyTall.lineHeight, maxWidth: 300 },
+  levelWrap: { flex: 1, paddingTop: space[90] },
+  faceWrap: { flex: 1, paddingTop: space.loose },
+  readyWrap: { flex: 1, alignItems: 'center', paddingTop: space[120] },
+  readyTitle: { marginTop: hit },
   // Full line height (a smaller lineHeight clips the top of the digits on iOS), tight box via margins.
   count: {
     ...type.counter,
@@ -209,9 +267,11 @@ const styles = StyleSheet.create({
     lineHeight: heroLineHeight(type.counter.fontSize),
     marginVertical: -heroTrim(type.counter.fontSize),
   },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
-  chartCard: { alignSelf: 'stretch', marginTop: 26, paddingTop: 14, paddingBottom: 14 },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: space.compact, marginTop: space.compact },
+  chartCard: { alignSelf: 'stretch', marginTop: space.mid, paddingTop: space.inset, paddingBottom: space.inset },
   chartHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  chart: { marginTop: 8 },
+  chart: { marginTop: space.xs },
   muted: { opacity: 0.4 },
+  idleTitle: { marginBottom: space.md },
+  idleHint: { marginTop: space.sm, maxWidth: 300 },
 });

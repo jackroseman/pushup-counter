@@ -1,8 +1,8 @@
-import { analyzeSet, mean, stdDev, thirds, Rep, TraceRecorder } from '../src/core';
+import { repNumber, analyzeSet, mean, stdDev, thirds, Rep, TraceRecorder } from '../src/core';
 
 function rep(index: number, timestamp: number, depth: number | null, opts: Partial<Rep> = {}): Rep {
   return {
-    index,
+    index: repNumber(index),
     timestamp,
     quality: depth === null ? 'full' : depth >= 0.7 ? 'full' : depth >= 0.45 ? 'good' : 'shallow',
     bottomDistance: null,

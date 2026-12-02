@@ -7,7 +7,6 @@ import { color, hit } from './tokens';
 
 const SIZE = 36;
 
-/** Circular nav-bar action (back, close, gear, +, •••). 36 pt circle with a 44 pt hit target. */
 export function IconButton({
   icon,
   onPress,

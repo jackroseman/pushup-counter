@@ -62,16 +62,22 @@ The EAS workflows in `.eas/workflows/` have **no push trigger**. They only run w
 2. `scripts/release.sh`: opens (or reuses) the PR `dev` -> `main`, lists the commits, and
    brings the PR up to date with `main` if it is BEHIND. It never merges.
    After the release PR is opened, updated, or edited, two small workflows run:
-   * `.github/workflows/release-pr-closes.yml` copies `Closes #N` from the
-     feature PRs in the range onto the release PR body. It does not run on
-     every push, so it does not spend CI minutes on ordinary commits. GitHub
-     only auto-closes issues from PRs merged into `main` (the default branch),
-     and it does not reliably chain those keywords through a merge commit, so
-     the release PR has to list them itself. Open issues mean the work is not
+   * `.github/workflows/release-pr-closes.yml` writes `Closes #N` onto the
+     release PR body. It collects every `Closes` / `Fixes` / `Resolves` and,
+     on implementation PRs, every `Refs` from the included PRs, plus the
+     `issues:` lists in RFC files this release implements. A commit subject
+     like `(#99)` is not treated as a pull request unless that number is
+     actually a PR. The workflow does not run on every push, so it does not
+     spend CI minutes on ordinary commits. GitHub only auto-closes issues from
+     PRs merged into `main` (the default branch), and it does not reliably
+     chain those keywords through a merge commit, so the release PR has to
+     list them itself. Issues labeled `on-dev` are waiting for this release
+     and should match that `Closes` list. Open issues mean the work is not
      in production yet. To refresh the list later, edit the PR body, or run
-     `.github/scripts/release-closes.sh --apply <pr>`. If you open the release
-     PR by hand, include the `Closes #N` lines, or edit the body to trigger the
-     workflow.
+     `.github/scripts/release-closes.sh --apply <pr>`. After the release
+     merges, `.github/scripts/release-closes.sh --verify <pr>` checks that
+     each listed issue actually closed. If you open the release PR by hand,
+     include the `Closes #N` lines, or edit the body to trigger the workflow.
    * `.github/workflows/release-pr-version.yml` fingerprints the PR head the
      way a production ship would. If that fingerprint already has a production
      store build, nothing happens (JS-only; it will ship as an OTA). If it is a
@@ -83,8 +89,14 @@ The EAS workflows in `.eas/workflows/` have **no push trigger**. They only run w
      have a store build is left alone, so it cannot double-bump. Development
      builds are not started. You do not bump the version by hand.
 3. Wait for `checks` (and for the version bump to land, if one was needed), then
-   merge it (**merge commit**, not squash). Issues listed in `Closes #N` close
-   automatically when this merge lands on `main`.
+   merge it (**merge commit**, not squash). On this release PR, the required
+   `checks` job includes a production migrations dry run (`supabase db push
+   --dry-run`, never `--include-all`, nothing is applied), using the repo
+   secret `SUPABASE_ACCESS_TOKEN` and the repo variable `PROD_PROJECT_REF`.
+   It cannot use the `production` GitHub environment, which only allows the
+   `main` branch. After merge, a separate `prod-migrations-dry-run` job runs
+   on `main` in that environment and must pass before ship. Issues listed in
+   `Closes #N` close automatically when this merge lands on `main`.
 4. Watch **Actions -> CI** (the merge commit's `checks`, then `ship` if the change is
    shippable) and **Actions -> EAS ship** on GitHub. If `checks` is red, nothing is
    published and no build is started.

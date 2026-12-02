@@ -6,7 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { supabase } from '../../backend/supabase';
 import { useBackend } from '../../backend/BackendProvider';
-import { useIdentity } from '../../backend/IdentityProvider';
+import { useIdentity, isReadyProfile, readyProfile } from '../../backend/IdentityProvider';
 import { didntCount } from '../../progress/counted';
 import { api } from '../../battles/api';
 import type { OpenChallenge } from '../../battles/openChallenges';
@@ -22,6 +22,7 @@ import {
   type StandingRow,
 } from '../../battles/challengeView';
 import { formatStatusLine } from '../../battles/openChallenges';
+import { NOT_ACCEPTED_LABEL } from '../../ui/Pill';
 import {
   Battle,
   creatorAttemptCue,
@@ -36,22 +37,7 @@ import { flushBattleUploads, onBattleUploads } from '../../battles/uploader';
 import { loadBattleQueue } from '../../battles/uploadQueue';
 import { ChallengeNotifications, NotificationOptInBanner } from '../../components/NotificationPrompt';
 import { formatCount, formatDeadline } from '../../progress';
-import {
-  Avatar,
-  Button,
-  Card,
-  EmptyState,
-  Icon,
-  ListGroup,
-  ListRow,
-  ProgressBar,
-  SectionHeader,
-  Text,
-  color,
-  gutter,
-  hero,
-  space,
-} from '../../ui';
+import { Avatar, Button, Card, EmptyState, Icon, ListGroup, ListRow, NotAcceptedPill, ProgressBar, SectionHeader, Text, color, gutter, hero, space } from '../../ui';
 
 export type ChallengeMenuItem = { label: string; destructive?: boolean; onPress: () => void };
 
@@ -62,10 +48,6 @@ function seededBattle(battleId: string, initialBattle?: Battle): Battle | undefi
   return rememberedBattle(battleId);
 }
 
-/**
- * One challenge (frames 23, 24, 25): your move / in progress, an invite to answer, or the result.
- * The header title and the ••• menu are handed to the route through `onHeader`.
- */
 export function ChallengeScreen({
   battleId,
   initialBattle,
@@ -82,21 +64,16 @@ export function ChallengeScreen({
   onHeader,
 }: {
   battleId: string;
-  /** Challenge row already loaded by the list, so the screen can paint immediately. */
   initialBattle?: Battle;
   share?: boolean;
   justPlayed?: { reps: number; counted: number; phoneMoved?: boolean };
-  /** Plain create flow: the creator has not played yet. */
   promptAttempt?: boolean;
-  /** Just created this challenge or joined it from an invite link. */
   promptNotifications?: boolean;
-  /** Open daily goal on this phone. A streak invite without one goes to the goal sheet. */
   hasGoal: boolean;
   onNeedGoal: () => void;
   onPlay: (b: Battle) => void;
   onStartSet: () => void;
   onRematch: (challengeId: string) => void;
-  /** After cancelling: leave the screen. */
   onClosed: () => void;
   onHeader: (header: { title: string; menu: ChallengeMenuItem[] }) => void;
 }) {
@@ -194,23 +171,23 @@ export function ChallengeScreen({
         load();
       }
       const url = inviteUrl(token, appSettings.inviteLinks);
-      const from = profile?.displayName?.trim() || (profile ? `@${profile.username}` : 'A friend');
+      const me = readyProfile(profile);
+      const from = me?.displayName?.trim() || (me ? `@${me.username}` : 'A friend');
       await Share.share({ message: inviteShareMessage(battle, from, url) }).catch(() => {});
     },
     [appSettings.inviteLinks, profile, load],
   );
 
   useEffect(() => {
-    if (share && b && !shared.current && b.createdBy === profile?.id && isOpen(b)) {
+    if (share && b && !shared.current && b.createdBy === readyProfile(profile)?.id && isOpen(b)) {
       shared.current = true;
       shareLink(b);
     }
-  }, [share, b, profile?.id, shareLink]);
+  }, [share, b, profile, shareLink]);
 
-  // Header: "Invite" while answering, "Result" once over, else the kind. ••• for the creator's actions.
   const invited = !!b && (openRow?.needsResponse ?? b.needsResponse) === true;
   const over = !!b && !isOpen(b);
-  const isCreator = !!b && b.createdBy === profile?.id;
+  const isCreator = !!b && b.createdBy === readyProfile(profile)?.id;
   useLayoutEffect(() => {
     if (!b) return onHeader({ title: '', menu: [] });
     const menu: ChallengeMenuItem[] = [];
@@ -282,7 +259,6 @@ export function ChallengeScreen({
     </Text>
   ) : null;
 
-  // ---- Invite (frame 24) -----------------------------------------------------------------
   if (invited) {
     const creator = b.participants.find((p) => p.userId === b.createdBy) ?? b.participants.find((p) => !p.isMe) ?? null;
     const who = creator ? personName(creator) : 'A friend';
@@ -293,9 +269,9 @@ export function ChallengeScreen({
     ];
     const needsGoal = b.kind === 'streak' && !hasGoal;
     const respond = (accept: boolean) => {
-      if (busy || !profile) return;
+      if (busy || !isReadyProfile(profile)) return;
       if (accept && needsGoal) return onNeedGoal();
-      void run(() => api.respond(supabase!, b.id, profile.id, accept)).then((ok) => {
+      void run(() => api.respond(supabase!, b.id, profile.profile.id, accept)).then((ok) => {
         if (ok && accept) setJustActed(true);
       });
     };
@@ -343,7 +319,6 @@ export function ChallengeScreen({
     );
   }
 
-  // ---- Result (frame 25) -----------------------------------------------------------------
   if (over) {
     const completed = b.status === 'completed';
     const showcase =
@@ -402,7 +377,6 @@ export function ChallengeScreen({
     );
   }
 
-  // ---- Your move / in progress (frame 23) ------------------------------------------------
   const cue = creatorAttemptCue({
     promptAttempt,
     justPlayed: !!justPlayed,
@@ -440,11 +414,16 @@ export function ChallengeScreen({
           <Card padding={0} style={styles.top}>
             <View style={styles.duel}>
               <View style={styles.duelRow}>
-                <Player name="You" avatar={personName(duel.you)} me score={headScore(b, duel.you)} />
+                <Player name="You" avatar={personName(duel.you)} me score={headScore(b, duel.you)} pending={duel.you.status === 'invited'} />
                 <Text variant="footnote" weight="500">
                   vs
                 </Text>
-                <Player name={personName(duel.them)} avatar={personName(duel.them)} score={headScore(b, duel.them)} />
+                <Player
+                  name={personName(duel.them)}
+                  avatar={personName(duel.them)}
+                  score={headScore(b, duel.them)}
+                  pending={duel.them.status === 'invited'}
+                />
               </View>
               {line ? (
                 <Text variant="footnote" align="center" style={styles.duelLine}>
@@ -516,10 +495,26 @@ export function ChallengeScreen({
   );
 }
 
-function Player({ name, avatar, me: mine, score }: { name: string; avatar: string; me?: boolean; score: string }) {
+function Player({
+  name,
+  avatar,
+  me: mine,
+  score,
+  pending = false,
+}: {
+  name: string;
+  avatar: string;
+  me?: boolean;
+  score: string;
+  pending?: boolean;
+}) {
   const none = score === '–';
   return (
-    <View style={styles.player} accessible accessibilityLabel={`${name}, ${none ? 'not played yet' : score}`}>
+    <View
+      style={styles.player}
+      accessible
+      accessibilityLabel={`${name}, ${none ? 'not played yet' : score}${pending ? `, ${NOT_ACCEPTED_LABEL}` : ''}`}
+    >
       <Avatar name={avatar} me={mine} size={56} />
       <Text variant="headline" style={styles.playerName} numberOfLines={1}>
         {name}
@@ -527,6 +522,7 @@ function Player({ name, avatar, me: mine, score }: { name: string; avatar: strin
       <Text variant="hero" size={52} tone={none ? 'tertiary' : 'label'} style={styles.playerScore}>
         {score}
       </Text>
+      {pending ? <NotAcceptedPill style={styles.playerPill} /> : null}
     </View>
   );
 }
@@ -536,15 +532,18 @@ function StandingLine({ row, size }: { row: StandingRow; size: number }) {
     <View
       style={styles.standing}
       accessible
-      accessibilityLabel={`${row.rank ? `${row.rank}. ` : ''}${row.name}, ${row.score}${row.note ? `, ${row.note}` : ''}`}
+      accessibilityLabel={`${row.rank ? `${row.rank}. ` : ''}${row.name}, ${row.score}${row.pending ? `, ${NOT_ACCEPTED_LABEL}` : row.note ? `, ${row.note}` : ''}`}
     >
       <Text variant="footnote" style={styles.rank} tabular>
         {row.rank ? String(row.rank) : '–'}
       </Text>
       <View style={styles.grow}>
-        <Text variant="body" weight={row.me ? '600' : undefined} numberOfLines={1}>
-          {row.name}
-        </Text>
+        <View style={styles.standingName}>
+          {row.pending ? <NotAcceptedPill /> : null}
+          <Text variant="body" weight={row.me ? '600' : undefined} numberOfLines={1} style={styles.grow}>
+            {row.name}
+          </Text>
+        </View>
         {row.note ? <Text variant="footnote">{row.note}</Text> : null}
       </View>
       <Text variant="headline" weight="700" tabular style={{ fontSize: size, lineHeight: size + 4 }}>
@@ -566,35 +565,34 @@ function Note({ title, text }: { title: string; text?: string }) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.bg },
   content: { paddingHorizontal: gutter, paddingBottom: space.xxl },
-  loading: { marginTop: 48 },
+  loading: { marginTop: space.block },
   error: { marginTop: space.sm },
-  note: { marginTop: 10, marginHorizontal: space.xxs },
+  note: { marginTop: space.compact, marginHorizontal: space.xxs },
   noteCard: { marginTop: space.md },
   flex: { flex: 1 },
   grow: { flex: 1, minWidth: 0 },
   footer: { paddingHorizontal: gutter, paddingTop: space.xs, paddingBottom: space.md },
-  footerRow: { flexDirection: 'row', gap: 10, paddingHorizontal: gutter, paddingTop: space.xs, paddingBottom: space.md },
-  // Invite
-  inviteHead: { alignItems: 'center', marginTop: 40 },
+  footerRow: { flexDirection: 'row', gap: space.compact, paddingHorizontal: gutter, paddingTop: space.xs, paddingBottom: space.md },
+  inviteHead: { alignItems: 'center', marginTop: space.display },
   inviteTitle: { marginTop: space.md },
-  inviteSub: { marginTop: 6 },
-  inviteGroup: { marginTop: 28 },
-  // Result
-  resultHead: { alignItems: 'center', marginTop: 34 },
+  inviteSub: { marginTop: space.tight },
+  inviteGroup: { marginTop: space.section },
+  resultHead: { alignItems: 'center', marginTop: space.sheet },
   crownSpace: { height: 22 },
   resultAvatar: { marginTop: space.xs },
   resultTitle: { marginTop: space.md },
   resultSub: { marginTop: space.xxs },
-  resultGroup: { marginTop: 28 },
-  // Your move
+  resultGroup: { marginTop: space.section },
   top: { marginTop: space.md },
-  duel: { paddingVertical: 22, paddingHorizontal: space.md },
+  duel: { paddingVertical: space.cozy, paddingHorizontal: space.md },
   duelRow: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' },
   duelLine: { marginTop: space.md },
   player: { alignItems: 'center', minWidth: 96 },
   playerName: { marginTop: space.xs },
   playerScore: { marginTop: space.xs, ...hero(52) },
-  teamCard: { alignItems: 'center', paddingVertical: 22, paddingHorizontal: space.md },
+  playerPill: { marginTop: space.xs, alignSelf: 'center' },
+  standingName: { flexDirection: 'row', alignItems: 'center', gap: space.tight, minWidth: 0 },
+  teamCard: { alignItems: 'center', paddingVertical: space.cozy, paddingHorizontal: space.md },
   teamBar: { alignSelf: 'stretch', marginTop: space.sm },
   info: { marginTop: space.sm },
   standing: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, minHeight: 52 },

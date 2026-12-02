@@ -21,7 +21,6 @@ export type AppLink =
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TOKEN = /^[0-9a-f]{32}$/i;
 
-/** Parses an incoming URL into an app destination; returns null for anything unrecognised. */
 export function parseAppLink(url: string, webBaseUrl: string | null = null): AppLink | null {
   let path: string;
   const schemePrefix = `${APP_SCHEME}://`;
@@ -53,7 +52,6 @@ export function parseAppLink(url: string, webBaseUrl: string | null = null): App
   return null;
 }
 
-/** The deep link carried by one of our pushes (data.url), if it is one the app understands. */
 export function notificationLink(data: unknown, webBaseUrl: string | null = null): string | null {
   let payload: unknown = data;
   if (typeof payload === 'string') {

@@ -15,7 +15,6 @@ function rowFrom(userId: string, prefs: NudgePrefs) {
   };
 }
 
-/** The signed-in account's row, or null when they are still on the defaults. */
 export async function fetchNotificationPrefs(client: SupabaseClient): Promise<NudgePrefs | null> {
   const { data, error } = await client.from('notification_prefs').select('*').maybeSingle();
   if (error) throw new Error(error.message);

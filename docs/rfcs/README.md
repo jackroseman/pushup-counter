@@ -10,21 +10,36 @@ issue is worth a design pass.
 
 ## Lifecycle
 
+The issue list, filtered by label, should answer where work stands. An open
+issue has **exactly one** lifecycle label. Type labels (`feedback`,
+`feature-request`, `bug`) stay on for the life of the issue and are not a
+status. When the work reaches production, the issue is closed.
+
 ```
-Feedback, feature request, or bug issue
+Issue opened
         ↓
-  labeled rfc-needed
+  rfc-needed          (needs a design doc)
+  or type labels only (small, well-defined; ready to implement)
         ↓
-  RFC PR adds docs/rfcs/NNNN-slug.md and links the issue(s)
+  rfc:draft           RFC PR opened
         ↓
-  Draft → In review → Accepted or Rejected
+  rfc:in-review       RFC ready to decide
         ↓
-  Implementation PRs link the RFC (Closes #N, RFC becomes Implemented)
+  rfc:accepted        RFC merged as accepted
+  or closed           RFC rejected (not planned)
         ↓
-  dev → main release PR also lists Closes #N
+  in-progress         Implementation PR opened (Closes #N)
         ↓
-  Issues close when that PR merges to main (prod)
+  on-dev              That PR merged into dev
+        ↓
+  closed              Release PR merged into main (prod)
 ```
+
+A GitHub Action applies `in-progress` and `on-dev` from `Closes` / `Fixes` /
+`Resolves` lines on PRs into `dev`. RFC PRs use `Refs`, not `Closes`, so they
+do not trigger it. Set `rfc-needed`, `rfc:draft`, `rfc:in-review`, and
+`rfc:accepted` when you open or update the RFC (on the issues, and the matching
+status label on the RFC PR).
 
 1. **Issue.** Log what you heard or found. Use the Feedback, Feature request, or
    Bug report form, or open the same kind of issue with `gh` (commands below).
@@ -33,57 +48,85 @@ Feedback, feature request, or bug issue
    typo fixes, obvious bug fixes, and chores do not need an RFC.
 3. **RFC PR.** Branch from `dev` in a new worktree. Copy
    [0000-template.md](0000-template.md) to `docs/rfcs/NNNN-slug.md`, fill it in,
-   and open a PR **into `dev`**. The RFC must link the issue or issues that
+   and open a PR **into `dev`**. The first section after the title is
+   **In plain words**: a short, jargon-free restatement of what changes for a
+   user and why. Write it last. The RFC must link the issue or issues that
    prompted it. Do not start implementation in the RFC PR.
 4. **Review.** Status moves from Draft to In review when the write-up is ready
-   for Sunny. Keep the same status in the RFC front-matter and in the PR labels.
-   The PR description is the reading copy (see below). Sunny can answer the
+   for Jack. Keep the same status in the RFC front-matter and in the PR labels.
+   The PR description is the reading copy (see below). Jack can answer the
    numbered questions in one PR comment (for example, "1 library only, 2 no")
    or comment inline on the file.
-5. **Decision.** Sunny accepts or rejects the RFC. Update the front-matter and
+5. **Decision.** Jack accepts or rejects the RFC. Update the front-matter and
    labels, then merge the RFC PR (including rejected RFCs, so the number and the
    decision stay in the repo). If the RFC is rejected, close its source issues
    as **not planned**, with a comment that names the RFC and the reason.
 6. **Implementation.** Later PRs into `dev` do the work. Each one links the RFC
    (`Implements RFC NNNN`). The PR that completes the feature uses `Closes #N`
    for the source issues, and that same PR sets the RFC front-matter to
-   Implemented and the label to `rfc:implemented`. Do not close the issues by
-   hand when that PR merges into `dev`. Issues stay open until the work reaches
-   `main` (production), so an open issue means it is not in prod yet.
+   Implemented and the PR label to `rfc:implemented`. Opening that PR moves the
+   issues to `in-progress`. Do not close the issues by hand when the PR merges
+   into `dev`; they move to `on-dev` and stay open until the work reaches
+   `main` (production). An open issue means it is not in prod yet.
 7. **Release.** The `dev` → `main` release PR must also list `Closes #N` for
-   every issue it ships. GitHub only auto-closes issues from PRs merged into
-   the default branch, and it does not reliably chain those keywords through a
-   merge commit. The release-PR workflow copies the lines from the included
-   feature PRs. See [docs/RELEASING.md](../RELEASING.md).
+   every issue it ships, which should match the issues labeled `on-dev`. That
+   list comes from every `Closes` / `Refs` on the included implementation PRs
+   and from the `issues:` front-matter of RFC files this release implements,
+   so source and feedback issues close even if the implementing PR only used
+   `Refs`. GitHub only auto-closes issues from PRs merged into the default
+   branch, and it does not reliably chain those keywords through a merge
+   commit. After the release merges, verify each listed issue actually closed.
+   See [docs/RELEASING.md](../RELEASING.md).
 
-A Saturday review looks at issues labeled `rfc-needed`, open RFC PRs, and
-accepted RFCs that have not shipped. Open issues, including those whose
-completing PR has already merged to `dev`, are not in production yet.
+A Saturday review looks at issues labeled `rfc-needed`, open RFC PRs, accepted
+RFCs that have not been started, work `in-progress`, and issues `on-dev` that
+are waiting for a release. Open issues, including those already on `dev`, are
+not in production yet.
 
 ## Statuses and labels
 
-| Status in front-matter | PR label | Meaning |
+RFC pull requests use these labels. Every RFC PR also gets the `rfc` label.
+`rfc:draft`, `rfc:in-review`, and `rfc:accepted` are copied onto the source
+issues as well, so the issue list shows the same status. `rfc:rejected` and
+`rfc:implemented` stay on the RFC PR (`rfc:implemented` after the
+implementation PR, not only after the RFC merges).
+
+| Status in front-matter | PR label | Color | Meaning |
+| --- | --- | --- | --- |
+| Draft | `rfc:draft` | `#D4C5F9` | Write-up in progress |
+| In review | `rfc:in-review` | `#F9D0C4` | Ready for Jack to decide |
+| Accepted | `rfc:accepted` | `#0E8A16` | Agreed; implementation not started |
+| Rejected | `rfc:rejected` | `#B60205` | Will not be built, with the reason in the RFC |
+| Implemented | `rfc:implemented` | `#006B75` | The accepted work has been built (on `dev` or later) |
+
+The `rfc` label (`#5319E7`) marks an RFC pull request. Do not use it as an
+issue status.
+
+Issue type labels (keep these; they are not a lifecycle status):
+
+| Label | Color | Meaning |
 | --- | --- | --- |
-| Draft | `rfc:draft` | Write-up in progress |
-| In review | `rfc:in-review` | Ready for Sunny to decide |
-| Accepted | `rfc:accepted` | Agreed; not fully implemented yet |
-| Rejected | `rfc:rejected` | Will not be built, with the reason in the RFC |
-| Implemented | `rfc:implemented` | The accepted work has shipped |
+| `feedback` | `#FBCA04` | Something a user said, logged as close to verbatim as possible |
+| `feature-request` | `#1D76DB` | A proposed change or new capability |
+| `bug` | `#d73a4a` | Something wrong or broken |
 
-Every RFC PR also gets the `rfc` label.
+Issue lifecycle labels (exactly one on an open issue):
 
-Issue labels:
+| Label | Color | Meaning |
+| --- | --- | --- |
+| `rfc-needed` | `#FF8C00` | Needs an RFC before implementation |
+| `rfc:draft` | `#D4C5F9` | An RFC PR exists; write-up in progress |
+| `rfc:in-review` | `#F9D0C4` | The RFC is ready to decide |
+| `rfc:accepted` | `#0E8A16` | The RFC is accepted; implementation has not started |
+| `in-progress` | `#1F6FEB` | Implementation has started; a PR is open |
+| `on-dev` | `#D4A017` | Merged to `dev`; waiting for the production release |
 
-| Label | Meaning |
-| --- | --- |
-| `feedback` | Something a user said, logged as close to verbatim as possible |
-| `feature-request` | A proposed change or new capability |
-| `bug` | Something wrong or broken |
-| `rfc-needed` | This issue should get an RFC before implementation |
+Closed issues are in production. A small, well-defined issue that does not need
+an RFC starts with only type labels, which means it is ready to implement.
 
-Apply one status label at a time and change it when the status changes. The
-front-matter is the source of truth once the RFC is merged; keep the labels in
-step with it.
+Apply one lifecycle label at a time and change it when the status changes. The
+front-matter is the source of truth for the RFC document once it is merged;
+keep the PR and issue labels in step with it.
 
 ## Numbering and naming
 
@@ -120,9 +163,9 @@ nothing is printed, the next RFC is `0001`.
 
 ## Who decides
 
-Sunny (Jack Roseman) accepts or rejects RFCs. Anyone can log feedback, open a
+Jack Roseman accepts or rejects RFCs. Anyone can log feedback, open a
 feature or bug issue, label an issue `rfc-needed`, and draft an RFC PR. Do not
-merge an RFC PR unless Sunny has asked you to.
+merge an RFC PR unless Jack has asked you to.
 
 There are no time estimates in an RFC. Do not add a schedule, effort, or "when
 this will ship" section.
@@ -308,6 +351,6 @@ gh issue close N --repo jackroseman/pushup-counter --reason "not planned" \
 ```
 
 When the write-up is ready, switch the label from `rfc:draft` to `rfc:in-review`
-and mark the PR ready for review. After Sunny decides, set the front-matter and
+and mark the PR ready for review. After Jack decides, set the front-matter and
 the status label to Accepted or Rejected, then merge only if he has asked you
 to.

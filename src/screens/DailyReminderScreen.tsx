@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
 
-import { ListGroup, ListRow, SectionHeader, Text, color, gutter } from '../ui';
+import { ListGroup, ListRow, SectionHeader, Text, color, gutter, type, space, radius } from '../ui';
 import { clockLabel } from '../progress/settingsView';
 import { TimePill, TimeWheel } from './reminderTime';
 
@@ -20,7 +20,6 @@ export function DailyReminderScreen({
 }: {
   enabled: boolean;
   onEnabled: (value: boolean) => void;
-  /** `HH:MM`. */
   time: string;
   onTime: (hhmm: string) => void;
   preview: { title: string; body: string } | null;
@@ -98,20 +97,20 @@ function NotificationPreview({ title, body, time }: { title: string; body: strin
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.bg },
-  content: { paddingHorizontal: gutter, paddingBottom: 32 },
-  first: { marginTop: 16 },
+  content: { paddingHorizontal: gutter, paddingBottom: space.xxl },
+  first: { marginTop: space.md },
   preview: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    padding: 12,
-    borderRadius: 20,
+    gap: space.sm,
+    padding: space.sm,
+    borderRadius: radius.track,
     backgroundColor: color.elevated,
     borderWidth: 1,
     borderColor: color.separator,
   },
-  icon: { width: 38, height: 38, borderRadius: 9 },
+  icon: { width: 38, height: 38, borderRadius: radius.segmented },
   grow: { flex: 1, minWidth: 0 },
   previewHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  previewTitle: { fontSize: 15 },
+  previewTitle: { fontSize: type.subhead.fontSize },
 });

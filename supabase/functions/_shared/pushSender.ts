@@ -5,7 +5,6 @@ import { chunk, EXPO_PUSH_URL, ExpoMessage, ExpoTicket, isExpoPushToken, PushCon
 import { buildNotification, ClaimedNotification, isKnownNotificationKind } from './notificationContent.ts';
 
 export interface PushIO {
-  /** Active Expo tokens for these users. */
   tokensFor(userIds: string[]): Promise<{ userId: string; token: string }[]>;
   disable(tokens: string[]): Promise<void>;
   fetch: (url: string, init: { method: string; headers: Record<string, string>; body: string }) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
@@ -65,7 +64,6 @@ function tokensByUser(tokens: readonly { userId: string; token: string }[]): Map
   return byUser;
 }
 
-/** One message per (notification, device). Notifications with no text are skipped. */
 export function messagesFor(
   rows: readonly ClaimedNotification[],
   tokens: readonly { userId: string; token: string }[],

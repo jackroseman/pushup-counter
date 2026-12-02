@@ -3,8 +3,8 @@ import { StyleProp, ViewStyle } from 'react-native';
 
 import { Card } from './Card';
 import { Text } from './Text';
+import { space } from './tokens';
 
-/** Records grid tile (You, Set details, Friend): small label, big number, optional caption. */
 export function StatTile({
   label,
   value,
@@ -17,10 +17,8 @@ export function StatTile({
   label: string;
   value: string;
   caption?: string;
-  /** Number size: 34 on You, 28 in the three-up rows. */
   size?: number;
   align?: 'left' | 'center';
-  /** 12 pt padding (three-up rows) instead of 14. */
   compact?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -36,7 +34,7 @@ export function StatTile({
         {value}
       </Text>
       {caption ? (
-        <Text variant="caption" weight="400" style={{ marginTop: 4 }}>
+        <Text variant="caption" weight="400" style={{ marginTop: space.xxs }}>
           {caption}
         </Text>
       ) : null}

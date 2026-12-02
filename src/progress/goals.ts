@@ -10,7 +10,6 @@ export interface GoalEnrollment {
   programId: ProgramId | null;
   customDailyReps: number | null;
   startedOn: string;
-  /** Exclusive. Null while this is the open goal. */
   endedOn: string | null;
   recordedTimeZone: string;
 }

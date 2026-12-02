@@ -11,7 +11,7 @@ import {
   scoreLabel,
   timeLeft,
 } from '../src/battles/model';
-import { battleClockText, battleEndReason, BattleRules } from '../src/battles/battleClock';
+import { repNumber } from '../src/core';
 import { challengeCount } from '../src/progress/counted';
 import {
   BATTLE_QUEUE_KEY,
@@ -92,32 +92,10 @@ describe('battle model', () => {
   });
 });
 
-describe('battle clock', () => {
-  const timed: BattleRules = { format: 'timed', durationS: 60, idleEndS: 15, capS: 600 };
-  const maxReps: BattleRules = { format: 'max_reps', durationS: null, idleEndS: 15, capS: 600 };
-  const go = 1_000_000;
-
-  it('ends timed sets at the duration', () => {
-    expect(battleEndReason(timed, go + 59_999, go, null)).toBeNull();
-    expect(battleEndReason(timed, go + 60_000, go, null)).toBe('time_up');
-    expect(battleClockText(timed, go + 500, go, null)).toBe('1:00');
-    expect(battleClockText(timed, go + 50_500, go, null)).toBe('0:10');
-  });
-
-  it('ends max-reps sets after a pause or at the cap', () => {
-    expect(battleEndReason(maxReps, go + 14_000, go, null)).toBeNull();
-    expect(battleEndReason(maxReps, go + 15_000, go, null)).toBe('idle');
-    expect(battleEndReason(maxReps, go + 20_000, go, go + 10_000)).toBeNull();
-    expect(battleEndReason(maxReps, go + 25_000, go, go + 10_000)).toBe('idle');
-    expect(battleEndReason(maxReps, go + 600_000, go, go + 599_000)).toBe('cap');
-    expect(battleClockText(maxReps, go + 1_000, go, null)).toBe('');
-    expect(battleClockText(maxReps, go + 12_000, go, null)).toMatch(/Ends in 3/);
-  });
-});
 
 describe('counted reps (what the battle will count)', () => {
   const rep = (i: number, quality: Rep['quality'], t: number): Rep => ({
-    index: i,
+    index: repNumber(i),
     timestamp: t,
     quality,
     bottomDistance: 0.15,

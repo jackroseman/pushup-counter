@@ -7,7 +7,6 @@ export interface Workout {
   startedAt: number;
   timeZone?: string;
   countedReps: number;
-  /** Server receipt, ms. Absent on a set that never left the phone. */
   receivedAt?: number;
 }
 

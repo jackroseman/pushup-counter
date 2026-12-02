@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { Button, Text } from '../../ui';
+import { Button, Text, type, space } from '../../ui';
 import { gutter } from '../../ui/tokens';
 import { DEFAULT_PROGRAM } from '../../ui/models/goal';
 import { CUSTOM_GOAL, type GoalChoice, type ProgramId } from '../../progress';
@@ -9,14 +9,13 @@ import { CustomGoal } from '../goal/CustomGoal';
 import { GoalPicker } from '../goal/GoalPicker';
 import { OnboardingBar } from './OnboardingBar';
 
-/** Frame 2: step 2 of 3. The middle program is picked; Skip starts without a goal. */
 export function GoalPickScreen({
   onBack,
   onSkip,
   onContinue,
   saving,
 }: {
-  onBack: () => void;
+  onBack?: () => void;
   onSkip: () => void;
   onContinue: (choice: GoalChoice) => void;
   saving?: boolean;
@@ -57,7 +56,7 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   flex: { flex: 1 },
   pad: { paddingHorizontal: gutter },
-  title: { marginTop: 14 },
-  lead: { marginTop: 6, fontSize: 17, lineHeight: 23 },
-  footer: { paddingTop: 8, paddingBottom: 10 },
+  title: { marginTop: space.inset },
+  lead: { marginTop: space.tight, fontSize: type.body.fontSize, lineHeight: type.bodyLoose.lineHeight },
+  footer: { paddingTop: space.xs, paddingBottom: space.compact },
 });

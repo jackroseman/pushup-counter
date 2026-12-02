@@ -22,7 +22,6 @@ export function Countdown({
 }: {
   value: number;
   progress?: number;
-  /** Seconds in the whole countdown. */
   total?: number;
   size?: number;
   style?: StyleProp<ViewStyle>;
@@ -40,6 +39,7 @@ export function Countdown({
     >
       <RollingNumber
         value={value}
+        digits={1}
         distance={Math.round(fontSize * 0.13)}
         render={(v) => (
           <Text variant="hero" size={fontSize} accessibilityLiveRegion="assertive">

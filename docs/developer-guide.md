@@ -70,7 +70,7 @@ TypeScript, that rule belongs in a migration first.
 8. **Keep UI copy plain and generic**, so a later rule change does not break the
    sentence (see [Conventions](#conventions)).
 9. **Run `npm run ci`**, and in the PR say whether the change is OTA-safe or needs a
-   native build. Do not leave dev or test scaffolding in the shipped tree.
+   native build. Do not leave dev or test leftovers in the shipped tree.
 
 Tunable defaults (form-score weights, challenge lengths, friend visibility, the
 sign-in prompt, invite-link limits) already live in `public.app_settings`, not in
@@ -100,26 +100,26 @@ The store name is **Rep Royale: Push-up Battles**; the home-screen name is **Rep
 The slug, URL scheme (`pushupcounter://`), and bundle ids keep the older Pushup Counter
 name on purpose.
 
-* `App.tsx` — providers and the root navigator.
-* `src/ui/` — design system (tokens in `src/ui/tokens.ts`).
-* `src/navigation/` — Today, Compete, and You tabs, stack routes, and linking
+* `App.tsx`: providers and the root navigator.
+* `src/ui/`: design system (tokens in `src/ui/tokens.ts`).
+* `src/navigation/`: Today, Compete, and You tabs, stack routes, and linking
   (`pushupcounter://` and universal links).
-* `src/screens/` — the screens themselves, including `screens/compete/` and the set flow.
-* `src/session/` and `src/core/` — running a set, and the pure TypeScript detector,
+* `src/screens/`: the screens themselves, including `screens/compete/` and the set flow.
+* `src/session/` and `src/core/`: running a set, and the pure TypeScript detector,
   calibration, guidance, tilt, and analysis.
-* `src/progress/` — goals, Today and You models, formatters, nudges.
-* `src/battles/` — challenge and friend models, the thin RPC wrappers in `api.ts`,
+* `src/progress/`: goals, Today and You models, formatters, nudges.
+* `src/battles/`: challenge and friend models, the thin RPC wrappers in `api.ts`,
   New challenge, and the set upload queue.
-* `src/backend/` — the Supabase client, Sign in with Apple, identity, sync, and
+* `src/backend/`: the Supabase client, Sign in with Apple, identity, sync, and
   device / push-token registration. Without `EXPO_PUBLIC_SUPABASE_URL` and
   `EXPO_PUBLIC_SUPABASE_ANON_KEY` the client is `null` and the app runs offline,
   solo, with sign-in hidden. Those values are the publishable anon key and are
   public by design; RLS protects the data. Never put a service-role or secret key
   in an `EXPO_PUBLIC_` variable or in the app.
-* `src/invites/` — personal friend invite links.
-* `src/notifications/` — the in-app notification opt-in prompt and banner.
-* `src/storage/` — AsyncStorage history and settings.
-* `modules/pushup-sensors/` — the local Expo Module (Swift / Kotlin). Expo Go does
+* `src/invites/`: personal friend invite links.
+* `src/notifications/`: the in-app notification opt-in prompt and banner.
+* `src/storage/`: AsyncStorage history and settings.
+* `modules/pushup-sensors/`: the local Expo Module (Swift / Kotlin). Expo Go does
   not work; use the Pushup Dev development build.
 
 ### Supabase
@@ -193,11 +193,11 @@ action.
 **Edge Functions** (`supabase/functions/`, deployed with `--no-verify-jwt`; each
 function authorizes the request itself):
 
-* `submit-set` — the only way a best-set challenge attempt is written. Validates the
+* `submit-set`: the only way a best-set challenge attempt is written. Validates the
   payload, calls `submit_set` as the service role with the verified user id, then
   runs `finalize_challenges` and wakes `notify`. Solo sets use the `submit_set` RPC
   directly under RLS.
-* `notify` — drains the notification outbox and sends Expo pushes. Title and body
+* `notify`: drains the notification outbox and sends Expo pushes. Title and body
   are built at send time from live facts. Shared code lives in
   `supabase/functions/_shared/` (`expoPush.ts`, `pushSender.ts`,
   `notificationContent.ts`, `setValidation.ts`).
@@ -244,7 +244,7 @@ checked through their PR only.
 
 | Job | What it does | Required to merge? |
 | --- | --- | --- |
-| `checks` | `npm ci`, `expo lint` (0 errors, `--max-warnings 16`; the cap only goes down), `jest --ci`, `npm run test:db`, `node --test scripts/tests/eas-ship-cases.mjs`, `tsc --noEmit`, `npm --prefix web run check`, `expo export --platform ios` | **Yes.** Do not rename this job without updating branch protection. |
+| `checks` | `npm ci`, `expo lint` (0 errors, `--max-warnings 16`; the cap only goes down), `jest --ci`, `npm run test:db`, `node --test scripts/tests/eas-ship-cases.mjs`, `node --test supabase/tests/advisor-check.test.mjs`, `tsc --noEmit`, `npm --prefix web run check`, `expo export --platform ios` | **Yes.** Do not rename this job without updating branch protection. |
 | `expo-doctor (advisory)` | `npx expo-doctor` | No |
 | `should-ship` | On a push to `dev` or `main` only: whether the commit changed app code. Ignores markdown, `docs/`, `__tests__/`, `supabase/`, `.github/`, `tools/`, and `web/`. | No |
 | `ship` | Starts `eas-ship.yml` for that exact SHA, only if `checks` passed and `should-ship` said yes | No |
@@ -295,9 +295,9 @@ EAS builds are limited (see [RELEASING.md](RELEASING.md) for the current budget)
 Builds happen only for a native change or a manual run: at most one dev build and
 one store build per native change. JS-only work must leave the native fingerprint
 unchanged and ship as an OTA. Do not start `build-dev.yml` or
-`build-production.yml` by hand unless you need a new binary (for example the dev
-client expired after 14 days, or you are retrying an upload with
-`eas submit -p ios --id <build id>` — that retry does not use a new build).
+`build-production.yml` by hand unless you need a new binary, for example when the
+dev client expired after 14 days. Retrying an upload with
+`eas submit -p ios --id <build id>` does not use a new build.
 
 The EAS workflows in `.eas/workflows/` have no push trigger. They only run when
 `eas-ship.sh` starts them or when someone runs them by hand.
@@ -307,8 +307,11 @@ The EAS workflows in `.eas/workflows/` have no push trigger. They only run when
 [`.github/workflows/supabase-deploy.yml`](../.github/workflows/supabase-deploy.yml)
 is a separate workflow. It runs only on a **push** to `dev` (staging) or `main`
 (production) when `supabase/migrations/` or `supabase/functions/` changed, never on
-pull requests. It applies pending migrations (`supabase db push`) and then deploys
-every Edge Function (`supabase functions deploy --no-verify-jwt --use-api --yes`).
+pull requests. It applies pending migrations (`supabase db push`), then runs the hosted advisor
+allowlist check (`node supabase/tests/advisor-check.mjs` against
+`supabase/advisor-allowlist.json`; a new WARN or ERROR not on that list fails the
+deploy), and then deploys every Edge Function
+(`supabase functions deploy --no-verify-jwt --use-api --yes`).
 Folders that start with `_` are shared code, not functions. After a deploy it wakes
 `notify` once so the function can register its URL with the database.
 
@@ -332,8 +335,17 @@ turn it off to write. It only runs from `dev` or `main`.
   users and identities.
 * **Never copied:** `push_tokens` (staging must never push to a real phone), the
   notification outbox, `private.server_config` (the staging notify URL), `app_settings`
-  (staging owns its tuning), auth sessions and tokens. The test bot
-  (`supabase/staging/test_bot.sql`) is kept.
+  (staging owns its tuning), auth sessions and tokens. After a sync those emptied
+  tables, and `auth.sessions`, are empty.
+* **Kept on staging:** the test bot (`supabase/staging/test_bot.sql`) stays, so
+  `auth.users`, `profiles`, and `notification_prefs` are one row higher than
+  production when it is present. Staging-only `detector_configs` rows that
+  production does not yet have (for example the RFC 0002 version 4 row) are kept
+  with their original ids, so the id stays stable across syncs. If production
+  already has the same settings, the production row is kept; if it already uses
+  that id for different settings, the staging row is not put back.
+* **Verification:** the workflow checks those rules and fails on any other
+  count difference, a missing test bot, or a missing `@jack`.
 * **Scrubbed:** every user except `@jack` loses email, phone and metadata and gets a made-up
   Apple subject, so only `@jack` can sign in (with Apple, on a dev build). Usernames and
   display names are kept. After a sync you sign in again, because sessions are not copied.
@@ -343,6 +355,8 @@ turn it off to write. It only runs from `dev` or `main`.
   column without a default fails the load and rolls it back, as it would on production's
   real rows. Migrations are not replayed, so a backfill inside a new dev migration does not
   touch copied rows. To rehearse a release, sync first, then apply the pending migrations.
+  Staging-only detector configs are an exception: they are kept through the sync, so a
+  migration that already ran on staging does not have to be replayed just to restore them.
 * **Public repo:** the log shows row counts only. Never add output of row values, SQL or an
   API response body, and never upload the data as an artifact.
 
@@ -378,13 +392,17 @@ database test asserts one of those: who can leave, whether a forfeit sits outsid
 W-T-L, which period a result falls in, who is denied. A test that only calls a
 function so the suite can say it was touched does not count.
 
-`npm run test:db` ends with a coverage check (`supabase/tests/coverage.mjs`). After
-migrations it lists every public function and view and fails if any lacks a
-behavioral test: a `checks[title]` assertion or an `expect ERR` step that names it.
-Triggers, scoring helpers, and views that exist only as sources for an already-tested
-RPC are listed in that file with a reason; they are intentionally not tested
-directly. PGlite does not increment `pg_stat_user_functions`, so the check uses the
-live catalog plus the cases file rather than Postgres call counts.
+`npm run test:db` ends with a coverage check (`supabase/tests/coverage.mjs`) and a
+catalog assertion (`supabase/tests/catalog-assert.mjs`). After migrations it lists
+every public function and view and fails if any lacks a behavioral test: a
+`checks[title]` assertion or an `expect ERR` step that names it. It also fails if
+any public or private function is missing `search_path`, if a foreign key in those
+schemas has no covering index, or if `authenticated`/`anon` EXECUTE grants on
+private functions drift from `supabase/advisor-allowlist.json`. Triggers, scoring
+helpers, and views that exist only as sources for an already-tested RPC are listed
+in coverage.mjs with a reason; they are intentionally not tested directly. PGlite
+does not increment `pg_stat_user_functions`, so the check uses the live catalog plus
+the cases file rather than Postgres call counts.
 
 To look at UI without a phone, see "Rendering screens" below.
 
@@ -442,7 +460,7 @@ internal names ("RPC", "fingerprint", "battle_id") in the UI.
 diagnostics, unused feature flags, temporary fixtures, or commented-out experiments
 in `src/`, `supabase/`, or anything else that ships. Preview and capture tooling
 belongs under `tools/`, which is not part of the app fingerprint. A missing
-`accessibilityLabel` in the app is a real fix, not test scaffolding.
+`accessibilityLabel` in the app is a real fix, not a test leftover.
 
 **Design first for new features.** Agree the screens and the empty states before
 writing product code. Existing sources of truth are the rebrand frames and empty
@@ -475,23 +493,23 @@ The lifecycle, template, labels, and `gh` commands are in
 
 ## Where to read more
 
-* [CONTRIBUTING.md](../CONTRIBUTING.md) — branches, PRs, CI, the dev client, rollbacks,
+* [CONTRIBUTING.md](../CONTRIBUTING.md): branches, PRs, CI, the dev client, rollbacks,
   secrets.
-* [docs/rfcs/README.md](rfcs/README.md) — feedback issues, RFC lifecycle, and the RFC template.
-* [docs/RELEASING.md](RELEASING.md) — what happens after a merge, OTA vs a native
+* [docs/rfcs/README.md](rfcs/README.md): feedback issues, RFC lifecycle, and the RFC template.
+* [docs/RELEASING.md](RELEASING.md): what happens after a merge, OTA vs a native
   build, the `dev` → `main` recipe, the build budget, by-hand commands.
-* [docs/notification-experience.md](notification-experience.md) — the living contract
+* [docs/notification-experience.md](notification-experience.md): the living contract
   for every push (trigger, recipient, copy, destination, throttling) and the in-app
   opt-in flow.
 * [docs/battles/ARCHITECTURE.md](battles/ARCHITECTURE.md) and
-  [docs/battles/SPEC.md](battles/SPEC.md) — earlier protocol and architecture notes.
+  [docs/battles/SPEC.md](battles/SPEC.md): earlier protocol and architecture notes.
   They still say "battles"; the live schema is `supabase/migrations/`.
-* [docs/rebrand/](rebrand/) — design system, 30 flow frames, 15 empty states, and the
+* [docs/rebrand/](rebrand/): design system, 30 flow frames, 15 empty states, and the
   implementation plan.
-* [docs/ui-preview.md](ui-preview.md) — web preview and UI capture for PRs.
-* [web/README.md](../web/README.md) — the invite page and apple-app-site-association
+* [docs/ui-preview.md](ui-preview.md): web preview and UI capture for PRs.
+* [web/README.md](../web/README.md): the invite page and apple-app-site-association
   on Vercel.
-* [README.md](../README.md) — what the app does, how counting works, and local setup.
+* [README.md](../README.md): what the app does, how counting works, and local setup.
 
 ## Known tech debt: opinions that still live in the app
 
@@ -503,7 +521,7 @@ Resolved in the open-challenge work (`my_open_challenges`, `challenge_record_per
 `my_challenge_record`, the upgraded `friend_challenge_record` / `my_challenges`,
 and `rematch_defaults`):
 
-* Challenge list sections, sort order, `can_do_push_ups`, and call to action — the
+* Challenge list sections, sort order, `can_do_push_ups`, and call to action: the
   app lays out `my_open_challenges` (`YourTurnList` on Today and Compete). Today's
   leftover "your move" card is gone; without action rows, only "Challenge a friend"
   remains when the person has friends.
@@ -511,7 +529,7 @@ and `rematch_defaults`):
   passes the chosen `from` / `to` into the record RPCs. W-T-L, forfeits as a
   footnote, and declined invites omitted are computed in the record RPCs.
   `friend_challenge_record` also returns `bestSet`.
-* Result wording, whether to crown a winner, whose score to showcase, and whether
+* Result wording, whether to crown a winner, whose score to show, and whether
   the detail is a head-to-head card, standings, or a team goal come from
   `my_challenges` (`resultTitle`, `resultCrowned`, `resultShowcaseUserId`,
   `detailLayout`, `needsResponse`, `myOutcome`, `myOutcomeLabel`).

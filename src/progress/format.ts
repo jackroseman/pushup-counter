@@ -35,7 +35,6 @@ function toIsoDate(value: string | number, timeZone: string): string {
   return localDate(ms, timeZone);
 }
 
-/** `9:30 AM`, `6:40 PM`. */
 export function formatClockTime(value: number | string, timeZone: string = defaultTimeZone()): string {
   const ms = toMs(value);
   if (!Number.isFinite(ms)) return '';
@@ -50,7 +49,6 @@ export function formatClockTime(value: number | string, timeZone: string = defau
   return `${get('hour')}:${get('minute')} ${period}`;
 }
 
-/** `Nov 9`, or `Nov 9, 2025` when in another year. */
 export function formatShortDate(
   dateOrMs: string | number,
   timeZone: string = defaultTimeZone(),
@@ -63,7 +61,6 @@ export function formatShortDate(
   return year === currentYear ? label : `${label}, ${year}`;
 }
 
-/** `Today`, `Yesterday`, weekday within the last 6 days, else `Nov 9`. */
 export function formatFriendlyDay(
   dateOrMs: string | number,
   nowMs: number = Date.now(),
@@ -78,7 +75,6 @@ export function formatFriendlyDay(
   return formatShortDate(iso, timeZone, nowMs);
 }
 
-/** `Today, 9:30 AM`, `Yesterday, 6:40 PM`, `Monday, 7:10 AM`, `Nov 9, 7:10 AM`. */
 export function formatSetDateTime(
   msOrIso: number | string,
   nowMs: number = Date.now(),
@@ -96,7 +92,6 @@ export function formatTodaySubtitle(nowMs: number = Date.now(), timeZone: string
   return `${weekdayName(iso)}, ${FULL_MONTHS[month - 1]} ${day}`;
 }
 
-/** `Thursday, 6:00 PM` when within the next week, else `Dec 3, 6:00 PM`. */
 export function formatDeadline(
   msOrIso: number | string,
   nowMs: number = Date.now(),
@@ -111,7 +106,6 @@ export function formatDeadline(
   return `${day}, ${formatClockTime(ms, timeZone)}`;
 }
 
-/** `Just now`, `5m ago`, `2h ago`, `Yesterday`, `3d ago`, else `Nov 9`. */
 export function formatRelativeAgo(
   msOrIso: number | string,
   nowMs: number = Date.now(),
@@ -131,7 +125,6 @@ export function formatRelativeAgo(
   return formatShortDate(iso, timeZone, nowMs);
 }
 
-/** `Since October`, or `Since October 2025` when in another year. */
 export function formatSinceMonth(
   msOrIso: number | string,
   nowMs: number = Date.now(),

@@ -1,4 +1,5 @@
 import { notificationLink, parseAppLink } from '../src/backend/linking';
+import { INVITE_WEB_ORIGIN } from '../src/invites/links';
 import { readBackendConfig } from '../src/backend/config';
 import { getStateFromPath, linkingConfig } from '../src/navigation/linkingConfig';
 
@@ -124,8 +125,8 @@ describe('personal invite links', () => {
   it('parses the scheme and web forms', () => {
     expect(parseAppLink('pushupcounter://i/k7m2qx9p')).toEqual({ type: 'friendInvite', code: 'k7m2qx9p' });
     expect(parseAppLink('pushupcounter://i/K7M2QX9P')).toEqual({ type: 'friendInvite', code: 'k7m2qx9p' });
-    expect(parseAppLink('https://reproyale.vercel.app/i/k7m2qx9p')).toEqual({ type: 'friendInvite', code: 'k7m2qx9p' });
-    expect(parseAppLink('https://reproyale.vercel.app/i/k7m2qx9p/?utm=x')).toEqual({ type: 'friendInvite', code: 'k7m2qx9p' });
+    expect(parseAppLink(`${INVITE_WEB_ORIGIN}/i/k7m2qx9p`)).toEqual({ type: 'friendInvite', code: 'k7m2qx9p' });
+    expect(parseAppLink(`${INVITE_WEB_ORIGIN}/i/k7m2qx9p/?utm=x`)).toEqual({ type: 'friendInvite', code: 'k7m2qx9p' });
   });
 
   it('rejects bad codes and other hosts', () => {
@@ -134,8 +135,8 @@ describe('personal invite links', () => {
       'pushupcounter://i/k7m2qx9p0',
       'pushupcounter://i/k7m2qx9o',
       'pushupcounter://i/k7m2qx9p/extra',
-      'https://reproyale.vercel.app/i/',
-      'https://reproyale.vercel.app/x/k7m2qx9p',
+      `${INVITE_WEB_ORIGIN}/i/`,
+      `${INVITE_WEB_ORIGIN}/x/k7m2qx9p`,
       'https://example.com/i/k7m2qx9p',
     ]) {
       expect(parseAppLink(url)).toBeNull();

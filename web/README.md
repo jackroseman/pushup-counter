@@ -1,6 +1,6 @@
 # web/: invite page and apple-app-site-association
 
-Serves `https://reproyale.vercel.app` (privacy and support pages use public contact email `jackroseman33@yahoo.com`):
+Serves the public site (default origin and contact email live in `config.js`):
 
 - `/i/<code>`: the friend invite page (server-rendered by `api/invite.js`, so Messages link
   previews show the inviter's name). On iPhone it shows three numbered steps (get TestFlight,
@@ -17,9 +17,10 @@ web-only merge never publishes an OTA or starts a build.
 
 ## Config
 
-All links live in `config.js` (TestFlight join link, TestFlight app, App Store link once
-live, team and bundle ids). When `APP_STORE_URL` is set, the page switches to the App Store
-variant.
+All links live in `config.js` (site origin, contact email, TestFlight join link, TestFlight
+app, App Store link once live, team and bundle ids). When `APP_STORE_URL` is set, the page
+switches to the App Store variant. The committed origin and contact email must match
+`src/config/site.json` in the app; `npm --prefix web run check` verifies that.
 
 Vercel environment variables (Project → Settings → Environment Variables):
 
@@ -27,9 +28,13 @@ Vercel environment variables (Project → Settings → Environment Variables):
 | --- | --- | --- |
 | `SUPABASE_URL` | staging URL | production URL |
 | `SUPABASE_ANON_KEY` | staging anon key | production anon key |
+| `SITE_URL` | optional origin override (`https://…`, no trailing slash) | same, for a custom domain |
+| `CONTACT_EMAIL` | optional contact-email override | same |
 
-Without them the page still works; it just leaves out the inviter's name. Only the
-`friend_invite_preview` RPC is called (granted to `anon`).
+`SITE_URL` and `CONTACT_EMAIL` override the defaults in `config.js` at build and render
+time. The Vercel build rerenders `public/*.html` from those values, then runs the checks.
+Without the Supabase variables the invite page still works; it just leaves out the
+inviter's name. Only the `friend_invite_preview` RPC is called (granted to `anon`).
 
 ## Commands
 
@@ -45,4 +50,4 @@ npm --prefix tools/preview run capture:web   # screenshots into tools/preview/ou
 Root Directory `web`, framework "Other". `vercel.json` sets the build (`node scripts/check.js`),
 the `/i/:code` rewrite, the AASA headers and an `ignoreCommand` that skips deploys when
 nothing under `web/` changed. Pull requests get preview deployments; `main` deploys to
-production (reproyale.vercel.app).
+production.

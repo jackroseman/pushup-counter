@@ -10,7 +10,6 @@ const { renderInvitePage, renderHome, renderPrivacy, renderSupport } = require('
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1';
 const DESKTOP = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15';
 const SUNNY = { status: 'ok', inviter: { username: 'sunny', displayName: 'Sunny' } };
-const ORIGIN = 'https://reproyale.vercel.app';
 
 const VARIANTS = [
   { id: 'landing', userAgent: IPHONE, preview: SUNNY },
@@ -23,7 +22,7 @@ const VARIANTS = [
 async function renderAll() {
   const out = [];
   for (const v of VARIANTS) {
-    const r = await renderInvitePage({ code: 'k7m2qx9p', origin: ORIGIN, userAgent: v.userAgent, preview: v.preview, cfg: v.cfg });
+    const r = await renderInvitePage({ code: 'k7m2qx9p', origin: config.ORIGIN, userAgent: v.userAgent, preview: v.preview, cfg: v.cfg });
     out.push({ ...v, ...r });
   }
   return out;

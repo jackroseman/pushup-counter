@@ -6,7 +6,7 @@ const { renderInvitePage } = require('../lib/render');
 
 module.exports = async function handler(req, res) {
   const raw = String((req.query && req.query.code) || '').trim().toLowerCase();
-  const host = req.headers['x-forwarded-host'] || req.headers.host || 'reproyale.vercel.app';
+  const host = req.headers['x-forwarded-host'] || req.headers.host || new URL(config.ORIGIN).host;
   const origin = `https://${host}`;
   const preview = config.CODE.test(raw) ? await fetchPreview(raw) : { status: 'invalid', inviter: null };
   const { status, html } = await renderInvitePage({ code: raw, origin, userAgent: req.headers['user-agent'] || '', preview });

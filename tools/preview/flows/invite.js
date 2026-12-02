@@ -1,5 +1,6 @@
 // Personal invite links (docs/rebrand/IMPLEMENTATION_PLAN.md, invite frames a*/b*): sharing your
 // link, and every way a friend's link can open. Run one with e.g. `capture -- invite-open`.
+const { ORIGIN } = require('../../../web/config');
 const SUNNY_CODE = 'k7m2qx9p';
 const MAYA = { id: '77777777-7777-4777-8777-777777777777', username: 'maya', display_name: 'Maya', time_zone: 'America/New_York' };
 const sunny = (status) => ({ status, inviter: { username: 'sunny', displayName: 'Sunny', userId: '11111111-1111-4111-8111-111111111111' } });
@@ -20,7 +21,7 @@ module.exports = {
         await tap('Copy link', { wait: 400 });
         await shot('copied');
         const copied = await page.evaluate(() => window.__previewClipboard);
-        if (copied !== `https://reproyale.vercel.app/i/${SUNNY_CODE}`) throw new Error(`Copied ${copied}`);
+        if (copied !== `${ORIGIN}/i/${SUNNY_CODE}`) throw new Error(`Copied ${copied}`);
         await tap('Show QR code', { wait: 1800 });
         await shot('qr');
       },

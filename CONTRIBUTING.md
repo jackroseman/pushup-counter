@@ -260,3 +260,16 @@ live on EAS.
   secret key in an `EXPO_PUBLIC_` variable or in the app.
 * Without the Supabase variables (e.g. a plain local `npx expo start`), the app runs in
   offline solo mode and hides sign-in.
+* **Sign in with Apple revocation** (`apple-token` Edge Function) uses four Supabase
+  Edge Function secrets, set per project with `supabase secrets set` from an env
+  file (never committed, never printed, never put in chat):
+  * `APPLE_TEAM_ID` (not a secret)
+  * `APPLE_SIWA_KEY_ID` (not a secret)
+  * `APPLE_CLIENT_ID` (not a secret): the `.dev` bundle id on staging,
+    `com.jackroseman.pushupcounter` on production
+  * `APPLE_SIWA_PRIVATE_KEY`: the Sign in with Apple `.p8` contents (the only secret
+    of the four)
+  The key owner should keep a private backup, because Apple allows only one
+  download. Staging already has these four secrets. Production is set at release,
+  with Jack's OK; see
+  [docs/RELEASING.md](docs/RELEASING.md#sign-in-with-apple-secrets-on-production).

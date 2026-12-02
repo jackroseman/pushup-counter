@@ -99,7 +99,11 @@ The EAS workflows in `.eas/workflows/` have **no push trigger**. They only run w
    `Closes #N` close automatically when this merge lands on `main`.
 4. Watch **Actions -> CI** (the merge commit's `checks`, then `ship` if the change is
    shippable) and **Actions -> EAS ship** on GitHub. If `checks` is red, nothing is
-   published and no build is started.
+   published and no build is started. If production does not yet have the four
+   `APPLE_*` Edge Function secrets for `apple-token`, set them on production with
+   Jack's OK (see [below](#sign-in-with-apple-secrets-on-production)). Staging
+   already has them. Until they are set, account deletion still works, but Apple
+   is not told to drop Sign in with Apple access.
    * OTA: TestFlight installs get it on the next launch and run it on the launch after.
    * Build: follow the link to the EAS workflow. Testers get it in TestFlight once Apple has
      processed it (about 10-30 min; the first build of a version for external testers needs
@@ -141,3 +145,30 @@ See CONTRIBUTING.md section 9 (`eas update:republish`, revert PRs).
   production profile and list store builds). Without it, ship warns and ships nothing,
   and the auto version bump cannot run.
 * EAS credentials (App Store Connect API key) for the upload, stored on EAS. Never commit a `.p8`.
+* Sign in with Apple revocation secrets for the `apple-token` Edge Function: staging
+  already has them; production is set at release (next section).
+
+## Sign in with Apple secrets on production
+
+The `apple-token` function reads four Edge Function secrets. Staging already has
+them. Set them on production **only at release, and only with Jack's OK**, using
+`supabase secrets set` from an env file (never committed) so the private key is
+never printed or pasted into chat.
+
+* `APPLE_TEAM_ID` — not a secret
+* `APPLE_SIWA_KEY_ID` — not a secret
+* `APPLE_CLIENT_ID` — the `.dev` bundle id on staging, `com.jackroseman.pushupcounter`
+  on production; not a secret
+* `APPLE_SIWA_PRIVATE_KEY` — the Sign in with Apple `.p8` contents; the only secret
+  of the four
+
+```bash
+# After Jack has said yes. Write a mode-600 env file (never commit it) and:
+supabase secrets set --env-file <that file> --yes
+```
+
+The key owner should keep a private backup, because Apple allows only one
+download. Never commit the key, print it, or put it in chat.
+
+Until these four are set, `apple-token` on production stores nothing and leaves
+the revocation queue alone.

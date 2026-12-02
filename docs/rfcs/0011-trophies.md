@@ -240,7 +240,7 @@ The migration runs `award_trophies` for every existing user. It stores each trop
 
 ### Cleanup after old versions retire
 
-Once installed versions that use `my_progress().badges` are gone, remove the client-side milestone code, one copy of `MILESTONES`, `badgesFor`, `celebrate`'s milestone branch and `nextMilestone`. This is tracked the same way as [#127](https://github.com/jackroseman/pushup-counter/issues/127). It is not part of the first implementation PR.
+Once installed versions that use `my_progress().badges` are gone, remove the client-side milestone code, one copy of `MILESTONES`, `badgesFor`, `celebrate`'s milestone branch and `nextMilestone`. [#160](https://github.com/jackroseman/pushup-counter/issues/160) tracks it, like [#127](https://github.com/jackroseman/pushup-counter/issues/127) does for the improvement key. It is not part of the first implementation PR.
 
 ## Testing
 

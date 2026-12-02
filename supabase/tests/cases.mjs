@@ -2512,3 +2512,63 @@ Object.assign(checks, {
     ok(r[r.length - 1][0].value === 'https://example.supabase.co/functions/v1/apple-token', JSON.stringify(r));
   },
 });
+
+const NF='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa10f', NF2='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa20f';
+steps.push(
+  ['names: setup filter users', `insert into auth.users values ('${NF}'),('${NF2}');`],
+  ['names: a normal username and display name still save', `${as(NF)} insert into profiles(id,username,display_name) values ('${NF}','nfilter','Jack'); reset role; select username, display_name from profiles where id='${NF}';`],
+  ['names: blocked username is rejected (expect ERR)', `${as(NF2)} insert into profiles(id,username) values ('${NF2}','admin'); reset role;`],
+  ['names: blocked display name is rejected (expect ERR)', `${as(NF)} update profiles set display_name='fuck' where id='${NF}'; reset role;`],
+  ['names: reserved product name is rejected (expect ERR)', `${as(NF)} update profiles set display_name='Rep Royale' where id='${NF}'; reset role;`],
+  ['names: timezone update still works', `${as(NF)} update profiles set time_zone='Europe/Paris' where id='${NF}'; select display_name, time_zone from profiles where id='${NF}'; reset role;`],
+  ['names: username_available still only checks format and uniqueness', `${as(NF)} select username_available('admin') free_reserved, username_available('nfilter') taken, username_available('fresh_name') free; reset role;`],
+  ['names: check_violation message is generic', `${as(NF)}
+do $names$
+begin
+  update public.profiles set display_name = 'fuck' where id = '${NF}';
+  raise exception 'blocked display name was accepted';
+exception
+  when check_violation then
+    if sqlerrm <> 'That name is not allowed.' then
+      raise exception 'wrong message: %', sqlerrm;
+    end if;
+  when others then
+    raise exception 'wrong err % %', sqlstate, sqlerrm;
+end;
+$names$;
+reset role;
+select display_name from profiles where id='${NF}';`],
+  ['names: grandfathered blocked name can still change other columns', `
+alter table public.profiles disable trigger profiles_name_filter;
+insert into auth.users values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa30f');
+insert into public.profiles(id,username,display_name,time_zone)
+  values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa30f','badnamex','fuck','UTC');
+alter table public.profiles enable trigger profiles_name_filter;
+select set_config('request.jwt.claim.role','authenticated',false);
+set role authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa30f',false);
+update public.profiles set time_zone = 'America/New_York' where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa30f';
+reset role;
+select set_config('request.jwt.claim.role','',false);
+select display_name, time_zone from public.profiles where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa30f';`],
+  ['names: grandfathered row cannot set a new blocked display name (expect ERR)', `
+select set_config('request.jwt.claim.role','authenticated',false);
+set role authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa30f',false);
+update public.profiles set display_name = 'admin' where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa30f';
+reset role;`],
+  ['names: replica role can insert a blocked name, as staging sync does', `
+set session_replication_role = replica;
+insert into auth.users values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa40f');
+insert into public.profiles(id,username,display_name) values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa40f','syncadmin','admin');
+set session_replication_role = origin;
+select username from public.profiles where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa40f';`],
+);
+Object.assign(checks, {
+  'names: a normal username and display name still save': (r) => ok(r[0][0].username === 'nfilter' && r[0][0].display_name === 'Jack', JSON.stringify(r)),
+  'names: timezone update still works': (r) => ok(r[0][0].display_name === 'Jack' && r[0][0].time_zone === 'Europe/Paris', JSON.stringify(r)),
+  'names: username_available still only checks format and uniqueness': (r) => ok(r[0][0].free_reserved === true && r[0][0].taken === false && r[0][0].free === true, JSON.stringify(r[0])),
+  'names: check_violation message is generic': (r) => ok(r[0][0].display_name === 'Jack', JSON.stringify(r)),
+  'names: grandfathered blocked name can still change other columns': (r) => ok(r[0][0].display_name === 'fuck' && r[0][0].time_zone === 'America/New_York', JSON.stringify(r)),
+  'names: replica role can insert a blocked name, as staging sync does': (r) => ok(r[0][0].username === 'syncadmin', JSON.stringify(r)),
+});

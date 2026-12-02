@@ -42,7 +42,7 @@
       "name": "rls_enabled_no_policy",
       "level": "INFO",
       "schema": "private",
-      "entities": ["apple_token_revocations", "apple_tokens", "friend_invite_redemptions", "notification_outbox", "server_config"],
+      "entities": ["apple_token_revocations", "apple_tokens", "friend_invite_redemptions", "notification_outbox", "profile_name_terms", "server_config"],
       "reason": "Internal tables: RLS on, no policies, privileges revoked from anon and authenticated. Documented, not a failure."
     },
     {

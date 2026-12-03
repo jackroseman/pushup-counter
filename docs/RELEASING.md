@@ -185,20 +185,20 @@ optional one. Set them per project with `supabase secrets set` from a mode-600 e
 
 * `RESEND_API_KEY` — a Resend API key with sending access. The only real secret.
 * `REPORT_ALERT_EMAIL` — the address that gets the alerts. Not in the repo or the app.
-* `REPORT_ALERT_FROM` — the sender, `Rep Royale <alerts@reproyale.app>`. It is optional in the
+* `REPORT_ALERT_FROM` — the sender, `Rep Royale <alerts@SITE-DOMAIN>`, where `SITE-DOMAIN` is the host in `src/config/site.json`. It is optional in the
   code, but set it on every project that has the other two. Without it the function uses
   Resend's test sender (`onboarding@resend.dev`), which can only deliver to the address the
-  Resend account was created with, so alerts to `help@reproyale.app` would be refused.
-  The domain `reproyale.app` must be added in Resend and show **Verified** first, with the
+  Resend account was created with, so alerts to the contact address would be refused.
+  The site domain must be added in Resend and show **Verified** first, with the
   DNS records Resend lists (DKIM, and SPF and MX on a `send` subdomain) added in Vercel DNS.
-  Those records do not touch the root MX records that forward `help@` through ImprovMX. A
-  `_dmarc` TXT record (`p=none`, reports to `help@reproyale.app`) is in place too.
+  Those records do not touch the root MX records that forward the contact address through ImprovMX. A
+  `_dmarc` TXT record (`p=none`, reports to the contact address) is in place too.
 
 Set `RESEND_API_KEY` and `REPORT_ALERT_EMAIL` on a project only once the sending domain is
 verified and `REPORT_ALERT_FROM` is set in the same step. A refused send counts as a failed
 try, and after 20 tries a report's email is no longer attempted (the report stays in the
 queue). To check delivery after setting them, file a report on staging and look for the email
-at `help@reproyale.app`.
+at the contact address (`contactEmail` in `src/config/site.json`).
 
 Resend's free plan allows 100 emails a day and 3,000 a month. Until both required
 secrets are set, `report-alert` sends nothing and leaves reports in the queue; they are
@@ -214,7 +214,7 @@ reminder routine; nothing in the repo sends a warning.
 
 | What | When it lapses | What breaks | What to do |
 |------|----------------|-------------|------------|
-| Domain `reproyale.app` (registered through Vercel) | Dec 3, 2027, 9:16 AM Eastern. Auto-renew is on | Site, privacy and support pages, invite links, `help@` forwarding, admin dashboard hosts | Keep the card on the Vercel account valid. Check in Nov 2027 |
+| The site domain (`siteUrl` in `src/config/site.json`, registered through Vercel) | Dec 3, 2027, 9:16 AM Eastern. Auto-renew is on | Site, privacy and support pages, invite links, `help@` forwarding, admin dashboard hosts | Keep the card on the Vercel account valid. Check in Nov 2027 |
 | Apple web client secret (Supabase Auth, Apple provider, Services ID `com.jackroseman.pushupcounter.web`) | At most 6 months after it is generated, separately for staging and production | Admin dashboard sign-in only. The iPhone app signs in natively and does not use it | Generate a new one and paste it into that project's Auth settings. Set a reminder when each one is created, about 5 months out. Staging's runs out about Jun 1, 2027. Production's date starts when it is set at release |
 | Apple Developer Program membership | Yearly. Paid Oct 2026, so about Oct 2027 | App Store listing and TestFlight stop, and new builds cannot be signed | Renew in App Store Connect before the date Apple shows under Membership |
 | TestFlight builds | 90 days after each upload | Testers lose that build | Ship a newer build before then. The public App Store release replaces this |

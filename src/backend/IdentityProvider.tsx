@@ -118,7 +118,9 @@ export function IdentityProvider({ children }: { children: React.ReactNode }) {
 
   const hasProfile = !!profile && profile.id === userId;
   const profileRef = useRef(profile);
-  profileRef.current = profile;
+  useEffect(() => {
+    profileRef.current = profile;
+  }, [profile]);
 
   // The phone zone follows the person. A zone change does not move sets already recorded.
   useEffect(() => {
@@ -202,7 +204,9 @@ export function IdentityProvider({ children }: { children: React.ReactNode }) {
   }, [deviceId]);
 
   const deviceIdRef = useRef<string | null>(null);
-  deviceIdRef.current = deviceId;
+  useEffect(() => {
+    deviceIdRef.current = deviceId;
+  }, [deviceId]);
 
   // Sets wait in the outbox until the server answers; the Settings row reads what is left and what was refused.
   const refreshWaiting = useCallback(async () => {
@@ -216,8 +220,6 @@ export function IdentityProvider({ children }: { children: React.ReactNode }) {
   }, [userId]);
 
   useEffect(() => {
-    setWaiting(null);
-    setRejections([]);
     if (!supabase || !userId || !hasProfile) return;
     const stop = startOutbox(userId, () => deviceIdRef.current);
     void refreshWaiting().catch(() => {});
@@ -232,6 +234,8 @@ export function IdentityProvider({ children }: { children: React.ReactNode }) {
       stop();
       offChange();
       offRun();
+      setWaiting(null);
+      setRejections([]);
     };
   }, [userId, hasProfile, refreshWaiting, refreshRejections]);
 

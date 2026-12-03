@@ -1,4 +1,6 @@
 create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
+-- Hosted roles the admin migration refers to: the API login role and the Auth service role.
+create role authenticator nologin noinherit; create role supabase_auth_admin nologin;
 create schema extensions; grant usage on schema extensions to anon, authenticated, service_role; set search_path = "$user", public, extensions;
 create schema auth; create schema realtime;
 create table auth.users (id uuid primary key);

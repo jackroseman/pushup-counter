@@ -8,7 +8,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
 import { citext } from '@electric-sql/pglite/contrib/citext';
-import { steps, checks } from './cases.mjs';
+import { steps as appSteps, checks as appChecks } from './cases.mjs';
+import { adminSteps, adminChecks, assertAdminGuard } from './admin.mjs';
 import { assertAppRpcsTested, assertPublicApiCoverage } from './coverage.mjs';
 import { assertCatalogHardening } from './catalog-assert.mjs';
 
@@ -16,6 +17,10 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const migrationsDir = path.join(here, '..', 'migrations');
 // pg_cron is not available in PGlite; scheduling migrations are skipped locally.
 const migrations = fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.sql') && !f.endsWith('_cron.sql')).sort();
+
+// RFC 0014: the admin scenario runs after the app scenarios, in the same database.
+const steps = [...appSteps, ...adminSteps];
+const checks = { ...appChecks, ...adminChecks };
 
 const db = new PGlite({ extensions: { citext } });
 
@@ -32,6 +37,7 @@ function withJwtRole(sql) {
   return sql
     .replaceAll("set role service_role;", "select set_config('request.jwt.claim.role','service_role',false); set role service_role;")
     .replaceAll("set role authenticated;", "select set_config('request.jwt.claim.role','authenticated',false); set role authenticated;")
+    .replaceAll("set role admin;", "select set_config('request.jwt.claim.role','admin',false); set role admin;")
     .replaceAll("set role anon;", "select set_config('request.jwt.claim.role','anon',false); set role anon;")
     .replaceAll("reset role;", "select set_config('request.jwt.claim.role','',false); reset role;");
 }
@@ -62,6 +68,10 @@ test('public RPCs and views have behavioral coverage', async () => {
 
 test('every RPC the app uses has a behavioral test', async () => {
   await assertAppRpcsTested(db, { steps, checks, assert, srcDir: path.join(here, '..', '..', 'src'), fs, path });
+});
+
+test('admin schema is locked down, every function is gated and tested, and every non-admin caller is refused', async () => {
+  await assertAdminGuard(db, { steps, checks, assert });
 });
 
 test('catalog hardening: search_path, foreign-key indexes, and private execute grants', async () => {

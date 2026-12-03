@@ -1,7 +1,7 @@
 ---
 rfc: 14
 title: "Admin dashboard for platform metrics"
-status: In review
+status: Accepted
 author: "Rep Royale assistant"
 created: 2026-12-02
 updated: 2026-12-03
@@ -82,7 +82,7 @@ Jack's later instructions, all in this RFC:
 - No Vercel Pro, and no Vercel Password Protection.
 - No editing of users or of private friend challenges.
 - No historical snapshots in the first version (see Alternatives).
-- No change to the iPhone app in this work, except an additive grant so Jack's app account keeps working if that same Apple ID is also an admin (see Permission tier). No native build and no OTA.
+- No change to the iPhone app in this work, except that the `admin` role inherits `authenticated` so Jack's app account keeps working if that same Apple ID is also an admin (see Permission tier). No native build and no OTA.
 
 ## Out of scope
 
@@ -244,14 +244,14 @@ Do not copy [Supabase's custom-schema grant snippet](https://supabase.com/docs/g
 
 How the tier is enforced:
 
-- A Postgres role `admin` (`NOLOGIN`, `NOINHERIT`), granted to `authenticator` so PostgREST can `SET ROLE admin` when the JWT says so.
+- A Postgres role `admin` (`NOLOGIN`) that inherits `authenticated`, granted to `authenticator` so PostgREST can `SET ROLE admin` when the JWT says so. The inheritance runs one way. `admin` has everything a signed-in user has, and `authenticated` gets nothing in the `admin` schema.
 - `GRANT USAGE` on schema `admin`, and `GRANT EXECUTE` on its functions, only to the `admin` role. The usage Edge Function runs as the caller's role, or checks `private.is_admin()` itself, and never exposes its secrets.
 - `REVOKE ALL` on schema `admin`, and on every function and view in it, from `public`, `anon`, and `authenticated`. Default privileges in the schema keep it that way.
 - `private.admins` is the allowlist. The Custom Access Token hook issues `role=admin` only for users on that list.
 - Every function in `admin` still begins with a `private.is_admin()` check and raises `insufficient_privilege` otherwise. This is the second gate. It covers a leftover token after someone is removed from the list, a hook bug, and a direct SQL call.
 - The page calls functions, not views. Views in `admin` may exist for use inside those functions, but they are not granted to any API role.
 
-If Jack uses the same Apple ID in the iPhone app and on the dashboard, that user's JWT becomes `role=admin` after the hook runs. App RPCs are granted only to `authenticated` today, so they would start failing for him in the app. The implementation adds an additive `GRANT EXECUTE` on existing app RPCs and views to the `admin` role, so his app account keeps working. That grant does not give the `authenticated` role any access to the `admin` schema.
+If Jack uses the same Apple ID in the iPhone app and on the dashboard, that user's JWT becomes `role=admin` after the hook runs. The app reads tables through row-level security policies written for `authenticated`, calls app RPCs, and uses private helper functions inside those policies. Granting only the RPCs and views to a separate `admin` role would leave his app account unable to read its own data. So `admin` inherits `authenticated` (added in implementation, replacing the earlier `NOINHERIT` plan with additive grants). His app account keeps working with no per-function grants to keep in sync, and the schema grants still flow one way: `anon` and `authenticated` get nothing in `admin`.
 
 The staging project and the production project each have their own Auth and their own `private.admins` row.
 
@@ -312,10 +312,10 @@ This RFC adds one migration, plus the `admin-usage` Edge Function. The metric ma
   - `admin.reports()` and `admin.resolve_report(p_report bigint, p_action text, p_note text default null)`, which wrap RFC 0010's `private.report_queue` and `private.resolve_report` (own PR after RFC 0010)
 - `p_days` is clamped in the database to 1 to 365.
 - A Custom Access Token hook that sets the JWT role to `admin` only when `private.is_admin()` is true.
-- An additive grant of existing app RPCs and views to the `admin` role, so an admin who also uses the iPhone app is not locked out of app functions.
+- `admin` inherits `authenticated`, so an admin who also uses the iPhone app is not locked out of app tables, RPCs or views. No grant on an existing app object changes.
 - Edge Function `admin-usage`, admin-gated, holding only the named secrets above.
 
-Existing apps are unaffected, other than that additive grant. Old builds never call the new functions. Metrics are computed live from the base tables. At today's size that is cheap. If it gets slow, add snapshots later (Alternatives).
+Existing apps are unaffected, other than that inheritance. Old builds never call the new functions. Metrics are computed live from the base tables. At today's size that is cheap. If it gets slow, add snapshots later (Alternatives).
 
 ## Testing
 
@@ -325,7 +325,7 @@ Database tests (in `supabase/tests`) assert decisions:
 - A signed-in app user (`authenticated`, not in `private.admins`) is denied by every admin function and cannot select any admin view. The failure is a permission error (or `not authorized` from the `is_admin` gate if a test calls the function as a definer bypass). The test must not accept empty data as "denied."
 - An admin user (JWT role `admin`, row in `private.admins`) gets data.
 - Removing a user from `private.admins` revokes access on the next function call, even if a leftover token still says `role=admin`.
-- A user with JWT role `admin` can still call existing app RPCs after the additive grant.
+- A user with JWT role `admin` can still read app tables through row-level security and call existing app RPCs.
 - A set at 11:59 PM and one at 12:01 AM New York time land on different days, across the daylight saving change.
 - Active-user windows count a user once per day however many sets they log, and do not count deleted users. Activity is "logged at least one set that day."
 - Retention counts only users who signed up that day, and reports the group size.
@@ -341,14 +341,14 @@ Manual check on the staging dashboard: sign in with an admin Apple ID, sign in w
 
 ## Rollout and migration
 
-- No iPhone build and no OTA. The only app-facing change is an additive grant on existing functions, which does not change the native fingerprint.
-- The migration and the Edge Function land on staging when the work merges to `dev` and on production when the release merges to `main`. The migration only adds objects, plus that additive grant.
+- No iPhone build and no OTA. The only app-facing change is the `admin` role inheriting `authenticated`, which does not change the native fingerprint.
+- The migration and the Edge Function land on staging when the work merges to `dev` and on production when the release merges to `main`. The migration only adds objects.
 - One-time API setting, on staging first and then production: add `admin` to Exposed schemas in the Data API settings. Without this, `supabase.schema('admin')` fails with PGRST106. Local development gets the same list in `supabase/config.toml`. This setting does not grant permissions. Grants still come only from the migration.
 - One-time Apple setup, on staging first and then production: add the Services ID website domains and return URLs listed above, add the dashboard origins to each project's Auth redirect allowlist, and turn on the Apple provider in Supabase Auth. The Apple private key stays in Supabase Auth settings only. The apex `reproyale.app` is already attached to the Vercel project. This RFC does not attach `admin.reproyale.app` or `admin-staging.reproyale.app`, and does not change redirects or DNS. Until those subdomains and the apex are fully pointed, use the current `vercel.app` hosts listed above.
 - The staging dashboard deploys when the work merges to `dev`. The production dashboard deploys when the release merges to `main`.
 - One-time admin setup, by Jack: add his Auth user id to `private.admins` on staging first, then on production. Prod data is not touched by any other step.
 - One-time secret setup, with Jack's OK because it writes hosted secrets: set the four named Edge Function secrets on staging, then on production. Values never go in the repo or in chat.
-- Run `blast-radius` on the migration at implementation time. The expected safety fact is that the migration only adds a private table, an `admin` schema, an `admin` role, and new functions, and adds (does not replace) grants on existing app functions.
+- Run `blast-radius` on the migration at implementation time. The expected safety fact is that the migration only adds a private table, an `admin` schema, an `admin` role, and new functions, and does not change any grant on an existing app object.
 - The reports queue ships later, in its own pull request after RFC 0010.
 
 ## Alternatives
@@ -393,3 +393,5 @@ None. All questions are answered. The decisions are in the Decision log. The pro
 | 2026-12-03 | Production dashboard at `admin.<domain>`, staging dashboard at `admin-staging.<domain>`, once a custom domain is bought. Nothing is registered or attached until Jack says to | Jack |
 | 2026-12-03 | Until then, production is `https://reproyale.vercel.app/admin` (the current privacy-policy site) and staging is the free `dev` branch alias `https://reproyale-git-dev-jackrosemans-projects-691b3798.vercel.app/admin`. Subdomains of `vercel.app` are not available on this project | Jack |
 | 2026-12-03 | Jack bought `reproyale.app` at 9:16 AM ET and attached it to the Vercel project `reproyale`. Production dashboard is `https://admin.reproyale.app`, staging is `https://admin-staging.reproyale.app`, and the public site is `https://reproyale.app`. Until those subdomains and the apex are fully pointed, the current vercel.app hosts remain | Jack |
+| 2026-12-03 | Accepted (PR #174 merged). | Jack |
+| 2026-12-03 | Implementation part 1: the locked-down `admin` schema, allowlist, gate, token hook and `admin.overview`. Deviation: the `admin` role inherits `authenticated` instead of being `NOINHERIT` with additive grants. Without it an admin's own app account loses table access, because row-level security policies and helper functions are granted to `authenticated`. The `admin` schema is still granted to the `admin` role only. | Grok Bot |

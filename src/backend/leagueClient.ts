@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { ensureAuthSession } from './session';
 
 export const LEAGUE_CACHE_KEY = 'pushupcounter.league.v1';
 
@@ -116,6 +117,7 @@ export function parseLeague(raw: unknown): LeagueBoard | null {
 }
 
 export async function fetchMyLeague(client: SupabaseClient): Promise<LeagueBoard> {
+  await ensureAuthSession(client);
   const { data, error } = await client.rpc('my_league');
   if (error) throw new Error(error.message);
   const doc = parseLeague(data);

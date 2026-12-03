@@ -2,6 +2,7 @@ import 'react-native-url-polyfill/auto';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
 import { backendConfig } from './config';
+import { bindAuthLifecycle } from './session';
 
 /** Session storage in the iOS Keychain. */
 const secureStorage = {
@@ -15,3 +16,5 @@ export const supabase: SupabaseClient | null = backendConfig
       auth: { storage: secureStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
     })
   : null;
+
+if (supabase) bindAuthLifecycle(supabase);

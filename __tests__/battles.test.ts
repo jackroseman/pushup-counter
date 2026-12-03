@@ -89,6 +89,9 @@ describe('battle model', () => {
     expect(friendlyError('TypeError: Network request failed')).toMatch(/connection/);
     expect(friendlyError('weird')).toBe('weird');
     expect(friendlyError(undefined)).toBe('Something went wrong.');
+    expect(friendlyError('permission denied for function my_challenges')).toBe("Couldn't load this. Try again.");
+    expect(friendlyError('JWT expired')).toBe("Couldn't load this. Try again.");
+    expect(friendlyError('invalid jwt')).toBe("Couldn't load this. Try again.");
   });
 });
 

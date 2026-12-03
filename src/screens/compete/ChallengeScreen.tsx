@@ -78,7 +78,7 @@ export function ChallengeScreen({
   onClosed: () => void;
   onHeader: (header: { title: string; menu: ChallengeMenuItem[] }) => void;
 }) {
-  const { appSettings } = useBackend();
+  const { appSettings, sessionReady, authEpoch } = useBackend();
   const { profile } = useIdentity();
   const [b, setB] = useState<Battle | null | undefined>(() => seededBattle(battleId, initialBattle));
   const [trackedId, setTrackedId] = useState(battleId);
@@ -99,7 +99,8 @@ export function ChallengeScreen({
   }
 
   const load = useCallback(async () => {
-    if (!supabase) return;
+    if (!supabase || !sessionReady) return;
+    void authEpoch; // rebuilds this callback after a restored or refreshed session
     const ticket = ++loadSeq.current;
     inFlight.current += 1;
     try {
@@ -121,7 +122,7 @@ export function ChallengeScreen({
     } finally {
       inFlight.current = Math.max(0, inFlight.current - 1);
     }
-  }, [battleId]);
+  }, [battleId, sessionReady, authEpoch]);
 
   useFocusEffect(
     useCallback(() => {
@@ -241,7 +242,15 @@ export function ChallengeScreen({
     return (
       <View style={styles.root}>
         {error ? (
-          <EmptyState icon="info" title="Couldn't load this challenge" message={error} />
+          <EmptyState
+            icon="info"
+            title="Couldn't load this challenge"
+            message={error}
+            actionTitle="Try again"
+            onAction={() => {
+              void load();
+            }}
+          />
         ) : (
           <ActivityIndicator style={styles.loading} color={color.secondary} />
         )}
@@ -494,6 +503,10 @@ export function ChallengeScreen({
       ) : counting ? (
         <View style={styles.footer}>
           <Button title="Start a set" onPress={onStartSet} />
+        </View>
+      ) : error ? (
+        <View style={styles.footer}>
+          <Button title="Try again" kind="gray" onPress={() => void load()} />
         </View>
       ) : null}
     </View>

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { ensureAuthSession } from './session';
 
 /** Same rule as the profiles.username check constraint. */
 export const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
@@ -51,6 +52,7 @@ type Row = { id: string; username: string; display_name: string | null; time_zon
 const fromRow = (r: Row): Profile => ({ id: r.id, username: r.username, displayName: r.display_name, timeZone: r.time_zone });
 
 export async function fetchProfile(client: SupabaseClient, userId: string): Promise<Profile | null> {
+  await ensureAuthSession(client);
   const { data, error } = await client
     .from('profiles')
     .select('id, username, display_name, time_zone')
@@ -61,6 +63,7 @@ export async function fetchProfile(client: SupabaseClient, userId: string): Prom
 }
 
 export async function isUsernameAvailable(client: SupabaseClient, username: string): Promise<boolean> {
+  await ensureAuthSession(client);
   const { data, error } = await client.rpc('username_available', { p_username: username });
   if (error) throw new Error(error.message);
   return data === true;
@@ -81,6 +84,7 @@ export function profileErrorResult(error: { code?: string; message: string }): S
  */
 export async function syncProfileTimeZone(client: SupabaseClient, profile: Profile, phoneZone: string = deviceTimeZone()): Promise<Profile> {
   if (!phoneZone || profile.timeZone === phoneZone) return profile;
+  await ensureAuthSession(client);
   const { data, error } = await client
     .from('profiles')
     .update({ time_zone: phoneZone })
@@ -102,6 +106,7 @@ export async function saveProfile(
     display_name: p.displayName.trim() || null,
     time_zone: p.timeZone ?? deviceTimeZone(),
   };
+  await ensureAuthSession(client);
   const q = isNew
     ? client.from('profiles').insert(row).select('id, username, display_name, time_zone').single<Row>()
     : client.from('profiles').update(row).eq('id', p.id).select('id, username, display_name, time_zone').single<Row>();

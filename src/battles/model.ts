@@ -276,5 +276,14 @@ export function friendlyError(message: string | undefined | null): string {
   if (m.includes('length must be')) return 'Pick 1, 7, 14, or 30 days.';
   if (m.includes('deadline')) return 'The deadline has passed.';
   if (m.includes('network') || m.includes('fetch')) return "Couldn't reach the server. Check your connection.";
+  if (
+    m.includes('permission denied') ||
+    m.includes('not authorized') ||
+    m.includes('jwt expired') ||
+    m.includes('invalid jwt') ||
+    m.includes('invalid claim')
+  ) {
+    return "Couldn't load this. Try again.";
+  }
   return message || 'Something went wrong.';
 }

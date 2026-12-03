@@ -109,6 +109,7 @@ describe('profile time zone', () => {
   function clientFor(fail = false) {
     const updates: string[] = [];
     const client = {
+      auth: { getSession: async () => ({ data: { session: { user: { id: profile.id } } } }) },
       from: () => ({
         update: (patch: { time_zone: string }) => {
           updates.push(patch.time_zone);

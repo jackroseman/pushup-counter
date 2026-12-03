@@ -59,7 +59,10 @@ describe('Delete account wakes the revocation queue', () => {
         return { error: rpcError };
       },
       functions: { invoke: async (name: string, opts: unknown) => { calls.push(`invoke:${name}:${JSON.stringify(opts)}`); return invoke(); } },
-      auth: { signOut: async () => { calls.push('signOut'); return { error: null }; } },
+      auth: {
+        getSession: async () => ({ data: { session: { user: { id: 'u' } } } }),
+        signOut: async () => { calls.push('signOut'); return { error: null }; },
+      },
     };
     return { calls, c: c as unknown as SupabaseClient };
   }

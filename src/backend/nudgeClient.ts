@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { NudgePrefs, prefsFromServer } from '../progress/nudges';
+import { ensureAuthSession } from './session';
 
 function rowFrom(userId: string, prefs: NudgePrefs) {
   return {
@@ -16,12 +17,14 @@ function rowFrom(userId: string, prefs: NudgePrefs) {
 }
 
 export async function fetchNotificationPrefs(client: SupabaseClient): Promise<NudgePrefs | null> {
+  await ensureAuthSession(client);
   const { data, error } = await client.from('notification_prefs').select('*').maybeSingle();
   if (error) throw new Error(error.message);
   return prefsFromServer(data);
 }
 
 export async function saveNotificationPrefs(client: SupabaseClient, userId: string, prefs: NudgePrefs): Promise<void> {
+  await ensureAuthSession(client);
   const { error } = await client.from('notification_prefs').upsert(rowFrom(userId, prefs));
   if (error) throw new Error(error.message);
 }

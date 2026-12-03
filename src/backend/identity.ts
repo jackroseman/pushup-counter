@@ -5,11 +5,10 @@ import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import * as Updates from 'expo-updates';
 import { getInstallationId } from './installation';
-import { ensureAuthSession } from './session';
 import { PayloadContext, SyncBackend } from './sync';
 
+
 export async function registerDevice(client: SupabaseClient): Promise<string> {
-  await ensureAuthSession(client);
   const installationId = await getInstallationId(AsyncStorage);
   const { data, error } = await client.rpc('register_device', {
     p_installation_id: installationId,
@@ -111,7 +110,6 @@ async function savePushToken(
       savedPush = { deviceId, token, native: native ?? savedPush.native };
       return { ok: true };
     }
-    await ensureAuthSession(client);
     const { error } = await client.rpc('register_push_token', { p_device_id: deviceId, p_token: token });
     if (error) {
       // A failed save is not "done for this launch". The next call tries again.
@@ -127,7 +125,6 @@ async function savePushToken(
 }
 
 export async function unregisterPushToken(client: SupabaseClient, deviceId: string): Promise<void> {
-  await ensureAuthSession(client);
   await client.from('push_tokens').delete().eq('device_id', deviceId);
 }
 
@@ -140,7 +137,6 @@ export async function sendTestPush(client: SupabaseClient): Promise<{ ok: boolea
 }
 
 export async function deleteAccount(client: SupabaseClient): Promise<{ ok: boolean; message?: string }> {
-  await ensureAuthSession(client);
   const { error } = await client.rpc('delete_my_account');
   if (error) return { ok: false, message: error.message };
   // The delete queued the Apple token revocation (#107); wake the server to send it now.
@@ -152,18 +148,15 @@ export async function deleteAccount(client: SupabaseClient): Promise<{ ok: boole
 export function supabaseSyncBackend(client: SupabaseClient): SyncBackend {
   return {
     submitSet: async (payload) => {
-      await ensureAuthSession(client);
       const { error } = await client.rpc('submit_set', { p: payload });
       if (!error) client.functions.invoke('notify', { body: { drain: true } }).catch(() => {});
       return { error: error ? { code: error.code, message: error.message } : null };
     },
     deleteSet: async (_userId, clientSetId) => {
-      await ensureAuthSession(client);
       const { error } = await client.rpc('delete_set', { p_client_set_id: clientSetId });
       return { error: error ? { code: error.code, message: error.message } : null };
     },
     listUploadedIds: async (userId) => {
-      await ensureAuthSession(client);
       const ids: string[] = [];
       for (let from = 0; ; from += 1000) {
         const { data, error } = await client
@@ -178,7 +171,6 @@ export function supabaseSyncBackend(client: SupabaseClient): SyncBackend {
       }
     },
     listDeletedIds: async (userId) => {
-      await ensureAuthSession(client);
       const ids: string[] = [];
       for (let from = 0; ; from += 1000) {
         const { data, error } = await client
@@ -195,7 +187,6 @@ export function supabaseSyncBackend(client: SupabaseClient): SyncBackend {
 }
 
 export async function setInChallenge(client: SupabaseClient, userId: string, clientSetId: string): Promise<boolean> {
-  await ensureAuthSession(client);
   const { data, error } = await client
     .from('sets')
     .select('challenge_id')

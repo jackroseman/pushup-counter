@@ -43,7 +43,7 @@ const notifications = Notifications as typeof Notifications & {
 };
 
 function clientWithRpc(rpc: jest.Mock) {
-  return { auth: { getSession: async () => ({ data: { session: { user: { id: 'u' } } } }) }, rpc } as unknown as SupabaseClient;
+  return { rpc } as unknown as SupabaseClient;
 }
 
 describe('push token registration', () => {

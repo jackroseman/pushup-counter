@@ -1,19 +1,20 @@
-import type { Session, SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppState, type AppStateStatus } from 'react-native';
 
 type AuthClient = Pick<SupabaseClient, 'auth'>;
 
-/** Wait until the saved session is on the client, and refresh it if it is expired. */
-export async function ensureAuthSession(client: AuthClient): Promise<Session | null> {
-  const { data } = await client.auth.getSession();
-  return data.session;
+function isAppStateStatus(state: string | null | undefined): state is AppStateStatus {
+  return state === 'active' || state === 'background' || state === 'inactive' || state === 'extension';
 }
 
 /**
  * React Native pauses JS timers in the background, so the client's auto-refresh
  * has to be started and stopped with the app. Also re-read the saved session as
- * soon as we come to the foreground, so a request cannot go out with only the
- * anonymous key while a refresh is still pending.
+ * soon as we come to the foreground, so a refresh that could not run while
+ * backgrounded happens before the next request is sent as the anonymous role.
+ *
+ * Per-request waiting is already done by supabase-js: every rpc/from call
+ * goes through fetchWithAuth, which awaits getSession() (and initializePromise).
  */
 export function bindAuthLifecycle(client: AuthClient): () => void {
   const sync = (state: AppStateStatus) => {
@@ -25,9 +26,7 @@ export function bindAuthLifecycle(client: AuthClient): () => void {
     }
   };
   const initial = AppState.currentState;
-  if (initial === 'active' || initial === 'background' || initial === 'inactive' || initial === 'extension') {
-    sync(initial);
-  }
+  if (isAppStateStatus(initial)) sync(initial);
   const sub = AppState.addEventListener('change', sync);
   return () => sub.remove();
 }

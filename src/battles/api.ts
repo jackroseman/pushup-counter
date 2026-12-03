@@ -3,13 +3,11 @@ import type { ChallengeRecordPeriod, MyChallengeRecord, OpenChallenge } from './
 import type { RematchDefaults } from './newChallenge';
 import type { Battle, Friend, FriendRecord, FriendRelation, InvitePreview } from './model';
 import type { SubmitResult } from './uploadQueue';
-import { ensureAuthSession } from '../backend/session';
 
 type Res<T> = { ok: true; data: T } | { ok: false; message: string };
 
 async function rpc<T>(client: SupabaseClient, fn: string, args?: Record<string, unknown>): Promise<Res<T>> {
   try {
-    await ensureAuthSession(client);
     const { data, error } = await client.rpc(fn, args);
     if (error) return { ok: false, message: error.message };
     return { ok: true, data: data as T };
@@ -54,7 +52,6 @@ export const api = {
   rematchDefaults: (c: SupabaseClient, challengeId: string) =>
     rpc<RematchDefaults>(c, 'rematch_defaults', { p_challenge_id: challengeId }),
   async respond(c: SupabaseClient, challengeId: string, userId: string, accept: boolean): Promise<Res<null>> {
-    await ensureAuthSession(c);
     const { error } = await c
       .from('challenge_participants')
       .update({ status: accept ? 'accepted' : 'declined' })

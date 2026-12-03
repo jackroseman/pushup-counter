@@ -14,8 +14,8 @@ import type { Props } from '../types';
 export function AllSetsRoute({ navigation, route }: Props<'AllSets'>) {
   const { remote } = useAppState();
   const { session } = useBackend();
-  const doc = session && remote.status === 'ready' ? remote.doc : null;
-  const server = useMemo(() => (doc ? serverCounts(doc.sets) : null), [doc]);
+  const doc = session ? remote.doc : null;
+  const server = useMemo(() => (doc ? serverCounts(doc.setCounts) : null), [doc]);
   const [records, setRecords] = useState<SessionRecord[] | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const load = useCallback(() => {

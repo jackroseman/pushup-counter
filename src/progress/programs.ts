@@ -1,4 +1,3 @@
-import { addCalendarDays, isoWeekday } from './calendar';
 
 export type ProgramId = 'first_20' | 'fifty_a_day' | 'hundred_in_30';
 
@@ -86,37 +85,4 @@ export function segmentForDay(program: Program, dayNumber: number): ProgramSegme
   if (hit) return hit;
   const last = program.segments[program.segments.length - 1];
   return program.maintainsAfter && dayNumber > last.dayTo ? last : null;
-}
-
-export function segmentsCoverRamp(program: Program): boolean {
-  let next = 1;
-  for (const seg of program.segments) {
-    if (seg.dayFrom !== next || seg.dayTo < seg.dayFrom) return false;
-    next = seg.dayTo + 1;
-  }
-  return program.segments.length > 0 && program.segments[0].dayFrom === 1;
-}
-
-export function scheduledReps(program: Program, startDate: string): number {
-  const last = program.segments[program.segments.length - 1].dayTo;
-  let total = 0;
-  for (let day = 1; day <= last; day++) {
-    const seg = segmentForDay(program, day);
-    if (!seg) continue;
-    const date = addCalendarDays(startDate, day - 1);
-    const rest = seg.restWeekday != null && isoWeekday(date) === seg.restWeekday;
-    if (!rest) total += seg.dailyTarget;
-  }
-  return total;
-}
-
-export function currentTargetLabel(program: Program, dayNumber: number): string {
-  const seg = segmentForDay(program, Math.max(1, dayNumber));
-  if (!seg) return program.name;
-  const last = program.segments[program.segments.length - 1];
-  const maintaining = dayNumber > last.dayTo;
-  const week = program.segments.indexOf(seg) + 1;
-  const head = maintaining ? 'Maintaining' : `Week ${week}`;
-  const rest = seg.restWeekday === 7 ? ' · Sunday off' : '';
-  return `${head} · ${seg.dailyTarget} a day${rest}`;
 }

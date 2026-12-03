@@ -1,4 +1,4 @@
-import { formatCount } from './progress';
+import { formatCount } from './format';
 
 export const CROWN_CAPTION = 'Last week, among your current friends.';
 export const NO_FRIENDS = "Add a friend to start this week's board.";

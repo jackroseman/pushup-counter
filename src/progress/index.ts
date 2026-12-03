@@ -1,6 +1,7 @@
 export { addCalendarDays, addMonths, calendarDaysBetween, isoWeekday, localDate, monthStart, weekStart, weekdayName } from './calendar';
 export {
   formatClockTime,
+  formatCount,
   formatDeadline,
   formatFriendlyDay,
   formatRelativeAgo,
@@ -9,20 +10,9 @@ export {
   formatSinceMonth,
   formatTodaySubtitle,
 } from './format';
-export { GOAL_KEY, goalForDate, loadGoal, programComplete, saveEnrollment, saveGoal } from './goals';
-export type { DayGoal, GoalChoice, GoalEnrollment, SaveResult } from './goals';
-export { CUSTOM_GOAL, PROGRAMS, currentTargetLabel, programById, scheduledReps, segmentForDay, segmentsCoverRamp } from './programs';
+export type { GoalChoice, GoalEnrollment } from './goals';
+export { CUSTOM_GOAL, PROGRAMS, programById, segmentForDay } from './programs';
 export type { Program, ProgramId, ProgramSegment } from './programs';
-export {
-  EMPTY_PROGRESS,
-  HISTORY_CAP_NOTE,
-  MILESTONES,
-  STREAK_NOW,
-  buildProgress,
-  formatCount,
-  lockedBadgeText,
-} from './progress';
-export type { Badge, DayBucket, LifetimePoint, PeriodBucket, ProgramRow, ProgressModel, ShelfRecord } from './progress';
 export {
   CROWN_CAPTION,
   FRIEND_WEEK_SUBTITLE,
@@ -38,45 +28,15 @@ export {
   NUDGE_KEY,
   NUDGE_SYNC_KEY,
   decideNudgeSync,
-  holdUntil,
   loadNudges,
-  nextLocalReminder,
   prefsFromServer,
   sanitizeNudgeSync,
   sanitizeNudges,
   saveNudges,
-  shiftClock,
-  weekCard,
-  weekCardLine,
 } from './nudges';
-export type { NudgePrefs, NudgeSyncAction, NudgeSyncState, WeekCardModel } from './nudges';
-export { buildToday, celebrate, presentToday, streaks, travelLine } from './today';
-export type { Celebration, CelebrationKind, TodayModel } from './today';
-export { countsForStreak, PERSONAL_BACKFILL_MS, workoutDate, workoutFromRecord } from './workouts';
+export type { NudgePrefs, NudgeSyncAction, NudgeSyncState } from './nudges';
 export { challengeCount, phoneCount, repVerdicts, serverCounts, setCount, type ServerCounts } from './counted';
-export type { Workout } from './workouts';
-export {
-  GOAL_SYNC_KEY,
-  OLD_SETS_NOTE,
-  OLDER_SETS_NOTE,
-  REFRESH_FAILED,
-  SYNCED_LATE,
-  decideGoalSync,
-  enrollmentsFromServer,
-  freshGoalSync,
-  goalSnapshot,
-  goalSyncSettled,
-  lateSetIds,
-  mergeWorkouts,
-  openChoice,
-  parseServerProgress,
-  progressFromServer,
-  progressWithUnsynced,
-  queueGoalEdit,
-  sameSnapshot,
-  sanitizeGoalSync,
-  signedInViews,
-  todayFromServer,
-  workoutsFromServer,
-} from './remote';
-export type { GoalSnapshot, GoalSyncAction, GoalSyncState, ServerEnrollment, ServerProgress, ServerSet } from './remote';
+export { REFRESH_FAILED, enrollmentsFromServer, parseCelebration, parseServerProgress } from './remote';
+export type { Celebration, CelebrationKind, ServerEnrollment, ServerProgress, WeekStripDay, WeekStripState } from './remote';
+export { pendingSets } from './pending';
+export type { PendingSet } from './pending';

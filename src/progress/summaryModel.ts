@@ -1,7 +1,7 @@
 import { analyzeSet, type RepQuality, type RepVerdict, type SetAnalysis } from '../core';
 import { didntCount, repVerdicts } from './counted';
 import type { SessionRecord } from '../storage/history';
-import type { Celebration, TodayModel } from './today';
+import type { Celebration, ServerProgress } from './remote';
 import { formatSetDateTime } from './format';
 
 export type BadgeIcon = 'arrowUp' | 'check' | 'flame';
@@ -39,11 +39,6 @@ export function summaryBadge(c: Celebration | null): { label: string; icon: Badg
   }
 }
 
-export function streakDays(view: Pick<TodayModel, 'streakLine'>): number {
-  const m = /^(\d+) day streak/.exec(view.streakLine);
-  return m ? Number(m[1]) : 0;
-}
-
 export interface TodayCard {
   reps: number;
   target: number | null;
@@ -52,17 +47,20 @@ export interface TodayCard {
   line: string | null;
 }
 
-export function todayCard(view: TodayModel): TodayCard {
-  if (view.target == null) return { reps: view.reps, target: null, progress: null, done: false, line: null };
-  if (view.rest) return { reps: view.reps, target: null, progress: null, done: false, line: 'Rest day' };
-  const done = view.reps >= view.target;
-  const streak = streakDays(view);
+/** The Today card on the summary. The numbers and whether the goal is met come from the database. */
+export function todayCard(doc: Pick<ServerProgress, 'todayReps' | 'target' | 'rest' | 'goalMet' | 'currentStreak'>): TodayCard {
+  if (doc.target == null) return { reps: doc.todayReps, target: null, progress: null, done: false, line: null };
+  if (doc.rest) return { reps: doc.todayReps, target: null, progress: null, done: false, line: 'Rest day' };
   return {
-    reps: view.reps,
-    target: view.target,
-    progress: view.target <= 0 ? 1 : Math.min(1, view.reps / view.target),
-    done,
-    line: done ? (streak > 0 ? `Goal done · ${streak}-day streak` : 'Goal done') : `${view.target - view.reps} to go`,
+    reps: doc.todayReps,
+    target: doc.target,
+    progress: doc.target <= 0 ? 1 : Math.min(1, doc.todayReps / doc.target),
+    done: doc.goalMet,
+    line: doc.goalMet
+      ? doc.currentStreak > 0
+        ? `Goal done · ${doc.currentStreak}-day streak`
+        : 'Goal done'
+      : `${doc.target - doc.todayReps} to go`,
   };
 }
 

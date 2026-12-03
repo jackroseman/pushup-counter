@@ -66,9 +66,12 @@
     "challenge_rows",
     "challenge_title",
     "counted_reps",
+    "effective_sets",
+    "goal_on",
     "is_challenge_member",
     "me",
     "person_label",
+    "progress_doc",
     "queue_set_submitted",
     "standings_best_set",
     "standings_one",
@@ -76,6 +79,7 @@
     "standings_team",
     "standings_total",
     "today_streak_reps",
-    "upload_grace_s"
+    "upload_grace_s",
+    "valid_zone"
   ]
 }

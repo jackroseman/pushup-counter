@@ -8,7 +8,6 @@ import { TodayScreen } from '../../screens/TodayScreen';
 import { useBackend } from '../../backend/BackendProvider';
 import { useIdentity, isReadyProfile } from '../../backend/IdentityProvider';
 import { fetchMyLeague, loadLeagueCache, saveLeagueCache, type LeagueBoard } from '../../backend/leagueClient';
-import { historyStore } from '../../session/useSession';
 import { faceTrackingSupported } from '../../sensors';
 import { deviceTimeZone } from '../../backend/profile';
 import { supabase } from '../../backend/supabase';
@@ -16,33 +15,22 @@ import { api } from '../../battles/api';
 import type { OpenChallenge } from '../../battles/openChallenges';
 import { rememberBattles } from '../../battles/battleCache';
 import type { Battle } from '../../battles/model';
-import {
-  REFRESH_FAILED,
-  buildProgress,
-  buildToday,
-  enrollmentsFromServer,
-  formatTodaySubtitle,
-  goalForDate,
-  localDate,
-  mergeWorkouts,
-  signedInViews,
-  streaks,
-  workoutFromRecord,
-} from '../../progress';
+import { REFRESH_FAILED, formatTodaySubtitle, localDate } from '../../progress';
 import { buildTodayView } from '../../ui/models/today';
 import { useAppState } from '../appState';
 import { useOnboardingGate } from './OnboardingRoutes';
 import { Frame } from '../frame';
 import type { TabProps } from '../types';
 
+const TRAVEL_NOTE = "Yesterday's workout stays on yesterday at home.";
+
 export function TodayRoute({ navigation }: TabProps<'Today'>) {
-  const { enrollments, remote, refreshRemote } = useAppState();
+  const { remote, refreshRemote } = useAppState();
   const gateReady = useOnboardingGate();
   const { session } = useBackend();
   const { profile } = useIdentity();
   const userId = session?.user.id ?? null;
   const askedFor = useRef<string | null>(null);
-  const [workouts, setWorkouts] = useState<ReturnType<typeof workoutFromRecord>[]>([]);
   // Keyed by account: a reply that lands after a sign-out or account switch is never shown.
   const [boardFor, setBoardFor] = useState<{ userId: string; board: LeagueBoard } | null>(null);
   const [battlesFor, setBattlesFor] = useState<{ userId: string; battles: Battle[] } | null>(null);
@@ -81,8 +69,7 @@ export function TodayRoute({ navigation }: TabProps<'Today'>) {
   useFocusEffect(
     useCallback(() => {
       setNow(Date.now());
-      refreshRemote();
-      historyStore.load().then((rows) => setWorkouts(rows.map(workoutFromRecord))).catch(() => {});
+      void refreshRemote();
     }, [refreshRemote]),
   );
   useFocusEffect(reloadCompete);
@@ -102,36 +89,29 @@ export function TodayRoute({ navigation }: TabProps<'Today'>) {
   }, [userId, profile, navigation]);
 
   const zone = deviceTimeZone();
-  const today = localDate(now, zone);
-  const doc = session && remote.doc && remote.status === 'ready' ? remote.doc : null;
-  const phone = buildToday({ workouts, enrollments, today, timeZone: zone });
-  const signed = doc ? signedInViews(doc, workouts) : null;
-  const day = signed ? signed.today : phone;
-  const progress = signed ? signed.progress : buildProgress({ workouts, enrollments, today, timeZone: zone, storedCount: workouts.length });
-  const currentStreak = doc
-    ? signed?.unsynced
-      ? streaks(mergeWorkouts(doc.sets, workouts).workouts, enrollmentsFromServer(doc.enrollments), doc.today, doc.timeZone).current
-      : doc.currentStreak
-    : streaks(workouts, enrollments, today, zone).current;
-  const view = buildTodayView({
-    today,
-    reps: day.reps,
-    target: day.target,
-    rest: day.rest,
-    currentStreak,
-    dayOne: progress.empty && day.reps === 0,
-    days: progress.day,
-    targetFor: (date) => goalForDate(enrollments, date)?.target ?? null,
-    signedIn: !!session,
-    meId: userId,
-    board,
-    battles,
-    now,
-  });
-  const banner = session && remote.status === 'error' ? REFRESH_FAILED : null;
+  const doc = remote.doc;
+  const today = doc?.today ?? localDate(now, zone);
+  // Until the first numbers arrive there is nothing true to show, so the tab stays blank rather than flash a wrong state.
+  const view = doc
+    ? buildTodayView({
+        today,
+        reps: doc.todayReps,
+        target: doc.target,
+        rest: doc.rest,
+        goalMet: doc.goalMet,
+        currentStreak: doc.currentStreak,
+        dayOne: doc.setCount === 0,
+        weekStrip: doc.weekStrip,
+        meId: userId,
+        board,
+        battles,
+        now,
+      })
+    : null;
+  const banner = remote.status === 'error' ? REFRESH_FAILED : null;
 
   // Blank (black) for the moment the first-run check takes, so Today doesn't flash before Welcome.
-  if (!gateReady) return <Frame kind="tab">{null}</Frame>;
+  if (!gateReady || !view || !doc) return <Frame kind="tab">{null}</Frame>;
   return (
     <Frame kind="tab">
       <TodayScreen
@@ -139,7 +119,7 @@ export function TodayRoute({ navigation }: TabProps<'Today'>) {
         active={focused}
         date={formatTodaySubtitle(now, zone)}
         banner={banner}
-        note={day.travelLine}
+        note={doc.newestSetAway ? TRAVEL_NOTE : null}
         depth={faceTrackingSupported()}
         onStart={() => navigation.navigate('Session')}
         onGoal={() => navigation.navigate('GoalSetup')}
@@ -149,7 +129,7 @@ export function TodayRoute({ navigation }: TabProps<'Today'>) {
         onInvite={() => navigation.navigate('Friends')}
         onHowItWorks={() => navigation.navigate('HowItWorks')}
         onSeeAll={() => navigation.navigate('Compete', { segment: 'challenges' })}
-        openRows={progress.empty && day.reps === 0 ? null : openRows}
+        openRows={doc.setCount === 0 ? null : openRows}
         optInBanner={<NotificationOptInBanner />}
       />
     </Frame>

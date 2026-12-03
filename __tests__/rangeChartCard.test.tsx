@@ -2,7 +2,7 @@ import React from 'react';
 import { act, create } from 'react-test-renderer';
 
 import { RangeChartCard, useChartSelection } from '../src/components/RangeChartCard';
-import { rangeChart } from '../src/progress/allSets';
+import { chartFromTotals } from '../src/progress/allSets';
 
 jest.mock('../src/ui', () => {
   const { Text, View } = require('react-native');
@@ -20,15 +20,12 @@ jest.mock('../src/ui', () => {
 
 const zone = 'America/New_York';
 const now = Date.parse('2026-11-25T16:30:00-05:00');
-const startedAt = Date.parse('2026-11-23T08:00:00-05:00');
-const record = { id: 'a', startedAt, endedAt: startedAt + 1000, reps: [], calibratedTopDistance: null } as never;
-const server = new Map([['a', 155]]);
 
 const onSeeAll = jest.fn();
 
 function Harness() {
   const selection = useChartSelection('week');
-  const chart = rangeChart([record], 'week', now, zone, server);
+  const chart = chartFromTotals({ range: 'week', today: '2026-11-25', total: 155, buckets: [{ key: '2026-11-23', reps: 155 }] }, now, zone);
   return <RangeChartCard chart={chart} range="week" onRange={() => {}} selection={selection} onSeeAll={onSeeAll} />;
 }
 

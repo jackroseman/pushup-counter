@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
 import { citext } from '@electric-sql/pglite/contrib/citext';
 import { steps, checks } from './cases.mjs';
-import { assertPublicApiCoverage } from './coverage.mjs';
+import { assertAppRpcsTested, assertPublicApiCoverage } from './coverage.mjs';
 import { assertCatalogHardening } from './catalog-assert.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -58,6 +58,10 @@ for (const [title, sql] of steps) {
 
 test('public RPCs and views have behavioral coverage', async () => {
   await assertPublicApiCoverage(db, { steps, checks, assert });
+});
+
+test('every RPC the app uses has a behavioral test', async () => {
+  await assertAppRpcsTested(db, { steps, checks, assert, srcDir: path.join(here, '..', '..', 'src'), fs, path });
 });
 
 test('catalog hardening: search_path, foreign-key indexes, and private execute grants', async () => {

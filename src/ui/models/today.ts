@@ -1,8 +1,8 @@
 import type { Battle } from '../../battles/model';
 import type { LeagueBoard, LeagueTotalRow } from '../../backend/leagueClient';
-import { addCalendarDays, weekStart, weekdayName } from '../../progress/calendar';
-import type { DayBucket } from '../../progress/progress';
-import type { WeekDay, WeekDayState } from '../WeekStrip';
+import { addCalendarDays, weekdayName } from '../../progress/calendar';
+import type { WeekStripDay } from '../../progress/remote';
+import type { WeekDay } from '../WeekStrip';
 
 export type TodayHero =
   | { kind: 'ring'; reps: number; target: number; progress: number; done: boolean }
@@ -42,9 +42,8 @@ export interface TodayInput {
   rest: boolean;
   currentStreak: number;
   dayOne: boolean;
-  days: readonly DayBucket[];
-  targetFor: (date: string) => number | null;
-  signedIn: boolean;
+  goalMet: boolean;
+  weekStrip: readonly WeekStripDay[];
   meId: string | null;
   board: LeagueBoard | null;
   battles: readonly Battle[] | null;
@@ -71,11 +70,11 @@ export function ordinal(n: number): string {
 const shortName = (p: { username?: string | null; displayName?: string | null }) =>
   p.displayName?.trim() || p.username || 'Someone';
 
-export function todayHero(input: Pick<TodayInput, 'reps' | 'target' | 'rest'>): TodayHero {
-  const { reps, target, rest } = input;
+export function todayHero(input: Pick<TodayInput, 'reps' | 'target' | 'rest' | 'goalMet'>): TodayHero {
+  const { reps, target, rest, goalMet } = input;
   if (target == null) return { kind: 'count', reps };
   if (rest || target === 0) return { kind: 'rest', reps };
-  return { kind: 'ring', reps, target, progress: Math.max(0, Math.min(1, reps / target)), done: reps >= target };
+  return { kind: 'ring', reps, target, progress: Math.max(0, Math.min(1, reps / target)), done: goalMet };
 }
 
 export function todayLine(hero: TodayHero, dayOne: boolean, streak: number): TodayLine | null {
@@ -85,24 +84,19 @@ export function todayLine(hero: TodayHero, dayOne: boolean, streak: number): Tod
   return { text: `${hero.target - hero.reps} to go`, tone: 'secondary' };
 }
 
-export function weekDays(input: Pick<TodayInput, 'today' | 'days' | 'targetFor'>): WeekDay[] {
-  const { today, days, targetFor } = input;
-  const byDate = new Map(days.map((d) => [d.date, d]));
-  const monday = weekStart(today);
-  return DAY_LETTERS.map((label, i) => {
-    const date = addCalendarDays(monday, i);
-    const bucket = byDate.get(date);
-    const target = bucket ? bucket.target : date > today ? targetFor(date) : null;
-    const reps = bucket?.reps ?? 0;
-    const isToday = date === today;
-    let state: WeekDayState = 'empty';
-    if (target === 0) state = 'rest';
-    else if (target != null && target > 0 && reps >= target && date <= today) state = 'done';
-    else if (isToday && reps > 0) state = 'partial';
-    const day = weekdayName(date);
+/** Lays out the week strip the database decided. It does not work out which days are done. */
+export function weekDays(input: Pick<TodayInput, 'weekStrip'>): WeekDay[] {
+  return input.weekStrip.map((day, i) => {
+    const name = weekdayName(day.date);
     const spoken =
-      state === 'rest' ? `${day}, rest day` : state === 'done' ? `${day}, goal done` : target ? `${day}, ${reps} of ${target}` : day;
-    return { label, state, count: state === 'partial' ? reps : undefined, today: isToday, accessibilityLabel: spoken };
+      day.state === 'rest'
+        ? `${name}, rest day`
+        : day.state === 'done'
+          ? `${name}, goal done`
+          : day.target
+            ? `${name}, ${day.reps} of ${day.target}`
+            : name;
+    return { label: DAY_LETTERS[i], state: day.state, count: day.state === 'partial' ? day.reps : undefined, today: day.isToday, accessibilityLabel: spoken };
   });
 }
 
@@ -170,9 +164,9 @@ export function buildTodayView(input: TodayInput): TodayView {
   const hero = todayHero(input);
   const noGoal = input.target == null;
   const streak = !input.dayOne && !noGoal && input.currentStreak > 0 ? input.currentStreak : null;
-  const league = input.dayOne || !input.signedIn ? null : leagueCard(input.board, input.meId, input.today);
+  const league = input.dayOne ? null : leagueCard(input.board, input.meId, input.today);
   const hasFriends = !!input.board && input.board.total.length > 1;
-  const challenge = input.dayOne || !input.signedIn ? null : challengeCard(input.battles, hasFriends, input.now);
+  const challenge = input.dayOne ? null : challengeCard(input.battles, hasFriends, input.now);
   const done = hero.kind === 'ring' && hero.done;
   return {
     hero,

@@ -2765,3 +2765,107 @@ Object.assign(checks, {
   'report: a report that keeps failing is no longer leased': (r) => ok(r[0][0].leased === 0 && r[1][0].due === false, JSON.stringify(r)),
   'report: the service role registers the alert url, and only https': (r) => ok(r[r.length - 1][0].value === 'https://example.supabase.co/functions/v1/report-alert', JSON.stringify(r)),
 });
+
+// my_rep_totals: Week / Month / Year chart buckets and the period total (#156-#158).
+const RT = 'e1e1e1e1-0001-4e1e-8e1e-e1e1e1e1e1e1', RN = 'e1e1e1e1-0002-4e1e-8e1e-e1e1e1e1e1e1', RX = 'e1e1e1e1-0003-4e1e-8e1e-e1e1e1e1e1e1';
+const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
+const addDays = (iso, n) => dayOf(Date.parse(`${iso}T12:00:00Z`) + n * 86400000);
+const utcToday = dayOf(Date.now());
+const mondayOf = (iso) => addDays(iso, -((new Date(`${iso}T12:00:00Z`).getUTCDay() + 6) % 7));
+const monthFirst = (iso) => `${iso.slice(0, 7)}-01`;
+const yearFirst = (iso) => `${iso.slice(0, 4)}-01-01`;
+const prevMonthLast = addDays(monthFirst(utcToday), -1);
+const prevYearLast = addDays(yearFirst(utcToday), -1);
+const prevSunday = addDays(mondayOf(utcToday), -1);
+const at = (iso, time) => Date.parse(`${iso}T${time}Z`);
+// Sets in UTC for user RT (profile zone UTC). Each id -> [reps, local date it should land on].
+const rtSets = {
+  'rt-now': [10, utcToday, Date.now() - 60000],
+  'rt-mon-start': [3, mondayOf(utcToday), at(mondayOf(utcToday), '00:00:00')],
+  'rt-prev-sun-end': [5, prevSunday, at(prevSunday, '23:59:59')],
+  'rt-month-start': [7, monthFirst(utcToday), at(monthFirst(utcToday), '00:00:00')],
+  'rt-prev-month-end': [11, prevMonthLast, at(prevMonthLast, '23:59:59')],
+  'rt-year-start': [13, yearFirst(utcToday), at(yearFirst(utcToday), '00:00:00')],
+  'rt-prev-year-end': [17, prevYearLast, at(prevYearLast, '23:59:59')],
+};
+const rtTotal = (from, toExclusive) => Object.values(rtSets).filter(([, d]) => d >= from && d < toExclusive).reduce((n, [reps]) => n + reps, 0);
+const weekFrom = mondayOf(utcToday);
+const monthTo = monthFirst(addDays(monthFirst(utcToday), 32));
+const yearTo = `${Number(utcToday.slice(0, 4)) + 1}-01-01`;
+const totalsDoc = (r) => {
+  const row = r.map((set) => set[0]).reverse().find((x) => x && x.t != null);
+  return typeof row.t === 'string' ? JSON.parse(row.t) : row.t;
+};
+const rangeTotals = (user, range) => `${as(user)} select public.my_rep_totals('${range}') as t; reset role;`;
+steps.push(
+  ['rep totals: setup users', `insert into auth.users values ('${RT}'),('${RN}'),('${RX}');
+    ${as(RT)} insert into profiles(id, username, time_zone) values ('${RT}', 'rtutc', 'UTC'); reset role;
+    ${as(RN)} insert into profiles(id, username, time_zone) values ('${RN}', 'rtauck', 'Pacific/Auckland'); reset role;
+    ${as(RX)} insert into profiles(id, username, time_zone) values ('${RX}', 'rtother', 'UTC'); reset role;
+    ${Object.entries(rtSets).map(([id, [reps, , start]]) => solo(id, reps, RT, { start })).join('\n')}
+    ${solo('rt-other', 99, RX)}`],
+  ['rep totals: anon cannot call it (expect ERR)', `set role anon; select public.my_rep_totals('week'); reset role;`],
+  ['rep totals: an unknown range is rejected (expect ERR)', `${as(RT)} select public.my_rep_totals('decade'); reset role;`],
+  ['rep totals: a user without a username is rejected (expect ERR)', `insert into auth.users values ('e1e1e1e1-0009-4e1e-8e1e-e1e1e1e1e1e1'); ${as('e1e1e1e1-0009-4e1e-8e1e-e1e1e1e1e1e1')} select public.my_rep_totals('week'); reset role;`],
+  ['rep totals: week is Monday to Sunday, with the Sunday before and nothing else left out', rangeTotals(RT, 'week')],
+  ['rep totals: month covers the first to the last day only', rangeTotals(RT, 'month')],
+  ['rep totals: year has twelve months and stops at New Year', rangeTotals(RT, 'year')],
+  ['rep totals: year total plus earlier years is Lifetime', `${as(RT)} select (public.my_rep_totals('year')->>'total')::int as year_total, (public.my_progress()->>'lifetimeReps')::int as lifetime; reset role;`],
+  ['rep totals: a set recorded in another zone lands on its own local date', `${as(RN)} select public.my_rep_totals('week')->>'today' as today; reset role;
+    ${solo('rn-late', 4, RN, { start: Date.now() - 2 * 3600000 })}
+    ${rangeTotals(RN, 'week')}`],
+  ['rep totals: a deleted set drops out of every range', `${delSet(RT, 'rt-now')} ${rangeTotals(RT, 'week')} ${rangeTotals(RT, 'month')} ${rangeTotals(RT, 'year')}`],
+  ['rep totals: someone else cannot see these sets', rangeTotals(RX, 'year')],
+);
+Object.assign(checks, {
+  'rep totals: week is Monday to Sunday, with the Sunday before and nothing else left out': (r) => {
+    const t = totalsDoc(r);
+    ok(t.range === 'week' && t.today === utcToday, 'doc ' + JSON.stringify(t));
+    ok(t.buckets.length === 7 && t.buckets[0].key === weekFrom && t.buckets[6].key === addDays(weekFrom, 6), 'days ' + JSON.stringify(t.buckets.map((b) => b.key)));
+    ok(Number(t.total) === rtTotal(weekFrom, addDays(weekFrom, 7)), `week total ${t.total} vs ${rtTotal(weekFrom, addDays(weekFrom, 7))}`);
+    ok(t.buckets.reduce((n, b) => n + b.reps, 0) === Number(t.total), 'buckets add up to the total');
+    ok(t.buckets.every((b) => b.key !== prevSunday || b.reps === 0), 'Sunday before is in this week');
+  },
+  'rep totals: month covers the first to the last day only': (r) => {
+    const t = totalsDoc(r);
+    const from = monthFirst(utcToday);
+    ok(t.buckets[0].key === from && t.buckets.at(-1).key === addDays(monthTo, -1), 'days ' + t.buckets.length);
+    ok(Number(t.total) === rtTotal(from, monthTo), `month total ${t.total} vs ${rtTotal(from, monthTo)}`);
+    ok(t.buckets.reduce((n, b) => n + b.reps, 0) === Number(t.total), 'buckets add up');
+    ok(t.buckets.find((b) => b.key === from).reps >= 7, 'first-of-month set at 00:00:00 is on day 1');
+  },
+  'rep totals: year has twelve months and stops at New Year': (r) => {
+    const t = totalsDoc(r);
+    const from = yearFirst(utcToday);
+    ok(t.buckets.length === 12 && t.buckets[0].key === from.slice(0, 7) && t.buckets[11].key === `${from.slice(0, 4)}-12`, 'months ' + JSON.stringify(t.buckets.map((b) => b.key)));
+    ok(Number(t.total) === rtTotal(from, yearTo), `year total ${t.total} vs ${rtTotal(from, yearTo)}`);
+    ok(t.buckets.reduce((n, b) => n + b.reps, 0) === Number(t.total), 'buckets add up');
+    ok(t.buckets[0].reps >= 13, 'Jan 1 00:00:00 set is in January');
+  },
+  'rep totals: year total plus earlier years is Lifetime': (r) => {
+    const row = r[0][0];
+    const earlier = rtTotal('0000-01-01', yearFirst(utcToday));
+    const all = Object.values(rtSets).reduce((n, [reps]) => n + reps, 0);
+    ok(Number(row.lifetime) === all, `lifetime ${row.lifetime} vs ${all}`);
+    ok(Number(row.year_total) + earlier === Number(row.lifetime), `year ${row.year_total} + earlier ${earlier} vs lifetime ${row.lifetime}`);
+  },
+  'rep totals: a set recorded in another zone lands on its own local date': (r) => {
+    const today = r[0][0].today;
+    const t = totalsDoc(r);
+    ok(t.timeZone === 'Pacific/Auckland' && t.today === today, 'zone ' + JSON.stringify(t));
+    const expected = new Date(Date.now() - 2 * 3600000).toLocaleDateString('en-CA', { timeZone: 'Pacific/Auckland' });
+    ok(t.buckets.find((b) => b.key === expected)?.reps === 4, `set not on ${expected}: ` + JSON.stringify(t.buckets));
+  },
+  'rep totals: a deleted set drops out of every range': (r) => {
+    const [, wk, mo, yr] = r.map((x) => x[0]);
+    const docs = [wk, mo, yr].map((x) => (typeof x.t === 'string' ? JSON.parse(x.t) : x.t));
+    const without = (from, to) => rtTotal(from, to) - (utcToday >= from && utcToday < to ? 10 : 0);
+    ok(Number(docs[0].total) === without(weekFrom, addDays(weekFrom, 7)), 'week ' + docs[0].total);
+    ok(Number(docs[1].total) === without(monthFirst(utcToday), monthTo), 'month ' + docs[1].total);
+    ok(Number(docs[2].total) === without(yearFirst(utcToday), yearTo), 'year ' + docs[2].total);
+  },
+  'rep totals: someone else cannot see these sets': (r) => {
+    const t = totalsDoc(r);
+    ok(Number(t.total) === 99, 'other user total ' + t.total);
+  },
+});

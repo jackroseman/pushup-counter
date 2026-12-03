@@ -58,13 +58,47 @@ const WEEKDAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const MONTH_LETTERS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
 
+/** The database's answer for a range (my_rep_totals): its buckets in the user's zone and the period total. */
+export interface RepTotals {
+  range: SetRange;
+  today: string;
+  total: number;
+  buckets: { key: string; reps: number }[];
+}
+
+export function parseRepTotals(raw: unknown): RepTotals | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const d = raw as Record<string, unknown>;
+  if ((d.range !== 'week' && d.range !== 'month' && d.range !== 'year') || typeof d.today !== 'string' || typeof d.total !== 'number' || !Array.isArray(d.buckets)) return null;
+  const buckets = d.buckets.flatMap((b) => (b && typeof b.key === 'string' && typeof b.reps === 'number' ? [{ key: b.key, reps: b.reps }] : []));
+  if (buckets.length !== d.buckets.length) return null;
+  return { range: d.range, today: d.today, total: d.total, buckets };
+}
+
+/** The chart drawn from the database's buckets. The app only adds the marks, names and bar states. */
+export function chartFromTotals(totals: RepTotals, nowMs: number, timeZone: string): RangeChart {
+  const value = new Map(totals.buckets.map((b) => [b.key, b.reps]));
+  return drawChart(totals.range, totals.today, nowMs, timeZone, value, totals.total);
+}
+
+/**
+ * The same chart worked out on the phone from its own saved sets. Used when signed out or the database
+ * can't be reached; signed-in charts come from the database (`chartFromTotals`).
+ */
 export function rangeChart(records: readonly SetRow[], range: SetRange, nowMs: number, timeZone: string, server?: ServerCounts | null): RangeChart {
   const today = localDate(nowMs, timeZone);
-  const perDay = new Map<string, number>();
+  const value = new Map<string, number>();
+  const add = (key: string, n: number) => value.set(key, (value.get(key) ?? 0) + n);
   for (const r of records) {
     const d = localDate(r.startedAt, timeZone);
-    perDay.set(d, (perDay.get(d) ?? 0) + repsOf(r, server));
+    const n = repsOf(r, server);
+    add(d, n);
+    add(d.slice(0, 7), n);
   }
+  return drawChart(range, today, nowMs, timeZone, value, null);
+}
+
+function drawChart(range: SetRange, today: string, nowMs: number, timeZone: string, value: ReadonlyMap<string, number>, total: number | null): RangeChart {
   const state = (key: string, current: string): BarState => (key === current ? 'current' : key < current ? 'past' : 'future');
   let bars: RangeChart['bars'];
   let label: string;
@@ -72,7 +106,7 @@ export function rangeChart(records: readonly SetRow[], range: SetRange, nowMs: n
     const start = weekStart(today);
     bars = WEEKDAY_LETTERS.map((l, i) => {
       const d = addCalendarDays(start, i);
-      return { key: d, label: l, name: weekdayName(d), value: perDay.get(d) ?? 0, state: state(d, today) };
+      return { key: d, label: l, name: weekdayName(d), value: value.get(d) ?? 0, state: state(d, today) };
     });
     label = 'This week';
   } else if (range === 'month') {
@@ -81,7 +115,7 @@ export function rangeChart(records: readonly SetRow[], range: SetRange, nowMs: n
     bars = Array.from({ length: days }, (_, i) => {
       const d = addCalendarDays(start, i);
       const n = i + 1;
-      return { key: d, label: n === 1 || n % 7 === 1 ? String(n) : '', name: formatShortDate(d, timeZone, nowMs), value: perDay.get(d) ?? 0, state: state(d, today) };
+      return { key: d, label: n === 1 || n % 7 === 1 ? String(n) : '', name: formatShortDate(d, timeZone, nowMs), value: value.get(d) ?? 0, state: state(d, today) };
     });
     label = 'This month';
   } else {
@@ -89,13 +123,11 @@ export function rangeChart(records: readonly SetRow[], range: SetRange, nowMs: n
     const month = today.slice(0, 7);
     bars = MONTH_LETTERS.map((l, i) => {
       const key = `${year}-${String(i + 1).padStart(2, '0')}`;
-      let value = 0;
-      for (const [d, n] of perDay) if (d.startsWith(key)) value += n;
-      return { key, label: l, name: MONTH_NAMES[i], value, state: state(key, month) };
+      return { key, label: l, name: MONTH_NAMES[i], value: value.get(key) ?? 0, state: state(key, month) };
     });
     label = 'This year';
   }
-  return { total: bars.reduce((n, b) => n + b.value, 0), label, bars };
+  return { total: total ?? bars.reduce((n, b) => n + b.value, 0), label, bars };
 }
 
 /** The number and caption above the chart: the selected bar's, or the whole range's. */

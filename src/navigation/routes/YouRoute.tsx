@@ -10,9 +10,10 @@ import { historyStore } from '../../session/useSession';
 import { deviceTimeZone } from '../../backend/profile';
 import { REFRESH_FAILED, buildProgress, goalForDate, localDate, mergeWorkouts, serverCounts, signedInViews, workoutFromRecord } from '../../progress';
 import { formatSinceMonth } from '../../progress/format';
-import { rangeChart as buildRangeChart, type SetRange } from '../../progress/allSets';
+import { chartFromTotals, rangeChart as phoneRangeChart, type SetRange } from '../../progress/allSets';
 import { buildYou } from '../../progress/you';
 import type { SessionRecord } from '../../storage/history';
+import { useRepTotals } from '../../progress/useRepTotals';
 import { useAppState } from '../appState';
 import { Frame } from '../frame';
 import type { TabProps } from '../types';
@@ -60,11 +61,13 @@ export function YouRoute({ navigation, route }: TabProps<'You'>) {
   const today = localDate(nowMs, zone);
   const workouts = records.map(workoutFromRecord);
   const doc = session && remote.doc && remote.status === 'ready' ? remote.doc : null;
+  const { totals } = useRepTotals(session?.user.id ?? null, doc);
   const view = doc ? signedInViews(doc, workouts).progress : buildProgress({ workouts, enrollments, today, timeZone: zone, storedCount: records.length });
   const merged = doc ? mergeWorkouts(doc.sets, workouts).workouts : workouts;
   const server = doc ? serverCounts(doc.sets) : null;
   const lifetimeReps = merged.reduce((sum, w) => sum + w.countedReps, 0);
-  const chart = records.length > 0 ? buildRangeChart(records, range, nowMs, zone, server) : null;
+  // Signed in: the database's totals. Signed out or unreachable: the sets saved on this phone.
+  const chart = totals ? chartFromTotals(totals[range], nowMs, zone) : records.length > 0 ? phoneRangeChart(records, range, nowMs, zone, server) : null;
   const model = buildYou({
     view,
     lifetimeReps,

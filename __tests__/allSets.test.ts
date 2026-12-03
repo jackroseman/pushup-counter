@@ -1,4 +1,4 @@
-import { barIndexAt, bestSetId, chartReadout, groupByDay, rangeChart } from '../src/progress/allSets';
+import { barIndexAt, bestSetId, chartReadout, groupByDay, rangeChart, chartFromTotals, parseRepTotals } from '../src/progress/allSets';
 import { repNumber } from '../src/core';
 
 const zone = 'America/New_York';
@@ -104,5 +104,33 @@ describe('chart selection', () => {
   it('labels every seventh day of a month so each label has room to be shown in full', () => {
     const month = rangeChart(sets, 'month', now, zone);
     expect(month.bars.filter((b) => b.label).map((b) => b.label)).toEqual(['1', '8', '15', '22', '29']);
+  });
+});
+
+describe('chart from the database totals', () => {
+  const dec = Date.parse('2026-12-02T20:00:00-05:00');
+  const year = { range: 'year' as const, today: '2026-12-02', total: 737, buckets: Array.from({ length: 12 }, (_, i) => ({ key: `2026-${String(i + 1).padStart(2, '0')}`, reps: i === 10 ? 700 : i === 11 ? 37 : 0 })) };
+
+  it('draws the database buckets and shows its total, not a sum of what is on the phone', () => {
+    const chart = chartFromTotals(year, dec, zone);
+    expect(chart.total).toBe(737);
+    expect(chart.label).toBe('This year');
+    expect(chart.bars.filter((b) => b.value).map((b) => [b.name, b.value, b.state])).toEqual([
+      ['November', 700, 'past'],
+      ['December', 37, 'current'],
+    ]);
+  });
+  it('shows a day with no bucket value as 0 and names month days by date', () => {
+    const month = { range: 'month' as const, today: '2026-12-02', total: 5, buckets: [{ key: '2026-12-02', reps: 5 }] };
+    const chart = chartFromTotals(month, dec, zone);
+    expect(chart.bars).toHaveLength(31);
+    expect(chartReadout(chart, '2026-12-01')).toEqual({ total: 0, caption: 'Dec 1' });
+    expect(chartReadout(chart, '2026-12-02')).toEqual({ total: 5, caption: 'Dec 2' });
+  });
+  it('accepts the database shape and rejects anything else', () => {
+    expect(parseRepTotals({ range: 'week', today: '2026-12-02', total: 3, buckets: [{ key: '2026-11-30', reps: 3 }] })).toEqual({ range: 'week', today: '2026-12-02', total: 3, buckets: [{ key: '2026-11-30', reps: 3 }] });
+    expect(parseRepTotals({ range: 'decade', today: 'x', total: 1, buckets: [] })).toBeNull();
+    expect(parseRepTotals({ range: 'week', today: 'x', total: 1, buckets: [{ key: 1 }] })).toBeNull();
+    expect(parseRepTotals(null)).toBeNull();
   });
 });

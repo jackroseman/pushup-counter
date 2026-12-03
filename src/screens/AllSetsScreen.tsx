@@ -3,7 +3,8 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { RangeChartCard, useChartSelection } from '../components/RangeChartCard';
 
-import { DayGroup, SetRange, groupByDay, rangeChart } from '../progress/allSets';
+import type { RepTotalsByRange } from '../backend/repTotalsClient';
+import { DayGroup, SetRange, chartFromTotals, groupByDay, rangeChart } from '../progress/allSets';
 import type { ServerCounts } from '../progress/counted';
 import { SessionRecord } from '../storage/history';
 import { EmptyState, Icon, ListGroup, Pill, SectionHeader, Text, color, gutter, space } from '../ui';
@@ -44,6 +45,7 @@ export function AllSetsScreen({
   onOpen,
   onStart,
   initialRange = 'week',
+  totals = null,
 }: {
   records: SessionRecord[] | null;
   now: number;
@@ -52,6 +54,8 @@ export function AllSetsScreen({
   onOpen: (r: SessionRecord) => void;
   onStart: () => void;
   initialRange?: SetRange;
+  /** The database's chart totals; without them the chart is drawn from the sets saved on this phone. */
+  totals?: RepTotalsByRange | null;
 }) {
   const [range, setRange] = useState<SetRange>(initialRange);
   const selection = useChartSelection(range);
@@ -71,7 +75,7 @@ export function AllSetsScreen({
       </View>
     );
   }
-  const chart = rangeChart(records, range, now, timeZone, server);
+  const chart = totals ? chartFromTotals(totals[range], now, timeZone) : rangeChart(records, range, now, timeZone, server);
   const days = groupByDay(records, now, timeZone, server);
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>

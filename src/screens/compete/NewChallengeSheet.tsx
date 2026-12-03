@@ -3,7 +3,6 @@ import { ActionSheetIOS, ActivityIndicator, Alert, Platform, Pressable, ScrollVi
 
 import { supabase } from '../../backend/supabase';
 import { useBackend } from '../../backend/BackendProvider';
-import { useIdentity } from '../../backend/IdentityProvider';
 import { api } from '../../battles/api';
 import type { ChallengeOffer } from '../../battles/challengeFromSet';
 import { challengeCount } from '../../progress/counted';
@@ -20,7 +19,7 @@ import {
   withKind,
   withLength,
 } from '../../battles/newChallenge';
-import { submitBattleAttempt } from '../../battles/uploader';
+import { submitChallengeAttempt } from '../../outbox/runner';
 import { formatCount } from '../../progress';
 import type { SessionRecord } from '../../storage/history';
 import { Avatar, Button, Card, Icon, ListGroup, ListRow, SectionHeader, Segmented, Text, color, gutter, space, type IconName, type, radius } from '../../ui';
@@ -69,7 +68,6 @@ export function NewChallengeSheet({
   onCancel: () => void;
 }) {
   const { appSettings } = useBackend();
-  const { deviceId } = useIdentity();
   const settings = { battle: appSettings.asyncBattleDefaults, streak: appSettings.streakLengths, team: appSettings.teamTargets };
   const maxInvites = appSettings.asyncMaxParticipants - 1;
   const setTimer = fromSet ? (fromSet.timerDurationS ?? null) : undefined;
@@ -128,11 +126,10 @@ export function NewChallengeSheet({
     let justPlayed: { reps: number; counted: number } | undefined;
     if (claimThisSet && fromSet) {
       try {
-        const flushed = await submitBattleAttempt(fromSet, r.data.challengeId, deviceId, { linkFinishedSet: true });
-        const failed = flushed?.failed.find((f) => f.payload.id === fromSet.id);
-        if (failed) {
+        const sent = await submitChallengeAttempt(fromSet, r.data.challengeId, { linkFinishedSet: true });
+        if (sent.rejected) {
           promptAttempt = true;
-          setError(friendlyError(failed.error));
+          setError(sent.rejected.message ?? friendlyError('The server could not accept this set.'));
         } else {
           justPlayed = { reps: fromSet.reps.length, counted: challengeCount(fromSet, form.durationS || null) };
         }

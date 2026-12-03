@@ -26,7 +26,8 @@ function render(signedIn: boolean) {
             ? {
                 profileValue: '@jack',
                 onProfile: noop,
-                backupValue: 'Up to date',
+                backupValue: 'All',
+                backupAttention: false,
                 onBackup: noop,
                 onSignOut: noop,
                 onDelete: noop,

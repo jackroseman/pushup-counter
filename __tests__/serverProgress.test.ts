@@ -2,7 +2,7 @@ import { loadProgressCache, saveProgressCache } from '../src/backend/progressCli
 import { parseCelebration, parseServerProgress } from '../src/progress/remote';
 import { phoneCount } from '../src/progress/counted';
 import { pendingSets } from '../src/progress/pending';
-import { EMPTY_SYNC_STATE, type SyncState } from '../src/backend/sync';
+import type { OutboxEntry } from '../src/outbox/outbox';
 import type { SessionRecord } from '../src/storage/history';
 
 const raw = () => ({
@@ -68,35 +68,25 @@ describe('reading my_progress_v2', () => {
 });
 
 describe('sets sent as pending', () => {
-  const sync = (extra: Partial<SyncState>): SyncState => ({ ...EMPTY_SYNC_STATE, userId: 'u1', ...extra });
+  const entry = (id: string, extra: Partial<OutboxEntry> = {}): OutboxEntry =>
+    ({ kind: 'set', clientSetId: id, userId: 'u1', queuedAt: 1, attempts: 0, nextAttemptAt: 1, payload: {}, pending: { startedAt: 1_000, countedReps: 12, timeZone: 'Europe/Paris' }, ...extra }) as OutboxEntry;
 
-  it('sends sets the server may not have, with the phone count and zone', () => {
-    const record = rec('a', { timeZone: 'Europe/Paris' } as Partial<SessionRecord>);
-    expect(pendingSets([record], sync({}), 'u1')).toEqual([{ clientSetId: 'a', startedAt: 1_000, countedReps: phoneCount(record), timeZone: 'Europe/Paris' }]);
+  it('sends the sets still in the outbox, with the phone count and zone', () => {
+    expect(pendingSets([entry('a')], 'u1')).toEqual([{ clientSetId: 'a', startedAt: 1_000, countedReps: 12, timeZone: 'Europe/Paris' }]);
   });
 
-  it('leaves out uploaded, rejected and deleting sets', () => {
-    const out = pendingSets([rec('a'), rec('b'), rec('c'), rec('d')], sync({ uploaded: ['a'], rejected: ['b'], deleting: ['c'] }), 'u1');
-    expect(out.map((p) => p.clientSetId)).toEqual(['d']);
-  });
-
-  it('ignores another account\'s upload record', () => {
-    expect(pendingSets([rec('a')], sync({ userId: 'u2', uploaded: ['a'] }), 'u1')).toHaveLength(1);
-  });
-
-  it('leaves out sets that never upload: challenge, empty, bad times, over 2 hours', () => {
+  it('leaves out challenge sets, deletes and another account\'s sets', () => {
     const out = pendingSets(
       [
-        rec('chal', { challengeId: 'c1' } as Partial<SessionRecord>),
-        rec('none', { reps: [] }),
-        rec('bad', { endedAt: 10 }),
-        rec('long', { endedAt: 1_000 + 3 * 3_600_000 }),
-        rec('ok'),
+        entry('chal', { challengeId: 'c1', pending: undefined } as Partial<OutboxEntry>),
+        { kind: 'delete', clientSetId: 'gone', userId: 'u1', queuedAt: 1, attempts: 0, nextAttemptAt: 1 },
+        entry('theirs', { userId: 'u2' }),
+        entry('mine'),
+        entry('claimed', { userId: null }),
       ],
-      sync({}),
       'u1',
     );
-    expect(out.map((p) => p.clientSetId)).toEqual(['ok']);
+    expect(out.map((p) => p.clientSetId)).toEqual(['mine', 'claimed']);
   });
 });
 

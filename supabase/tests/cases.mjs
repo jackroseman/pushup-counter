@@ -2904,11 +2904,11 @@ checks['year vs lifetime: the year chart, Lifetime and the day totals add up to 
 // PR A: Today / You numbers and the celebration come from my_progress_v2 / my_set_celebration.
 // Sets that have not uploaded yet arrive as p_pending, so most scenarios build their history from
 // pending sets with exact timestamps instead of waiting for real days to pass.
-const U1 = '61616161-6161-4616-8616-616161616161'; // UTC, custom goal 10 since 6 days ago
-const U2 = '62626262-6262-4626-8626-626262626262'; // Tokyo, no goal
-const U3 = '63636363-6363-4636-8636-636363636363'; // UTC, no goal, history comes from pending sets
-const U4 = '64646464-6464-4646-8646-646464646464'; // UTC, First 20 since 40 days ago, after a custom goal
-const U5 = '65656565-6565-4656-8656-656565656565'; // UTC, First 20 started today
+const U1 = 'fa57c0d1-0000-4000-8000-000000000001'; // UTC, custom goal 10 since 6 days ago
+const U2 = 'fa57c0d2-0000-4000-8000-000000000002'; // Tokyo, no goal
+const U3 = 'fa57c0d3-0000-4000-8000-000000000003'; // UTC, no goal, history comes from pending sets
+const U4 = 'fa57c0d4-0000-4000-8000-000000000004'; // UTC, First 20 since 40 days ago, after a custom goal
+const U5 = 'fa57c0d5-0000-4000-8000-000000000005'; // UTC, First 20 started today
 const U6 = '66666666-6666-4666-8666-666666666666'; // UTC, one stored set
 const U8 = '68686868-6868-4686-8686-686868686868'; // UTC, no goal, six stored sets, 1,020 reps in all
 const U7 = '67676767-6767-4676-8676-676767676767'; // UTC, custom goal 10 since 6 days ago, no stored sets
@@ -3225,4 +3225,168 @@ Object.assign(checks, {
   'pa: celebration: a set that reaches the program marker without finishing the goal': (r) => ok(canon(celebrationOf(r)) === canon({ kind: 'set_marker', value: 5 }), JSON.stringify(celebrationOf(r))),
   'pa: celebration: a small set after a bigger day earns nothing': (r) => ok(celebrationOf(r) === null, JSON.stringify(celebrationOf(r))),
   'pa: celebration: a set the server already stores': (r) => ok(canon(celebrationOf(r)) === canon({ kind: 'first_set' }), JSON.stringify(celebrationOf(r))),
+});
+
+// #171 / RFC 0013: the outbox. submit_sets answers each set, never raises for a bad one, and stores why.
+const OA = 'd0b0a001-0000-4000-8000-000000000001', OB = 'd0b0a002-0000-4000-8000-000000000002', OC = 'd0b0a003-0000-4000-8000-000000000003';
+const OCH = 'd0b0a004-0000-4000-8000-000000000004', OCL = 'd0b0a005-0000-4000-8000-000000000005';
+const ob = (u, entries) => call(u, `select submit_sets(${q(entries)}) as res;`);
+const svc = (entries) => `select set_config('request.jwt.claim.sub','',false); set role service_role; select submit_sets(${q(entries)}) as res; reset role;`;
+const resOf = (r) => {
+  const raw = rs(r, 'res')[0].res;
+  return typeof raw === 'string' ? JSON.parse(raw) : raw;
+};
+const statuses = (r) => resOf(r).map((x) => `${x.id}:${x.status}${x.reasonCode ? `:${x.reasonCode}` : ''}`).join();
+const withQueue = (set, queuedAt, attempts) => ({ ...set, queuedAt, attempts });
+const longSet = () => ({ ...rec('ob-long', 3, 1500, [0.2]), endedAt: Date.now() + 3 * 3600_000 });
+steps.push(
+  ['outbox: setup users and a challenge only OA is in', `insert into auth.users values ('${OA}'),('${OB}'),('${OC}');
+    ${as(OA)} insert into profiles(id,username) values ('${OA}','outbox_a'); reset role;
+    ${as(OB)} insert into profiles(id,username) values ('${OB}','outbox_b'); reset role;
+    ${as(OC)} insert into profiles(id,username) values ('${OC}','outbox_c'); reset role;
+    insert into challenges(id,created_by,mode,kind,metric,invite_expires_at,ends_at) values ('${OCH}','${OA}','async','best_set','rep_count',now()+interval '1 day',now()+interval '1 day');
+    insert into challenges(id,created_by,mode,kind,metric,invite_expires_at,ends_at) values ('${OCL}','${OA}','async','best_set','rep_count',now()+interval '1 day',now()+interval '1 day');
+    select count(*)::int as n from profiles where id in ('${OA}','${OB}','${OC}');`],
+  ['outbox: a new set is accepted and keeps how long it waited and how many tries it took', `${as(OA)} select submit_sets(${q([withQueue(rec('ob-1', 5, 900, [0.2]), Date.now() - 120000, 3)])}) as res; reset role;
+    select s.queued_at is not null as stamped, s.upload_attempts, (s.received_at - s.queued_at) > interval '1 minute' as waited, (select count(*)::int from reps where set_id = s.id) as reps from sets s where s.user_id = '${OA}' and s.client_set_id = 'ob-1';`],
+  ['outbox: the same set sent again is a duplicate and adds nothing', `${as(OA)} select submit_sets(${q([withQueue(rec('ob-1', 5, 900, [0.2]), Date.now(), 9)])}) as res; reset role;
+    select count(*)::int as n, max(upload_attempts) as tries from sets where user_id = '${OA}' and client_set_id = 'ob-1';`],
+  ['outbox: one bad set does not undo the others', `${as(OA)} select submit_sets(${q([
+      longSet(),
+      rec('ob-2', 4, 900, [0.2]),
+      { ...rec('ob-empty', 1, 900, [0.2]), reps: [] },
+      { ...rec('ob-backwards', 3, 900, [0.2]), endedAt: 1000, startedAt: 2000 },
+      { ...rec('ob-garbage', 3, 900, [0.2]), startedAt: 'yesterday' },
+      { ...rec('ob-range', 3, 900, [0.2]), calibratedTopDistance: 9 },
+      { ...rec('ob-nodevice', 3, 900, [0.2]), deviceId: '99999999-9999-4999-8999-999999999999' },
+      { reps: [] },
+    ])}) as res; reset role;
+    select client_set_id, reason_code from set_rejections where user_id = '${OA}' order by client_set_id;
+    select client_set_id from sets where user_id = '${OA}' order by client_set_id;`],
+  ['outbox: a rejection stores the reason, the plain message and what the set looked like', `select reason_code, message, rep_count, app_version, started_at is not null as has_start from set_rejections where user_id = '${OA}' and client_set_id = 'ob-long';`],
+  ['outbox: refusing the same set again updates its row, not a second one', `${ob(OA, [longSet()])}
+    select count(*)::int as n from set_rejections where user_id = '${OA}' and client_set_id = 'ob-long';`],
+  ['outbox: a refused set that is later accepted loses its rejection', `${ob(OA, [rec('ob-long', 3, 900, [0.2])])}
+    select (select count(*)::int from set_rejections where user_id = '${OA}' and client_set_id = 'ob-long') as rejections,
+           (select count(*)::int from sets where user_id = '${OA}' and client_set_id = 'ob-long') as stored;`],
+  ['outbox: a set the person deleted answers deleted and is not stored again', `${as(OA)} select delete_set('ob-1'); select submit_sets(${q([rec('ob-1', 5, 900, [0.2])])}) as res; reset role;
+    select count(*)::int as n from sets where user_id = '${OA}' and client_set_id = 'ob-1';`],
+  ['outbox: an old build payload without queue data is accepted with no wait recorded', `${ob(OB, [rec('ob-old', 3, 900, [0.2])])}
+    select queued_at, upload_attempts from sets where user_id = '${OB}' and client_set_id = 'ob-old';`],
+  ['outbox: submit_set still works the old way for installed builds', `${as(OB)} select submit_set(${q(rec('ob-legacy', 3, 900, [0.2]))}) is not null as stored; reset role;`],
+  ['outbox: a challenge attempt through the service role is accepted, with no reps allowed', `${svc([{ ...rec('ob-ch-1', 5, 1400, [0.14]), challengeId: OCH, userId: OA }])}`],
+  ['outbox: a second attempt in a one-attempt challenge is rejected with its reason', `${svc([{ ...rec('ob-ch-2', 5, 1400, [0.14]), challengeId: OCH, userId: OA }])}
+    select reason_code, challenge_id = '${OCH}' as for_challenge from set_rejections where user_id = '${OA}' and client_set_id = 'ob-ch-2';`],
+  ['outbox: someone outside the challenge is rejected', `${svc([{ ...rec('ob-ch-3', 5, 1400, [0.14]), challengeId: OCH, userId: OC }])}`],
+  ['outbox: a closed challenge is rejected as closed', `update challenges set status = 'cancelled', finished_at = now() where id = '${OCL}';
+    ${svc([{ ...rec('ob-ch-4', 5, 1400, [0.14]), challengeId: OCL, userId: OA }])}`],
+  ['outbox: a challenge attempt sent straight to the database is refused with a reason', `${ob(OA, [{ ...rec('ob-ch-5', 5, 1400, [0.14]), challengeId: OCH }])}`],
+  ['outbox: a challenge attempt with no reps still uses the attempt', `${svc([{ ...rec('ob-ch-6', 1, 1400, [0.14]), reps: [], challengeId: OCH, userId: OB }])}`],
+  ['outbox: signed out cannot send (expect ERR)', `set role anon; select submit_sets(${q([rec('ob-anon', 3, 900, [0.2])])}); reset role;`],
+  ['outbox: no sign-in claim cannot send, and keeps the answer an error not a rejection (expect ERR)', `set role authenticated; select set_config('request.jwt.claim.sub','',false); select submit_sets(${q([rec('ob-nosub', 3, 900, [0.2])])}); reset role;`],
+  ['outbox: more than 20 sets in one call is refused (expect ERR)', `${as(OA)} select submit_sets(${q(Array.from({ length: 21 }, (_, i) => rec(`ob-many-${i}`, 2, 900, [0.2])))}); reset role;`],
+  ['outbox: a call that is not a list is refused (expect ERR)', `${as(OA)} select submit_sets('{"id":"x"}'::jsonb); reset role;`],
+  ['outbox: a person sees only their own rejections', `${as(OA)} select client_set_id, reason_code from my_set_rejections(); reset role;
+    ${as(OB)} select client_set_id as theirs from my_set_rejections(); select count(*)::int as direct from set_rejections; reset role;`],
+  ['outbox: a person cannot write a rejection or change its reason (expect ERR)', `${as(OB)} insert into set_rejections(user_id, client_set_id, reason_code, message) values ('${OB}', 'forged', 'other', 'x'); reset role;`],
+  ['outbox: the reason cannot be edited, only dismissed (expect ERR)', `${as(OA)} update set_rejections set reason_code = 'other' where user_id = '${OA}'; reset role;`],
+  ['outbox: someone else cannot dismiss a rejection', `${as(OB)} select dismiss_set_rejection('ob-range'); reset role;
+    select dismissed_at is null as still_shown from set_rejections where user_id = '${OA}' and client_set_id = 'ob-range';`],
+  ['outbox: dismissing hides it from the list but keeps the record, and dismissing twice is fine', `${as(OA)} select dismiss_set_rejection('ob-range'); select dismiss_set_rejection('ob-range'); select client_set_id from my_set_rejections() where client_set_id = 'ob-range'; reset role;
+    select dismissed_at is not null as kept_and_marked from set_rejections where user_id = '${OA}' and client_set_id = 'ob-range';`],
+  ['outbox: a refusal that happens again after dismissing shows up again', `${ob(OA, [{ ...rec('ob-range', 3, 900, [0.2]), calibratedTopDistance: 9 }])}
+    ${as(OA)} select count(*)::int as shown from my_set_rejections() where client_set_id = 'ob-range'; reset role;`],
+  ['outbox: dismissed rejections are purged after 90 days, not before', `update set_rejections set dismissed_at = now() - interval '91 days' where user_id = '${OA}' and client_set_id = 'ob-garbage';
+    update set_rejections set dismissed_at = now() - interval '89 days' where user_id = '${OA}' and client_set_id = 'ob-empty';
+    select private.purge_dismissed_set_rejections() as purged;
+    select client_set_id from set_rejections where user_id = '${OA}' and client_set_id in ('ob-garbage', 'ob-empty') order by 1;
+    select (select count(*)::int from set_rejections where user_id = '${OA}' and dismissed_at is null) as undismissed;`],
+  ['outbox: the owner sees upload health by day, app version and reason', `${ob(OC, [
+      { ...withQueue(rec('ob-h-1', 3, 900, [0.2]), Date.now() - 2 * 86400_000, 4), appVersion: 'health-test' },
+      { ...withQueue(rec('ob-h-2', 3, 900, [0.2]), Date.now() - 30 * 60_000, 1), appVersion: 'health-test' },
+      { ...rec('ob-h-3', 3, 900, [0.2]), endedAt: 1000, startedAt: 2000, appVersion: 'health-test' },
+    ])}
+    set role service_role;
+    select outcome, reason_code, sets, waited_under_1h, waited_longer, most_attempts from sync_health_daily where app_version = 'health-test' order by outcome, reason_code;
+    reset role;`],
+  ['outbox: a signed-in person cannot read upload health (expect ERR)', `${as(OA)} select * from sync_health_daily; reset role;`],
+);
+Object.assign(checks, {
+  'outbox: setup users and a challenge only OA is in': (r) => ok(r[r.length - 1][0].n === 3, JSON.stringify(r)),
+  'outbox: a new set is accepted and keeps how long it waited and how many tries it took': (r) => {
+    ok(statuses(r) === 'ob-1:accepted', statuses(r));
+    const row = rs(r, 'stamped')[0];
+    ok(row.stamped === true && row.upload_attempts === 3 && row.waited === true && row.reps === 5, JSON.stringify(row));
+  },
+  'outbox: the same set sent again is a duplicate and adds nothing': (r) => {
+    ok(statuses(r) === 'ob-1:duplicate', statuses(r));
+    const row = rs(r, 'tries')[0];
+    ok(row.n === 1 && row.tries === 3, JSON.stringify(row));
+  },
+  'outbox: one bad set does not undo the others': (r) => {
+    ok(statuses(r) === [
+      'ob-long:rejected:too_long', 'ob-2:accepted', 'ob-empty:rejected:no_reps', 'ob-backwards:rejected:bad_times',
+      'ob-garbage:rejected:bad_value', 'ob-range:rejected:bad_value', 'ob-nodevice:rejected:bad_value', ':rejected:bad_value',
+    ].join(), statuses(r));
+    const rej = r.find((x) => x[0] && 'reason_code' in x[0] && 'client_set_id' in x[0]).map((x) => `${x.client_set_id}:${x.reason_code}`).join();
+    ok(rej === 'ob-backwards:bad_times,ob-empty:no_reps,ob-garbage:bad_value,ob-long:too_long,ob-nodevice:bad_value,ob-range:bad_value', rej);
+    const stored = r.filter((x) => x[0] && 'client_set_id' in x[0] && !('reason_code' in x[0])).pop().map((x) => x.client_set_id).join();
+    ok(stored === 'ob-1,ob-2', stored);
+  },
+  'outbox: a rejection stores the reason, the plain message and what the set looked like': (r) => {
+    const row = rs(r, 'reason_code')[0];
+    ok(row.reason_code === 'too_long' && /longer than 2 hours/.test(row.message) && row.rep_count === 3 && row.app_version === '1.2.0' && row.has_start === true, JSON.stringify(row));
+  },
+  'outbox: refusing the same set again updates its row, not a second one': (r) => {
+    ok(statuses(r) === 'ob-long:rejected:too_long', statuses(r));
+    ok(rs(r, 'n')[0].n === 1, JSON.stringify(r));
+  },
+  'outbox: a refused set that is later accepted loses its rejection': (r) => {
+    ok(statuses(r) === 'ob-long:accepted', statuses(r));
+    const row = rs(r, 'rejections')[0];
+    ok(row.rejections === 0 && row.stored === 1, JSON.stringify(row));
+  },
+  'outbox: a set the person deleted answers deleted and is not stored again': (r) => {
+    ok(statuses(r) === 'ob-1:deleted', statuses(r));
+    ok(rs(r, 'n')[0].n === 0, JSON.stringify(r));
+  },
+  'outbox: an old build payload without queue data is accepted with no wait recorded': (r) => {
+    ok(statuses(r) === 'ob-old:accepted', statuses(r));
+    const row = rs(r, 'queued_at')[0];
+    ok(row.queued_at === null && row.upload_attempts === null, JSON.stringify(row));
+  },
+  'outbox: submit_set still works the old way for installed builds': (r) => ok(rs(r, 'stored')[0].stored === true, JSON.stringify(r)),
+  'outbox: a challenge attempt through the service role is accepted, with no reps allowed': (r) => ok(statuses(r) === 'ob-ch-1:accepted', statuses(r)),
+  'outbox: a second attempt in a one-attempt challenge is rejected with its reason': (r) => {
+    ok(statuses(r) === 'ob-ch-2:rejected:no_attempts_left', statuses(r));
+    const row = rs(r, 'for_challenge')[0];
+    ok(row.reason_code === 'no_attempts_left' && row.for_challenge === true, JSON.stringify(row));
+  },
+  'outbox: someone outside the challenge is rejected': (r) => ok(statuses(r) === 'ob-ch-3:rejected:not_in_challenge', statuses(r)),
+  'outbox: a closed challenge is rejected as closed': (r) => ok(statuses(r) === 'ob-ch-4:rejected:challenge_closed', statuses(r)),
+  'outbox: a challenge attempt sent straight to the database is refused with a reason': (r) => ok(statuses(r) === 'ob-ch-5:rejected:other', statuses(r)),
+  'outbox: a challenge attempt with no reps still uses the attempt': (r) => ok(statuses(r) === 'ob-ch-6:rejected:not_in_challenge', statuses(r)),
+  'outbox: a person sees only their own rejections': (r) => {
+    const mine = rs(r, 'reason_code').map((x) => x.client_set_id);
+    ok(mine.includes('ob-long') === false && mine.includes('ob-garbage') && mine.includes('ob-ch-2') && mine.includes('ob-ch-4'), JSON.stringify(mine));
+    ok(rs(r, 'theirs').map((x) => x.theirs).join() === 'ob-ch-6', JSON.stringify(r));
+    ok(rs(r, 'direct')[0].direct === 1, JSON.stringify(r));
+  },
+  'outbox: someone else cannot dismiss a rejection': (r) => ok(rs(r, 'still_shown')[0].still_shown === true, JSON.stringify(r)),
+  'outbox: dismissing hides it from the list but keeps the record, and dismissing twice is fine': (r) => {
+    ok(!r.some((x) => x[0] && x[0].client_set_id === 'ob-range'), JSON.stringify(r));
+    ok(rs(r, 'kept_and_marked')[0].kept_and_marked === true, JSON.stringify(r));
+  },
+  'outbox: a refusal that happens again after dismissing shows up again': (r) => ok(rs(r, 'shown')[0].shown === 1, JSON.stringify(r)),
+  'outbox: dismissed rejections are purged after 90 days, not before': (r) => {
+    ok(rs(r, 'purged')[0].purged === 1, JSON.stringify(r));
+    const left = r.find((x) => x[0] && 'client_set_id' in x[0]).map((x) => x.client_set_id).join();
+    ok(left === 'ob-empty', left);
+    ok(rs(r, 'undismissed')[0].undismissed >= 1, JSON.stringify(r));
+  },
+  'outbox: the owner sees upload health by day, app version and reason': (r) => {
+    ok(statuses(r) === 'ob-h-1:accepted,ob-h-2:accepted,ob-h-3:rejected:bad_times', statuses(r));
+    const rows = r.find((x) => x[0] && 'outcome' in x[0]).map((x) => `${x.outcome}:${x.reason_code}:${x.sets}:${x.waited_under_1h}:${x.waited_longer}:${x.most_attempts}`).join();
+    ok(rows === 'accepted:null:2:1:1:4,rejected:bad_times:1:0:0:0', rows);
+  },
 });

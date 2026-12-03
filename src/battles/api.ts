@@ -2,7 +2,6 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ChallengeRecordPeriod, MyChallengeRecord, OpenChallenge } from './openChallenges';
 import type { RematchDefaults } from './newChallenge';
 import type { Battle, Friend, FriendRecord, FriendRelation, InvitePreview } from './model';
-import type { SubmitResult } from './uploadQueue';
 
 type Res<T> = { ok: true; data: T } | { ok: false; message: string };
 
@@ -101,20 +100,4 @@ export const api = {
     c.functions.invoke('report-alert', { body: { drain: true } }).catch(() => {});
   },
 
-  async submitSet(c: SupabaseClient, payload: Record<string, unknown>): Promise<SubmitResult> {
-    const { data, error } = await c.functions.invoke('submit-set', { body: payload });
-    if (!error) return { ok: true, setId: (data as { setId?: string })?.setId ?? '' };
-    const ctx = (error as { context?: unknown }).context;
-    let status = 0;
-    let message = error.message;
-    if (ctx && typeof (ctx as Response).status === 'number') {
-      status = (ctx as Response).status;
-      try {
-        const body = await (ctx as Response).json();
-        if (body?.error) message = String(body.error);
-      } catch {
-      }
-    }
-    return { ok: false, status, error: message };
-  },
 };

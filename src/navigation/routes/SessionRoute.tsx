@@ -2,10 +2,8 @@ import React, { useEffect, useState } from 'react';
 
 import { SessionScreen } from '../../screens/SessionScreen';
 import { useBackend } from '../../backend/BackendProvider';
-import { useIdentity } from '../../backend/IdentityProvider';
 import { deviceTimeZone } from '../../backend/profile';
 import { challengeCount } from '../../progress/counted';
-import { submitBattleAttempt } from '../../battles/uploader';
 import { historyStore } from '../../session/useSession';
 import { nextSetNumber } from '../../session/sessionView';
 import { useAppState } from '../appState';
@@ -15,7 +13,6 @@ import type { Props } from '../types';
 export function SessionRoute({ navigation, route }: Props<'Session'>) {
   const { settings } = useAppState();
   const { appSettings } = useBackend();
-  const { deviceId } = useIdentity();
   const battle = route.params?.battle;
   const [setNumber, setSetNumber] = useState<number | null>(null);
   useEffect(() => {
@@ -39,7 +36,6 @@ export function SessionRoute({ navigation, route }: Props<'Session'>) {
       setNumber={setNumber}
       onFinished={(record) => {
         if (!battle) return navigation.replace('Summary', { record, from: 'session' });
-        submitBattleAttempt(record, battle.battleId, deviceId).catch(() => {});
         navigation.replace('Battle', {
           challengeId: battle.battleId,
           justPlayed: {

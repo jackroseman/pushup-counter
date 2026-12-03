@@ -76,3 +76,23 @@ export function statusForDbError(message: string, code?: string): number {
   if (code && /^(22|23)/.test(code)) return 400;
   return 500;
 }
+
+/** Most sets one outbox call may carry. submit_sets() enforces the same limit. */
+export const MAX_ENTRIES = 20;
+
+export type EntryCheck =
+  | { ok: true; index: number; payload: Record<string, unknown> }
+  | { ok: false; index: number; id: string; error: string };
+
+/**
+ * Checks each entry of an outbox call on its own, so one badly shaped set is refused without
+ * holding back the rest. A refused entry keeps its id (when it has one) so the answer can name it.
+ */
+export function checkBattleEntries(entries: readonly unknown[]): EntryCheck[] {
+  return entries.map((entry, index) => {
+    const v = validateBattleSet(entry);
+    if (v.ok) return { ok: true, index, payload: v.payload };
+    const id = typeof entry === 'object' && entry !== null && typeof (entry as { id?: unknown }).id === 'string' ? (entry as { id: string }).id.slice(0, 100) : '';
+    return { ok: false, index, id, error: v.error };
+  });
+}

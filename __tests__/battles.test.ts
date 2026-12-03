@@ -13,16 +13,6 @@ import {
 } from '../src/battles/model';
 import { repNumber } from '../src/core';
 import { challengeCount } from '../src/progress/counted';
-import {
-  BATTLE_QUEUE_KEY,
-  enqueueBattleSet,
-  flushBattleQueue,
-  isPermanentFailure,
-  isPermanentStatus,
-  loadBattleQueue,
-  Submit,
-} from '../src/battles/uploadQueue';
-import type { KeyValueStore } from '../src/storage/history';
 import type { Rep } from '../src/core/types';
 
 const NOW = Date.parse('2026-11-01T12:00:00Z');
@@ -119,82 +109,5 @@ describe('counted reps (what the battle will count)', () => {
   it('drops a rep the server would refuse (faster than the detector allows)', () => {
     const reps = [rep(1, 'full', 1000), rep(2, 'full', 1200), rep(3, 'full', 3000)];
     expect(challengeCount({ ...attempt(reps), version: 2, calibratedTopDistance: 0.5 }, null)).toBe(2);
-  });
-});
-
-class MemoryKV implements KeyValueStore {
-  data = new Map<string, string>();
-  async getItem(k: string) {
-    return this.data.get(k) ?? null;
-  }
-  async setItem(k: string, v: string) {
-    this.data.set(k, v);
-  }
-  async removeItem(k: string) {
-    this.data.delete(k);
-  }
-}
-
-describe('battle upload queue', () => {
-  it('classifies HTTP errors', () => {
-    expect(isPermanentStatus(400)).toBe(true);
-    expect(isPermanentStatus(409)).toBe(true);
-    expect(isPermanentStatus(401)).toBe(false);
-    expect(isPermanentStatus(429)).toBe(false);
-    expect(isPermanentStatus(500)).toBe(false);
-    expect(isPermanentStatus(0)).toBe(false);
-    expect(isPermanentFailure(500, 'set is not recent enough to use')).toBe(true);
-    expect(isPermanentFailure(500, 'timed battle duration must match the set timer')).toBe(true);
-    expect(isPermanentFailure(500, 'network down')).toBe(false);
-  });
-
-  it('queues, dedupes and uploads oldest first', async () => {
-    const kv = new MemoryKV();
-    await enqueueBattleSet(kv, 'b1', { id: 's1', reps: [] }, 1);
-    await enqueueBattleSet(kv, 'b2', { id: 's2', reps: [] }, 2);
-    await enqueueBattleSet(kv, 'b1', { id: 's1', reps: [1] }, 3);
-    const q = await loadBattleQueue(kv);
-    expect(q.pending.map((p) => p.payload.id)).toEqual(['s2', 's1']);
-    expect(q.pending[1].payload).toEqual({ id: 's1', reps: [1], challengeId: 'b1' });
-    expect(q.pending[1].challengeId).toBe('b1');
-
-    const sent: unknown[] = [];
-    const submit: Submit = async (p) => (sent.push(p.id), { ok: true, setId: `${p.id}` });
-    const r = await flushBattleQueue(kv, submit);
-    expect(sent).toEqual(['s2', 's1']);
-    expect(r.uploaded.length).toBe(2);
-    expect((await loadBattleQueue(kv)).pending).toEqual([]);
-  });
-
-  it('keeps transient failures queued and drops permanent ones with the reason', async () => {
-    const kv = new MemoryKV();
-    await enqueueBattleSet(kv, 'b1', { id: 'late' }, 1);
-    await enqueueBattleSet(kv, 'b2', { id: 'offline' }, 2);
-    await enqueueBattleSet(kv, 'b3', { id: 'after' }, 3);
-    const submit: Submit = async (p) =>
-      p.id === 'late' ? { ok: false, status: 409, error: 'deadline passed' } : { ok: false, status: 0, error: 'Network request failed' };
-    const r = await flushBattleQueue(kv, submit);
-    expect(r.failed.map((f) => f.payload.id)).toEqual(['late']);
-    const q = await loadBattleQueue(kv);
-    // stops at the first transient error, so 'after' was not tried
-    expect(q.pending.map((p) => [p.payload.id, p.tries])).toEqual([
-      ['offline', 1],
-      ['after', 0],
-    ]);
-    expect(q.failed.map((f) => [f.payload.id, f.error])).toEqual([['late', 'deadline passed']]);
-  });
-
-  it('reads a queue saved before challenges renamed battleId', async () => {
-    const kv = new MemoryKV();
-    await kv.setItem(BATTLE_QUEUE_KEY, JSON.stringify({ pending: [{ battleId: 'b9', payload: { id: 'old', battleId: 'b9' }, tries: 0, queuedAt: 1 }], failed: [] }));
-    const q = await loadBattleQueue(kv);
-    expect(q.pending[0].challengeId).toBe('b9');
-    expect(q.pending[0].payload).toEqual({ id: 'old', challengeId: 'b9' });
-  });
-
-  it('survives corrupt storage', async () => {
-    const kv = new MemoryKV();
-    await kv.setItem(BATTLE_QUEUE_KEY, '{nope');
-    expect(await loadBattleQueue(kv)).toEqual({ pending: [], failed: [] });
   });
 });

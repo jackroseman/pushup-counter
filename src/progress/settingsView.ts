@@ -36,12 +36,33 @@ export function goalValue(goal: { target: number | null; rest: boolean } | null)
   return `${formatCount(goal.target)} a day`;
 }
 
-export function backupValue(status: { eligible: number; backedUp: number } | null, running: boolean): string {
+/**
+ * The "Sets backed up" row (RFC 0013). Sets wait in the outbox until the server has them; a set the
+ * server refused stays flagged until the person dismisses it. Refused sets come first because they need a look.
+ */
+export function backupValue(status: { waiting: number; failed: number } | null, running: boolean): string {
+  if (!status) return '';
+  if (status.failed > 0) return `${formatCount(status.failed)} failed`;
   if (running) return 'Backing up';
-  if (!status) return 'Not yet';
-  if (status.eligible === 0) return 'No sets yet';
-  if (status.backedUp >= status.eligible) return 'All';
-  return `${formatCount(status.backedUp)} of ${formatCount(status.eligible)}`;
+  if (status.waiting > 0) return `${formatCount(status.waiting)} waiting`;
+  return 'All';
+}
+
+/** What tapping the row does when the server refused sets: the date, rep count and the server's reason for each. */
+export function failedSetsMessage(
+  rejections: readonly { startedAt: number | null; repCount: number | null; message: string }[],
+  formatWhen: (ms: number) => string,
+): { title: string; message: string } {
+  const shown = rejections.slice(0, 3);
+  const lines = shown.map((r) => {
+    const parts = [r.startedAt !== null ? formatWhen(r.startedAt) : null, r.repCount !== null ? `${r.repCount} ${r.repCount === 1 ? 'rep' : 'reps'}` : null].filter(Boolean);
+    return `${parts.join(', ')}${parts.length ? ': ' : ''}${r.message}`;
+  });
+  if (rejections.length > shown.length) lines.push(`And ${rejections.length - shown.length} more.`);
+  return {
+    title: rejections.length === 1 ? '1 set could not be saved' : `${rejections.length} sets could not be saved`,
+    message: `${lines.join('\n')}\nThey stay on this phone's list but don't count toward your totals.`,
+  };
 }
 
 /**

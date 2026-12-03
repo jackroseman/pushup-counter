@@ -63,15 +63,15 @@ Mockups are labeled MOCKUP and use placeholder numbers. They follow the look of 
 
 **Today (REAL render of `/support` at `c985088`, for style reference)**
 
-![Live support page](https://raw.githubusercontent.com/jackroseman/pushup-counter/SHA/docs/rfcs/assets/0014/current-legal-page.png)
+![Live support page](https://raw.githubusercontent.com/jackroseman/pushup-counter/607ea87480df19746cef7a6d5402fddedae94f54/docs/rfcs/assets/0014/current-legal-page.png)
 
 **Sign-in (MOCKUP)**
 
-![Sign-in](https://raw.githubusercontent.com/jackroseman/pushup-counter/SHA/docs/rfcs/assets/0014/mockup-signin.png)
+![Sign-in](https://raw.githubusercontent.com/jackroseman/pushup-counter/607ea87480df19746cef7a6d5402fddedae94f54/docs/rfcs/assets/0014/mockup-signin.png)
 
 **Dashboard (MOCKUP, placeholder values)**
 
-![Dashboard](https://raw.githubusercontent.com/jackroseman/pushup-counter/SHA/docs/rfcs/assets/0014/mockup-dashboard.png)
+![Dashboard](https://raw.githubusercontent.com/jackroseman/pushup-counter/607ea87480df19746cef7a6d5402fddedae94f54/docs/rfcs/assets/0014/mockup-dashboard.png)
 
 What changed from today: new sign-in form, new dashboard sections. Fonts, colors, card style and button style are reused from the live pages.
 

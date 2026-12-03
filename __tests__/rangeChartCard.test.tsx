@@ -14,6 +14,7 @@ jest.mock('../src/ui', () => {
     color: new Proxy({}, { get: () => '#000' }),
     space: new Proxy({}, { get: () => 4 }),
     radius: new Proxy({}, { get: () => 2 }),
+    type: new Proxy({}, { get: () => ({ fontSize: 15 }) }),
   };
 });
 
@@ -23,10 +24,12 @@ const startedAt = Date.parse('2026-11-23T08:00:00-05:00');
 const record = { id: 'a', startedAt, endedAt: startedAt + 1000, reps: [], calibratedTopDistance: null } as never;
 const server = new Map([['a', 155]]);
 
+const onSeeAll = jest.fn();
+
 function Harness() {
   const selection = useChartSelection('week');
   const chart = rangeChart([record], 'week', now, zone, server);
-  return <RangeChartCard chart={chart} range="week" onRange={() => {}} selection={selection} />;
+  return <RangeChartCard chart={chart} range="week" onRange={() => {}} selection={selection} onSeeAll={onSeeAll} />;
 }
 
 const touch = (x: number) =>
@@ -65,5 +68,14 @@ describe('RangeChartCard', () => {
     expect(text()).toContain('Tuesday');
     press(15); // tap the same bar again
     expect(text()).toContain('This week');
+  });
+
+  it('opens All sets on the selected range from the See all sets row', () => {
+    let r!: ReturnType<typeof create>;
+    act(() => {
+      r = create(<Harness />);
+    });
+    act(() => r.root.findByProps({ accessibilityLabel: 'See all sets' }).props.onPress());
+    expect(onSeeAll).toHaveBeenCalledWith('week');
   });
 });

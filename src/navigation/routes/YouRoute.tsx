@@ -8,7 +8,7 @@ import { useBackend } from '../../backend/BackendProvider';
 import { useIdentity, isReadyProfile } from '../../backend/IdentityProvider';
 import { historyStore } from '../../session/useSession';
 import { deviceTimeZone } from '../../backend/profile';
-import { REFRESH_FAILED, buildProgress, goalForDate, localDate, mergeWorkouts, serverCounts, setCount, signedInViews, workoutFromRecord } from '../../progress';
+import { REFRESH_FAILED, buildProgress, goalForDate, localDate, mergeWorkouts, serverCounts, signedInViews, workoutFromRecord } from '../../progress';
 import { formatSinceMonth } from '../../progress/format';
 import { rangeChart as buildRangeChart, type SetRange } from '../../progress/allSets';
 import { buildYou } from '../../progress/you';
@@ -70,7 +70,6 @@ export function YouRoute({ navigation, route }: TabProps<'You'>) {
     lifetimeReps,
     setCount: merged.length,
     hasGoal: goalForDate(enrollments, today) != null,
-    recent: records.map((r) => ({ id: r.id, startedAt: r.startedAt, reps: setCount(r, server) })),
     nowMs,
     timeZone: zone,
   });
@@ -89,8 +88,7 @@ export function YouRoute({ navigation, route }: TabProps<'You'>) {
         onSettings={() => navigation.navigate('Settings')}
         onSetGoal={() => navigation.navigate('GoalSetup')}
         onStartSet={() => navigation.navigate('Session')}
-        onAllSets={() => navigation.navigate('AllSets')}
-        onOpenRange={(r) => navigation.navigate('AllSets', { range: r })}
+        onSeeAllSets={(r) => navigation.navigate('AllSets', { range: r })}
         rangeChart={chart ? { range, chart, onRange: setRange } : null}
         segment={segment}
         onSegment={(key) => navigation.setParams({ segment: key })}
@@ -102,10 +100,6 @@ export function YouRoute({ navigation, route }: TabProps<'You'>) {
         recordPeriods={recordPeriods}
         recordPeriod={recordPeriod}
         onRecordPeriod={setRecordPeriod}
-        onOpenSet={(id) => {
-          const record = records.find((r) => r.id === id);
-          if (record) navigation.navigate('Summary', { record, from: 'history' });
-        }}
       />
     </Frame>
   );

@@ -1,4 +1,4 @@
-import { buildYou, nextMilestone, RECENT_SETS } from '../src/progress/you';
+import { buildYou, nextMilestone } from '../src/progress/you';
 import type { ProgressModel } from '../src/progress';
 
 const ZONE = 'America/New_York';
@@ -32,51 +32,45 @@ function view(partial: Partial<ProgressModel> = {}): ProgressModel {
   };
 }
 
-const recent = [
-  { id: 'a', startedAt: at('2026-11-25T09:30:00-05:00'), reps: 34 },
-  { id: 'b', startedAt: at('2026-11-25T07:05:00-05:00'), reps: 22 },
-  { id: 'c', startedAt: at('2026-11-24T18:40:00-05:00'), reps: 28 },
-  { id: 'd', startedAt: at('2026-11-20T18:40:00-05:00'), reps: 34 },
-];
-
 describe('You model (frame 14, E5, E6)', () => {
-  it('frame 14: records grid, next milestone and the last three sets with Best on the best one', () => {
-    const m = buildYou({ view: view(), lifetimeReps: 1371, setCount: 60, hasGoal: true, recent, nowMs: NOW, timeZone: ZONE });
+  it('frame 14: records row and next milestone', () => {
+    const m = buildYou({ view: view(), lifetimeReps: 1371, setCount: 60, hasGoal: true, nowMs: NOW, timeZone: ZONE });
     expect(m.empty).toBe(false);
     expect(m.tiles).toEqual([
       { label: 'Lifetime', value: '1,371', caption: 'reps' },
-      { label: 'Best set', value: '34', caption: 'Today' },
+      { label: 'Best set', value: '34', caption: 'Nov 25' },
       { label: 'Best day', value: '82', caption: 'Nov 9' },
-      { label: 'Longest streak', value: '19', caption: 'days' },
+      { label: 'Streak', value: '19', caption: 'days' },
     ]);
     expect(m.milestone).toEqual({ label: 'Next milestone', current: 1371, target: 10_000, progress: 0.1371 });
     expect(m.showGoalRow).toBe(false);
-    expect(m.recent.map((r) => [r.id, r.best])).toEqual([
-      ['a', true],
-      ['b', false],
-      ['c', false],
-    ]);
-    expect(m.recent).toHaveLength(RECENT_SETS);
   });
 
-  it('marks Best only on a set matching the best set by reps and day', () => {
-    const m = buildYou({ view: view({ bestSet: { reps: 34, date: '2026-11-20' } }), lifetimeReps: 1371, setCount: 60, hasGoal: true, recent, nowMs: NOW, timeZone: ZONE });
-    expect(m.recent.some((r) => r.best)).toBe(false);
+  it('captions Best set and Best day with a date, never a weekday, and adds the year only when it is not this year', () => {
+    const m = buildYou({
+      view: view({ bestSet: { reps: 36, date: '2025-11-16' }, bestDay: { reps: 97, date: '2026-11-14' } }),
+      lifetimeReps: 1371,
+      setCount: 60,
+      hasGoal: true,
+      nowMs: NOW,
+      timeZone: ZONE,
+    });
+    expect(m.tiles[1].caption).toBe('Nov 16, 2025');
+    expect(m.tiles[2].caption).toBe('Nov 14');
   });
 
   it('says 1 day, not 1 days', () => {
-    const m = buildYou({ view: view({ longestStreak: 1 }), lifetimeReps: 10, setCount: 1, hasGoal: true, recent, nowMs: NOW, timeZone: ZONE });
-    expect(m.tiles[3]).toEqual({ label: 'Longest streak', value: '1', caption: 'day' });
+    const m = buildYou({ view: view({ longestStreak: 1 }), lifetimeReps: 10, setCount: 1, hasGoal: true, nowMs: NOW, timeZone: ZONE });
+    expect(m.tiles[3]).toEqual({ label: 'Streak', value: '1', caption: 'day' });
   });
 
   it('E6: no goal swaps the streak tile for Sets and the milestone for the goal row', () => {
-    const m = buildYou({ view: view({ bestDay: { reps: 26, date: '2026-11-25' } }), lifetimeReps: 64, setCount: 4, hasGoal: false, recent, nowMs: NOW, timeZone: ZONE });
+    const m = buildYou({ view: view({ bestDay: { reps: 26, date: '2026-11-25' } }), lifetimeReps: 64, setCount: 4, hasGoal: false, nowMs: NOW, timeZone: ZONE });
     expect(m.noGoal).toBe(true);
     expect(m.tiles[3]).toEqual({ label: 'Sets', value: '4', caption: 'all time' });
-    expect(m.tiles[2].caption).toBe('Today');
+    expect(m.tiles[2].caption).toBe('Nov 25');
     expect(m.milestone).toBeNull();
     expect(m.showGoalRow).toBe(true);
-    expect(m.recent).toHaveLength(3);
   });
 
   it('E5: no sets shows one card and the first milestone at 0, with or without a goal', () => {
@@ -86,13 +80,11 @@ describe('You model (frame 14, E5, E6)', () => {
         lifetimeReps: 0,
         setCount: 0,
         hasGoal,
-        recent: [],
         nowMs: NOW,
         timeZone: ZONE,
       });
       expect(m.empty).toBe(true);
       expect(m.showGoalRow).toBe(false);
-      expect(m.recent).toEqual([]);
       expect(m.milestone).toEqual({ label: 'First milestone', current: 0, target: 1000, progress: 0 });
     }
   });

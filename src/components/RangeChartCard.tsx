@@ -1,8 +1,8 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { type AccessibilityActionEvent, type LayoutChangeEvent, PanResponder, Pressable, StyleSheet, View } from 'react-native';
+import { type AccessibilityActionEvent, type LayoutChangeEvent, PanResponder, Pressable, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { type RangeChart, type SetRange, barIndexAt, chartReadout } from '../progress/allSets';
-import { Card, Icon, Segmented, Text, color, radius, space } from '../ui';
+import { Card, Icon, Segmented, Text, color, radius, space, type } from '../ui';
 
 export const RANGES = [
   { key: 'week', label: 'Week' },
@@ -144,65 +144,74 @@ function Bars({ chart, selected, select, insideChart }: { chart: RangeChart } & 
   );
 }
 
-/** The Week / Month / Year control, total and bar chart. On Today, `onOpen` makes the total a link to All sets. */
+/**
+ * One card: the Week / Month / Year control, the total and its caption, the bars, and (when `onSeeAll` is
+ * given) a "See all sets" row that opens All sets on the selected range.
+ */
 export function RangeChartCard({
   chart,
   range,
   onRange,
   selection,
-  onOpen,
+  onSeeAll,
   style,
 }: {
   chart: RangeChart;
   range: SetRange;
   onRange: (r: SetRange) => void;
   selection: Selection;
-  onOpen?: () => void;
-  style?: object;
+  onSeeAll?: (range: SetRange) => void;
+  style?: StyleProp<ViewStyle>;
 }) {
   const readout = chartReadout(chart, selection.selected);
-  const head = (
-    <View style={styles.chartHead}>
-      <Text variant="hero" size={30}>
-        {String(readout.total)}
-      </Text>
-      <View style={styles.caption}>
-        <Text variant="footnote">{readout.caption}</Text>
-        {onOpen ? <Icon name="chev" size={13} color={color.tertiary} /> : null}
-      </View>
-    </View>
-  );
   return (
-    <View style={style}>
-      <Segmented options={RANGES} value={range} onChange={onRange} style={styles.segmented} />
-      <Card style={styles.chartCard}>
-        {onOpen ? (
-          <Pressable
-            onPress={onOpen}
-            accessibilityRole="button"
-            accessibilityLabel={`${readout.total} push-ups, ${readout.caption}`}
-            accessibilityHint="Opens all sets"
-          >
-            {head}
-          </Pressable>
-        ) : (
-          head
-        )}
+    <Card padding={0} style={[styles.chartCard, style]}>
+      <View style={styles.inner}>
+        <Segmented options={RANGES} value={range} onChange={onRange} />
+        <View style={styles.chartHead}>
+          <Text variant="hero" size={30}>
+            {String(readout.total)}
+          </Text>
+          <Text variant="footnote">{readout.caption}</Text>
+        </View>
         <Bars chart={chart} selected={selection.selected} select={selection.select} insideChart={selection.insideChart} />
-      </Card>
-    </View>
+      </View>
+      {onSeeAll ? (
+        <Pressable
+          onPress={() => onSeeAll(range)}
+          accessibilityRole="button"
+          accessibilityLabel="See all sets"
+          style={({ pressed }) => [styles.seeAll, pressed && styles.pressed]}
+        >
+          <Text variant="body" style={styles.seeAllText}>
+            See all sets
+          </Text>
+          <Icon name="chev" size={13} color={color.tertiary} />
+        </Pressable>
+      ) : null}
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  segmented: { marginTop: space.compact },
-  chartCard: { marginTop: space.sm },
+  chartCard: { marginTop: space.sm, overflow: 'hidden' },
+  inner: { padding: space.md },
+  seeAll: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 48,
+    paddingHorizontal: space.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: color.separator,
+  },
+  seeAllText: { fontSize: type.subhead.fontSize },
+  pressed: { backgroundColor: color.fill.pressed },
   chartHead: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'baseline',
   },
-  caption: { flexDirection: 'row', alignItems: 'center', gap: space.tight },
   bars: {
     flexDirection: 'row',
     alignItems: 'flex-end',

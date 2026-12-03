@@ -1,5 +1,5 @@
 import { formatCount, type Badge, type ProgressModel, type ShelfRecord } from './progress';
-import { formatFriendlyDay } from './format';
+import { formatShortDate } from './format';
 
 export interface YouTile {
   label: string;
@@ -14,26 +14,13 @@ export interface YouMilestone {
   progress: number;
 }
 
-export interface YouRecentInput {
-  id: string;
-  startedAt: number;
-  reps: number;
-}
-
-export interface YouRecentRow extends YouRecentInput {
-  best: boolean;
-}
-
 export interface YouModel {
   empty: boolean;
   noGoal: boolean;
   tiles: YouTile[];
   milestone: YouMilestone | null;
   showGoalRow: boolean;
-  recent: YouRecentRow[];
 }
-
-export const RECENT_SETS = 3;
 
 export function nextMilestone(badges: readonly Badge[], lifetime: number): YouMilestone | null {
   const sorted = [...badges].sort((a, b) => a.milestone - b.milestone);
@@ -50,7 +37,8 @@ export function nextMilestone(badges: readonly Badge[], lifetime: number): YouMi
 }
 
 function recordCaption(record: ShelfRecord | null, nowMs: number, timeZone: string): string {
-  return record ? formatFriendlyDay(record.date, nowMs, timeZone) : '';
+  // A date, with the year only when it isn't this year. The date itself comes from the database.
+  return record ? formatShortDate(record.date, timeZone, nowMs) : '';
 }
 
 export function buildYou(input: {
@@ -58,7 +46,6 @@ export function buildYou(input: {
   lifetimeReps: number;
   setCount: number;
   hasGoal: boolean;
-  recent: readonly YouRecentInput[];
   nowMs: number;
   timeZone: string;
 }): YouModel {
@@ -73,22 +60,13 @@ export function buildYou(input: {
     { label: 'Best day', value: view.bestDay ? formatCount(view.bestDay.reps) : '0', caption: recordCaption(view.bestDay, nowMs, timeZone) },
     noGoal
       ? { label: 'Sets', value: formatCount(setCount), caption: 'all time' }
-      : { label: 'Longest streak', value: formatCount(streakDays), caption: streakDays === 1 ? 'day' : 'days' },
+      : { label: 'Streak', value: formatCount(streakDays), caption: streakDays === 1 ? 'day' : 'days' },
   ];
-  const sorted = [...input.recent].sort((a, b) => b.startedAt - a.startedAt).slice(0, RECENT_SETS);
-  let bestMarked = false;
-  const recent = sorted.map((row) => {
-    const isBest =
-      !bestMarked && best != null && row.reps === best.reps && formatFriendlyDay(row.startedAt, nowMs, timeZone) === formatFriendlyDay(best.date, nowMs, timeZone);
-    if (isBest) bestMarked = true;
-    return { ...row, best: isBest };
-  });
   return {
     empty,
     noGoal,
     tiles,
     milestone: noGoal && !empty ? null : nextMilestone(view.badges, lifetimeReps),
     showGoalRow: noGoal && !empty,
-    recent: empty ? [] : recent,
   };
 }

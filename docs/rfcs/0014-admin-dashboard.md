@@ -13,7 +13,7 @@ owner: "Jack Roseman"
 
 ## In plain words
 
-Jack gets a private admin site with two versions, like the app. A staging dashboard updates when work merges to `dev`, and talks only to the staging database. A production dashboard updates when a release merges to `main`, and talks only to the production database. Both work well on an iPhone in Safari, and on a desktop. Each page shows a clear STAGING or PRODUCTION badge so you always know which one you are on. The two dashboards live at `admin-staging.<domain>` and `admin.<domain>`. `<domain>` is a placeholder until Jack names it. Nothing is registered or attached until he says to.
+Jack gets a private admin site with two versions, like the app. A staging dashboard updates when work merges to `dev`, and talks only to the staging database. A production dashboard updates when a release merges to `main`, and talks only to the production database. Both work well on an iPhone in Safari, and on a desktop. Each page shows a clear STAGING or PRODUCTION badge so you always know which one you are on. For now, the production dashboard is at `https://reproyale.vercel.app/admin`, the same site that already serves the privacy policy, and the staging dashboard is at `https://reproyale-git-dev-jackrosemans-projects-691b3798.vercel.app/admin`, the stable free branch alias Vercel already gives the `dev` branch. You cannot add subdomains under `*.vercel.app`. When Jack buys a custom domain, `admin.<domain>` and `admin-staging.<domain>` replace these hosts. Nothing is registered or attached until he says to.
 
 The site shows how the platform is doing: how many people use the app, how many are active each day, how many sets and reps they log, how friend challenges are going, whether sets are reaching the server (including how many are still waiting or failed), and how close the free services are to their limits, including services whose APIs need a secret key. Those keys stay on the server. The page never sees them.
 
@@ -57,14 +57,14 @@ Jack's later instructions, all in this RFC:
 - Sign-in is Sign in with Apple, not email and password.
 - The first admin is added by Jack in the Supabase dashboard, staging first.
 - Usage panels that need a secret API key are in scope, as long as the secret stays on the server.
-- The dashboards use custom subdomains.
+- For now the dashboards use `reproyale.vercel.app/admin` in production and the `dev` branch `*.vercel.app` alias in staging. Custom-domain hosts come later, when Jack buys a domain.
 - Community challenge authoring is out of scope and will be designed with the challenges work.
 
 ## Goals and non-goals
 
 **Goals**
 
-- Two deployments of one page at `/admin`, reachable only by Jack: staging from `dev`, production from `main`, on custom subdomains.
+- Two deployments of one page at `/admin`, reachable only by Jack: staging from `dev` at the `dev` branch alias, production from `main` at `https://reproyale.vercel.app/admin`. When a custom domain is bought, these become `admin-staging.<domain>` and `admin.<domain>`.
 - A mobile-first layout that works on iPhone Safari (375pt and up) and on a desktop, in the Rep Royale dark style.
 - Sign in with Apple, gated by `private.admins`.
 - Core metrics: users, sign-ups, daily/weekly/monthly active users, sets, reps, friend challenges, retention, notifications on or off. A user is active on a day if they logged at least one set that day.
@@ -154,10 +154,14 @@ The admin site follows the same dev/prod split as the iPhone app and as today's 
 
 | Dashboard | Git branch | Supabase project | Environment badge | Host |
 | --- | --- | --- | --- | --- |
-| Staging | `dev` | staging | STAGING (amber) | `admin-staging.<domain>` |
-| Production | `main` | production | PRODUCTION | `admin.<domain>` |
+| Staging | `dev` | staging | STAGING (amber) | `https://reproyale-git-dev-jackrosemans-projects-691b3798.vercel.app/admin` |
+| Production | `main` | production | PRODUCTION | `https://reproyale.vercel.app/admin` |
 
-`<domain>` is a placeholder for a domain Jack will name later. The existing Vercel project `reproyale` currently serves only `https://reproyale.vercel.app`, and the Vercel team has no custom domain registered yet. When Jack names the domain, `admin.<domain>` and `admin-staging.<domain>` are attached to the project. Nothing is registered or attached until he says to. The public invite site can stay on `reproyale.vercel.app` until he decides otherwise. Hobby supports custom domains. Pull request previews can keep the ordinary Vercel preview URL and still read staging.
+The privacy policy and the rest of the public site already live at `https://reproyale.vercel.app`. That is a Vercel-provided hostname, and you cannot add subdomains under `*.vercel.app`. Production `/admin` therefore shares that same host for now.
+
+Staging uses Vercel's automatic Git branch URL, which is free on Hobby, stays stable as you push to `dev`, and already exists: `https://reproyale-git-dev-jackrosemans-projects-691b3798.vercel.app`. That is the form Vercel documents (`<project>-git-<branch>-<team>.vercel.app`). A shorter name such as `reproyale-staging.vercel.app` is not available on this project. Those `*.vercel.app` names belong to a project of the same name, so that host would mean a second Vercel project. A custom Preview Deployment Suffix also requires a Pro or Enterprise plan. This RFC stays on the existing Hobby project and the automatic `dev` branch alias. Pull request previews keep their ordinary preview URLs and still read staging. Preview and branch hosts may first ask for a Vercel login if Deployment Protection is on. That is separate from Sign in with Apple.
+
+When Jack buys a custom domain, production moves to `admin.<domain>` and staging moves to `admin-staging.<domain>`. Nothing is registered or attached until he says to.
 
 Both deployments hold only the anon key for their own project. The page itself never talks to both databases.
 
@@ -211,8 +215,16 @@ Options, weighed against the requirement "only Jack can open it":
 **Apple web sign-in setup** (no secrets, key IDs, or file paths in this RFC or in the repo):
 
 - A Services ID in the Apple Developer account, with Sign in with Apple enabled for the web.
-- The website domains for each dashboard host: `admin-staging.<domain>` and `admin.<domain>`. `<domain>` is Jack's to name later.
-- A return URL for each environment. Each Supabase project has its own Auth callback URL, and each project's Auth settings also need the matching dashboard origin as an allowed redirect URL.
+- The Apple Services ID website domains (hosts only):
+  - `reproyale.vercel.app` (production)
+  - `reproyale-git-dev-jackrosemans-projects-691b3798.vercel.app` (staging)
+- The Apple Services ID return URLs. Apple sends the user back to Supabase Auth, not to the dashboard page, so these are the Auth callback URLs for each project:
+  - Production: `https://qjvmkqajlvpzfyynbetn.supabase.co/auth/v1/callback`
+  - Staging: `https://qkfdkeoijboazztnliob.supabase.co/auth/v1/callback`
+- Each project's Supabase Auth redirect allowlist also needs the dashboard origin:
+  - Production: `https://reproyale.vercel.app/admin`
+  - Staging: `https://reproyale-git-dev-jackrosemans-projects-691b3798.vercel.app/admin`
+- When a custom domain is bought, add `admin.<domain>` and `admin-staging.<domain>` to the Services ID domains and to the redirect allowlists. The two Supabase return URLs stay the same.
 - The Apple provider turned on in Supabase Auth on staging and on production, using the Services ID and the Apple private key. That key is stored only in the Supabase Auth settings for each project. It never goes in the repo, in the browser bundle, or in Vercel.
 
 Pull-request preview URLs change often, so they are not added as Apple return URLs. Previews can still be reviewed as static mockups and with mocked sign-in in CI. Jack tests a real sign-in on the stable staging host.
@@ -333,7 +345,7 @@ Manual check on the staging dashboard: sign in with an admin Apple ID, sign in w
 - No iPhone build and no OTA. The only app-facing change is an additive grant on existing functions, which does not change the native fingerprint.
 - The migration and the Edge Function land on staging when the work merges to `dev` and on production when the release merges to `main`. The migration only adds objects, plus that additive grant.
 - One-time API setting, on staging first and then production: add `admin` to Exposed schemas in the Data API settings. Without this, `supabase.schema('admin')` fails with PGRST106. Local development gets the same list in `supabase/config.toml`. This setting does not grant permissions. Grants still come only from the migration.
-- One-time Apple and domain setup, after Jack names `<domain>`: attach `admin-staging.<domain>` and `admin.<domain>` on the Vercel project, add the Services ID and return URLs, and turn on the Apple provider in Supabase Auth on staging and then production. The Apple private key stays in Supabase Auth settings only. Nothing is registered or attached until he says to.
+- One-time Apple setup, on staging first and then production: add the Services ID website domains and return URLs listed above, add the dashboard origins to each project's Auth redirect allowlist, and turn on the Apple provider in Supabase Auth. The Apple private key stays in Supabase Auth settings only. The staging host already exists as the `dev` branch alias. Nothing new is registered or attached in this RFC. When Jack buys a custom domain, attach `admin.<domain>` and `admin-staging.<domain>` and add those hosts to Apple and to the Auth redirect allowlists.
 - The staging dashboard deploys when the work merges to `dev`. The production dashboard deploys when the release merges to `main`.
 - One-time admin setup, by Jack: add his Auth user id to `private.admins` on staging first, then on production. Prod data is not touched by any other step.
 - One-time secret setup, with Jack's OK because it writes hosted secrets: set the four named Edge Function secrets on staging, then on production. Values never go in the repo or in chat.
@@ -358,7 +370,7 @@ Manual check on the staging dashboard: sign in with an admin Apple ID, sign in w
 
 ## Open questions
 
-None. All questions are answered. The decisions are in the Decision log. The production host is `admin.<domain>` and the staging host is `admin-staging.<domain>`. `<domain>` is a placeholder until Jack names it, and is not an open question. Nothing will be registered or attached until he says to.
+None. All questions are answered. The decisions are in the Decision log. Until a custom domain is bought, production is `https://reproyale.vercel.app/admin` and staging is `https://reproyale-git-dev-jackrosemans-projects-691b3798.vercel.app/admin`. Later those become `admin.<domain>` and `admin-staging.<domain>`. Nothing will be registered or attached until Jack says to.
 
 ## Decision log
 
@@ -379,4 +391,5 @@ None. All questions are answered. The decisions are in the Decision log. The pro
 | 2026-12-03 | The staging and production dashboards use custom subdomains | Jack |
 | 2026-12-03 | Community challenge authoring (#92, #93), including drafts, promote, sync conflicts, live edits, and sponsored rewards, is out of scope and will be designed with the challenges work | Jack |
 | 2026-12-03 | No separate authenticator app code. Sign in with Apple already uses the Apple ID's own 2FA | Jack |
-| 2026-12-03 | Production dashboard at `admin.<domain>`, staging dashboard at `admin-staging.<domain>`. Jack will name the domain later. Nothing is registered or attached until he says to | Jack |
+| 2026-12-03 | Production dashboard at `admin.<domain>`, staging dashboard at `admin-staging.<domain>`, once a custom domain is bought. Nothing is registered or attached until Jack says to | Jack |
+| 2026-12-03 | Until then, production is `https://reproyale.vercel.app/admin` (the current privacy-policy site) and staging is the free `dev` branch alias `https://reproyale-git-dev-jackrosemans-projects-691b3798.vercel.app/admin`. Subdomains of `vercel.app` are not available on this project | Jack |

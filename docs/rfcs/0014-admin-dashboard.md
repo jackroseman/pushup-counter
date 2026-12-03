@@ -1,7 +1,7 @@
 ---
 rfc: 14
 title: "Admin dashboard for platform metrics"
-status: Draft
+status: In review
 author: "Rep Royale assistant"
 created: 2026-12-02
 updated: 2026-12-02

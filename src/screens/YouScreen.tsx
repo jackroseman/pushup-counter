@@ -316,7 +316,7 @@ const styles = StyleSheet.create({
   banner: { marginTop: space.tight },
   profile: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.inset },
   grow: { flex: 1, minWidth: 0 },
-  records: { marginTop: space.compact },
+  records: { marginTop: space.sm },
   recordsRow: { flexDirection: 'row', alignItems: 'center' },
   record: { flex: 1, alignItems: 'center' },
   recordValue: { marginTop: space.tight },

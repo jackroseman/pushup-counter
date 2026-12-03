@@ -195,12 +195,12 @@ export function RangeChartCard({
 
 const styles = StyleSheet.create({
   chartCard: { marginTop: space.sm, overflow: 'hidden' },
-  inner: { padding: space.md },
+  inner: { paddingHorizontal: space.md, paddingTop: space.md, paddingBottom: space.sm },
   seeAll: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: 48,
+    minHeight: 44,
     paddingHorizontal: space.md,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: color.separator,
@@ -211,12 +211,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'baseline',
+    marginTop: space.lg,
   },
   bars: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     height: BAR_H + 20,
-    marginTop: space.sm,
+    marginTop: space.md,
   },
   barCol: {
     flex: 1,

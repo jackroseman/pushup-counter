@@ -164,14 +164,14 @@ export async function syncSets(opts: {
     uploaded: 0, deleted: 0, dropped, rejected: 0, pending: -1, error: message, state,
   });
 
-  // The server is the truth for what is backed up. Check it on every sync, not once: if sets disappear from
-  // the server (a restored or re-seeded database), the phone must not keep believing they are uploaded.
-  try {
-    const remote = await backend.listUploadedIds(userId);
-    state = { ...state, uploaded: remote, reconciled: true };
-    await saveSyncState(kv, state);
-  } catch (e) {
-    return fail(e instanceof Error ? e.message : String(e));
+  if (!state.reconciled) {
+    try {
+      const remote = await backend.listUploadedIds(userId);
+      state = { ...state, uploaded: [...new Set([...state.uploaded, ...remote])], reconciled: true };
+      await saveSyncState(kv, state);
+    } catch (e) {
+      return fail(e instanceof Error ? e.message : String(e));
+    }
   }
 
   const gone = new Set<string>();

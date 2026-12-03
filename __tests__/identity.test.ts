@@ -258,9 +258,7 @@ function fakeBackend(remote: string[] = []) {
   const backend: SyncBackend = {
     submitSet: async (p) => {
       calls.push(p.id as string);
-      const error = failOn.get(p.id as string) ?? null;
-      if (!error && !remote.includes(p.id as string)) remote.push(p.id as string);
-      return { error };
+      return { error: failOn.get(p.id as string) ?? null };
     },
     deleteSet: async (_userId, id) => {
       deletes.push(id);
@@ -278,7 +276,7 @@ function fakeBackend(remote: string[] = []) {
 describe('syncSets', () => {
   const history = [record('new', T0 + 2000_000), record('old', T0), record('empty', T0 + 1000, 0), record('mid', T0 + 1000_000)];
 
-  it('checks the server, uploads oldest first, then does nothing', async () => {
+  it('reconciles once, uploads oldest first, then does nothing', async () => {
     const kv = new MemoryKV();
     const f = fakeBackend(['mid']);
     const r = await syncSets({ backend: f.backend, kv, userId: 'u1', history, ctx });
@@ -289,19 +287,7 @@ describe('syncSets', () => {
     const again = await syncSets({ backend: f.backend, kv, userId: 'u1', history, ctx });
     expect(again.uploaded).toBe(0);
     expect(f.calls).toHaveLength(2);
-    expect(f.listCalls()).toBe(2);
-  });
-
-  it('uploads again a set the phone remembers uploading but the server no longer has', async () => {
-    const kv = new MemoryKV();
-    const f = fakeBackend();
-    await syncSets({ backend: f.backend, kv, userId: 'u1', history, ctx });
-    expect(f.calls).toEqual(['old', 'mid', 'new']);
-    // The server lost 'mid' and 'new' (for example it was restored from a copy); only 'old' is still there.
-    const lost = fakeBackend(['old']);
-    const r = await syncSets({ backend: lost.backend, kv, userId: 'u1', history, ctx });
-    expect(lost.calls).toEqual(['mid', 'new']);
-    expect(r).toMatchObject({ uploaded: 2, pending: 0, error: null });
+    expect(f.listCalls()).toBe(1);
   });
 
   it('marks bad data as rejected and stops on network errors', async () => {

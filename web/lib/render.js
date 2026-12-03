@@ -182,7 +182,7 @@ function mailTo(cfg = config) {
 function legalPage({ title, description, path, inner, cfg = config }) {
   const body = `<a class="brand" href="/">${ICON(32)}Rep Royale</a>
 <h1>${esc(title)}</h1>
-<p class="updated">Last updated December 1, 2026</p>
+<p class="updated">Last updated December 3, 2026</p>
 ${inner}
 ${siteLinks(cfg)}`;
   return page({
@@ -243,7 +243,8 @@ function renderPrivacy(cfg = config) {
 <ul>
 <li><b>Apple.</b> You sign in with Apple. If you delete your account, we ask Apple to turn off the app's Sign in with Apple access. If you allow notifications, Apple's push service helps deliver them.</li>
 <li><b>Supabase.</b> This is where your account and app data are stored, and where the server-side parts of the app run. As part of signing you in, that service may also keep standard technical information such as an IP address and user agent for a time, to operate and secure the service. The app itself does not use your IP address.</li>
-<li><b>Resend.</b> Once its key is set, when someone is reported, an email with the reason and the two people's usernames and display names goes to the app's operator through Resend, an email service. Until then, reports are still stored and reviewed, but that email is not sent.</li>
+<li><b>Resend.</b> When someone is reported, an email with the reason and the two people's usernames and display names goes to the app's operator through Resend, an email service. Every report is also saved in our database, so the email is only a heads-up.</li>
+<li><b>ImprovMX.</b> Mail you send to ${email} is passed on to the operator by ImprovMX, an email forwarding service. It handles those messages on their way and does not have anything else from the app.</li>
 <li><b>Expo.</b> Expo delivers over-the-air app updates. If you allow notifications, Expo also sends those notifications to your phone.</li>
 <li><b>This website (hosted by Vercel).</b> These pages are static. The friend invite page may look up the inviter's username and display name so it can show who invited you. It does not have your workout history.</li>
 </ul>

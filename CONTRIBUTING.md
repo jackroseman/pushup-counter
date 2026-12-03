@@ -256,7 +256,9 @@ live on EAS.
   `main` release PR, to fingerprint the production profile and list store builds.
 * **`supabase-deploy.yml`** uses GitHub secrets:
   * `SUPABASE_ACCESS_TOKEN` (repository secret): a personal access token from
-    supabase.com/dashboard/account/tokens. Without it the deploy job is skipped with a warning.
+    supabase.com/dashboard/account/tokens. Without it (or without `SUPABASE_PROJECT_REF`)
+    the deploy job fails on purpose instead of skipping, so a missing secret cannot hide a
+    release that never reached the database.
   * `SUPABASE_PROJECT_REF` (environment secret on `staging` and `production`).
   * `SUPABASE_DB_PASSWORD` (optional environment secret). Without it the CLI logs in
     with a short-lived role created from the access token.

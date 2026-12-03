@@ -11,6 +11,8 @@ owner: "Jack Roseman"
 
 # RFC 0005: Launch Rep Royale on the App Store
 
+> **Update, Dec 3, 2026.** The public host and contact in this RFC have changed. Jack bought `reproyale.app` and moved the site there (#164, #179), and the public contact is now `help@reproyale.app`. Wherever this RFC names `reproyale.vercel.app` or the earlier personal contact address, read `reproyale.app` and `help@reproyale.app`. The earlier host still serves invite links. The decision log below is kept as it was.
+
 ## In plain words
 
 This is the plan for listing Rep Royale on the public App Store. The app is already on TestFlight as 1.3.2, and people already have to sign in with Apple, but the store listing is still an empty version 1.0 that has never been submitted for App Store review. Jack has already decided the first listing will be free with no purchases, United States only, named Rep Royale: Push-up Battles, require iOS 26, use screenshots only with no app preview video, put privacy and support pages on reproyale.vercel.app with public contact email jackroseman33@yahoo.com, and use Health & Fitness as the primary category with Sports as secondary. Jack’s hype video is for social and website marketing only, not the store listing. There are no open product questions left. After this RFC is accepted, the assistant does the launch work (listing text, screenshots, age rating, pricing and countries, privacy label answers, review notes, build selection, and submission). Jack signs off on each piece before it goes live, including the final submit. Steps that need Jack’s Apple sign-in, two-factor authentication, or a new legal agreement stay with Jack. Accepting this RFC does not submit the app, start a build, or change the app people use today.

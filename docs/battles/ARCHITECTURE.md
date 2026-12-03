@@ -339,8 +339,26 @@ per CONTRIBUTING.
   skipped for good; network errors retry later. Clearing local history keeps the backup.
 * **Account deletion**: `delete_my_account()` deletes the auth user; FKs cascade. Battles the
   user created and other people's results stay (the creator / inviter becomes null).
-  Follow-up: Apple asks apps to also revoke the Sign in with Apple token on deletion; that
-  needs an Apple key (client secret) in a server function (not done yet).
+  Apple token revocation (#107): at sign-in the app sends Apple's one-time authorization
+  code to the `apple-token` Edge Function, which trades it with Apple for a refresh token
+  and stores it in `private.apple_tokens` (one row per user, server-only). Deleting the auth
+  user cascades to that row, and a trigger moves the token into
+  `private.apple_token_revocations` in the same transaction. `apple-token` (`{ drain: true }`,
+  woken by the app after Delete account and by pg_cron every 10 minutes) sends each one to
+  Apple's `/auth/revoke`. The delete never waits on Apple. The function needs
+  `APPLE_TEAM_ID`, `APPLE_SIWA_KEY_ID`, `APPLE_CLIENT_ID` and `APPLE_SIWA_PRIVATE_KEY` as
+  Edge Function secrets; until all four are set it stores nothing and the queue waits.
+  Staging already has them. Production is set at release, with Jack's OK
+  ([docs/RELEASING.md](../RELEASING.md#sign-in-with-apple-secrets-on-production)).
+  The key owner should keep a private backup, because Apple allows only one download.
+* **Reports** (#104, RFC 0010): `report_user` stores a report in `private.user_reports`
+  (rate limited, one open report per person, target and reason). `report-alert` (`{ drain: true }`,
+  woken by the app after a report and by pg_cron every 5 minutes) leases unsent reports with
+  `lease_report_alerts`, emails each one through Resend, and settles them. It needs the
+  `RESEND_API_KEY` and `REPORT_ALERT_EMAIL` Edge Function secrets; until both are set it
+  sends nothing and the queue waits. `private.resolve_report` (database owner only) dismisses,
+  resets a name, or removes an account and records its Apple ID in `private.banned_identities`
+  so the same Apple ID cannot get a new profile.
 * **Push**: `notify` Edge Function. A Supabase secret key (`apikey` header) may notify any
   users (used by later phases); a signed-in user may only send a test push to themselves.
   Tokens Expo reports as `DeviceNotRegistered` are disabled. Push receipts are not checked

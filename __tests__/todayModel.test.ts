@@ -1,6 +1,6 @@
 import type { Battle, Participant } from '../src/battles/model';
 import type { LeagueBoard, LeagueTotalRow } from '../src/backend/leagueClient';
-import type { DayBucket } from '../src/progress/progress';
+import type { WeekStripDay } from '../src/progress/remote';
 import {
   buildTodayView,
   challengeCard,
@@ -78,12 +78,11 @@ const battle = (extra: Partial<Battle>): Battle => ({
   ...extra,
 });
 
-const days = (entries: [string, number, number | null][]): DayBucket[] => entries.map(([date, reps, target]) => ({ date, reps, target }));
-const WEEK = days([
-  ['2026-11-23', 52, 50],
-  ['2026-11-24', 50, 50],
-  ['2026-11-25', 22, 50],
-]);
+const DATES = ['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29'];
+type Entry = [WeekStripDay['state'], number, number];
+const strip = (entries: Entry[]): WeekStripDay[] =>
+  DATES.map((date, i) => ({ date, reps: entries[i][1], target: entries[i][2], isToday: date === TODAY, state: entries[i][0] }));
+const WEEK = strip([['done', 52, 50], ['done', 50, 50], ['partial', 22, 50], ['empty', 0, 50], ['empty', 0, 50], ['rest', 0, 0], ['empty', 0, 50]]);
 
 const input = (extra: Partial<TodayInput> = {}): TodayInput => ({
   today: TODAY,
@@ -92,9 +91,8 @@ const input = (extra: Partial<TodayInput> = {}): TodayInput => ({
   rest: false,
   currentStreak: 12,
   dayOne: false,
-  days: WEEK,
-  targetFor: (date) => (date === '2026-11-28' ? 0 : 50),
-  signedIn: true,
+  goalMet: false,
+  weekStrip: WEEK,
   meId: ME,
   board: LEAGUE,
   battles: [battle({})],
@@ -139,7 +137,7 @@ describe('frame 4: Today', () => {
 });
 
 describe('frame 13: goal done', () => {
-  const v = buildTodayView(input({ reps: 56, currentStreak: 13, days: days([['2026-11-23', 52, 50], ['2026-11-24', 50, 50], ['2026-11-25', 56, 50]]) }));
+  const v = buildTodayView(input({ reps: 56, currentStreak: 13, goalMet: true, weekStrip: strip([['done', 52, 50], ['done', 50, 50], ['done', 56, 50], ['empty', 0, 50], ['empty', 0, 50], ['rest', 0, 0], ['empty', 0, 50]]) }));
   it('fills the ring, turns the line green and the button gray', () => {
     expect(v.hero).toMatchObject({ kind: 'ring', progress: 1, done: true });
     expect(v.line).toEqual({ text: 'Goal done · 13-day streak', tone: 'signal' });
@@ -150,7 +148,7 @@ describe('frame 13: goal done', () => {
 });
 
 describe('E1: day one', () => {
-  const v = buildTodayView(input({ reps: 0, target: 20, currentStreak: 0, dayOne: true, days: [], board: null, battles: [] }));
+  const v = buildTodayView(input({ reps: 0, target: 20, currentStreak: 0, dayOne: true, weekStrip: [], board: null, battles: [] }));
   it('hides the streak chip, challenge card and week strip', () => {
     expect(v.streak).toBeNull();
     expect(v.challenge).toBeNull();
@@ -163,7 +161,7 @@ describe('E1: day one', () => {
     expect(v.howItWorks).toBe(true);
   });
   it('hides league and challenges on day one even with a board', () => {
-    const w = buildTodayView(input({ reps: 0, dayOne: true, days: [] }));
+    const w = buildTodayView(input({ reps: 0, dayOne: true, weekStrip: [] }));
     expect(w.league).toBeNull();
     expect(w.challenge).toBeNull();
     expect(w.betterWithFriends).toBe(true);
@@ -171,7 +169,7 @@ describe('E1: day one', () => {
 });
 
 describe('E2: no goal', () => {
-  const v = buildTodayView(input({ reps: 14, target: null, currentStreak: 0, board: null, battles: [], signedIn: false, meId: null }));
+  const v = buildTodayView(input({ reps: 14, target: null, currentStreak: 0, board: null, battles: [] }));
   it('counts without a ring and has no streak chip or week strip', () => {
     expect(v.hero).toEqual({ kind: 'count', reps: 14 });
     expect(v.line).toBeNull();
@@ -190,7 +188,7 @@ describe('E2: no goal', () => {
 
 describe('E3: nothing yet today', () => {
   const zero = board([row('j', 'Jack', 0, 1), row('m', 'Mia', 0, 1), row('b', 'Brett', 0, 1), row(ME, 'Sunny', 0, 1)]);
-  const v = buildTodayView(input({ reps: 0, currentStreak: 0, board: zero, battles: [], targetFor: () => 50, days: days([['2026-11-23', 0, 50], ['2026-11-24', 0, 50], ['2026-11-25', 0, 50]]) }));
+  const v = buildTodayView(input({ reps: 0, currentStreak: 0, board: zero, battles: [], weekStrip: strip(DATES.map(() => ['empty', 0, 50] as Entry)) }));
   it('has no streak chip at 0 and shows "50 to go"', () => {
     expect(v.streak).toBeNull();
     expect(v.line?.text).toBe('50 to go');
@@ -256,17 +254,22 @@ describe('helpers', () => {
     expect(leftLabel(null, NOW)).toBe('');
   });
   it('rest day hero', () => {
-    expect(todayHero({ reps: 5, target: 0, rest: true })).toEqual({ kind: 'rest', reps: 5 });
+    expect(todayHero({ reps: 5, target: 0, rest: true, goalMet: false })).toEqual({ kind: 'rest', reps: 5 });
     expect(todayLine({ kind: 'rest', reps: 5 }, false, 3)).toBeNull();
     expect(heroLabel({ kind: 'rest', reps: 5 })).toBe('5 push-ups today, rest day');
   });
   it('goal done without a streak number', () => {
     expect(todayLine({ kind: 'ring', reps: 50, target: 50, progress: 1, done: true }, false, 0)).toEqual({ text: 'Goal done', tone: 'signal' });
   });
-  it('past days that missed the goal stay empty; future days use the schedule', () => {
-    const w = weekDays({ today: TODAY, days: days([['2026-11-23', 10, 50]]), targetFor: (d) => (d === '2026-11-29' ? 0 : 50) });
-    expect(w[0].state).toBe('empty');
-    expect(w[6].state).toBe('rest');
-    expect(w[6].accessibilityLabel).toBe('Sunday, rest day');
+  it('week strip lays out what the server says, with spoken labels', () => {
+    const w = weekDays({ weekStrip: WEEK });
+    expect(w.map((d) => d.state)).toEqual(['done', 'done', 'partial', 'empty', 'empty', 'rest', 'empty']);
+    expect(w[0].accessibilityLabel).toBe('Monday, goal done');
+    expect(w[2]).toMatchObject({ today: true, count: 22, accessibilityLabel: 'Wednesday, 22 of 50' });
+    expect(w[5].accessibilityLabel).toBe('Saturday, rest day');
+  });
+  it('goal met comes from the server, not from comparing reps here', () => {
+    expect(buildTodayView(input({ reps: 60, goalMet: false })).hero).toMatchObject({ done: false });
+    expect(buildTodayView(input({ reps: 10, goalMet: true })).hero).toMatchObject({ done: true });
   });
 });

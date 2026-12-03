@@ -4,13 +4,14 @@ import { useFocusEffect } from '@react-navigation/native';
 import * as Notifications from 'expo-notifications';
 
 import { supabase } from '../../backend/supabase';
+import { useBackend } from '../../backend/BackendProvider';
 import { useIdentity, isReadyProfile } from '../../backend/IdentityProvider';
 import { api } from '../../battles/api';
 import { rememberBattles } from '../../battles/battleCache';
 import { challengesEmpty } from '../../battles/challengeView';
 import { Battle, friendlyError } from '../../battles/model';
 import type { OpenChallenge } from '../../battles/openChallenges';
-import { flushBattleUploads, onBattleUploads } from '../../battles/uploader';
+import { outbox, retryOutboxNow } from '../../outbox/runner';
 import { ChallengeNotifications } from '../../components/NotificationPrompt';
 import { REFRESH_FAILED } from '../../progress';
 import { EmptyState, Icon, Text, color, gutter, space, type } from '../../ui';
@@ -31,6 +32,7 @@ export function ChallengesView({
   hasGoal: boolean;
   onNeedGoal: () => void;
 }) {
+  const { sessionReady, authEpoch } = useBackend();
   const { profile } = useIdentity();
   const [battles, setBattles] = useState<Battle[] | null>(null);
   const [open, setOpen] = useState<OpenChallenge[] | null>(null);
@@ -40,28 +42,48 @@ export function ChallengesView({
   const [refreshing, setRefreshing] = useState(false);
   const [justActed, setJustActed] = useState(false);
   const hadList = useRef(false);
+  const inflight = useRef<Promise<void> | null>(null);
+  const again = useRef(false);
 
   const load = useCallback(async () => {
-    if (!supabase) return;
-    flushBattleUploads().catch(() => {});
-    const [r, o, f] = await Promise.all([api.myBattles(supabase), api.myOpenChallenges(supabase), api.friends(supabase)]);
-    if (f.ok) setFriendCount((f.data ?? []).filter((x) => x.relation === 'friend').length);
-    if (o.ok) setOpen(o.data ?? []);
-    if (r.ok) {
-      hadList.current = true;
-      const rows = r.data ?? [];
-      rememberBattles(rows);
-      setBattles(rows);
-      setError(null);
-    } else setError(hadList.current ? REFRESH_FAILED : friendlyError(r.message));
-  }, []);
+    if (!supabase || !sessionReady) return;
+    void authEpoch; // rebuilds this callback after a restored or refreshed session
+    if (inflight.current) {
+      again.current = true;
+      return inflight.current;
+    }
+    const run = (async () => {
+      try {
+        do {
+          again.current = false;
+          const [r, o, f] = await Promise.all([api.myBattles(supabase), api.myOpenChallenges(supabase), api.friends(supabase)]);
+          if (f.ok) setFriendCount((f.data ?? []).filter((x) => x.relation === 'friend').length);
+          if (o.ok) setOpen(o.data ?? []);
+          if (r.ok) {
+            hadList.current = true;
+            const rows = r.data ?? [];
+            rememberBattles(rows);
+            setBattles(rows);
+            setError(null);
+          } else setError(hadList.current ? REFRESH_FAILED : friendlyError(r.message));
+        } while (again.current);
+      } finally {
+        inflight.current = null;
+      }
+    })();
+    inflight.current = run;
+    return run;
+  }, [sessionReady, authEpoch]);
 
   useFocusEffect(
     useCallback(() => {
-      load();
+      // Wake the outbox on focus, not from load: load also runs on onChange, and an empty flush
+      // must not start another fetch (or a flush that would loop).
+      retryOutboxNow().catch(() => {});
+      void load();
     }, [load]),
   );
-  useEffect(() => onBattleUploads(() => load()), [load]);
+  useEffect(() => outbox.onChange(() => void load()), [load]);
   // A push arriving while the app is open usually means something changed.
   useEffect(() => {
     const sub = Notifications.addNotificationReceivedListener(() => load());

@@ -7,6 +7,10 @@ node_modules
 .expo/
 dist/
 web-build/
+# admin app build output and test artifacts (web/admin, RFC 0014)
+web/public/admin/
+web/admin/test-results/
+web/admin/playwright-report/
 expo-env.d.ts
 
 # Native

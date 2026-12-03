@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from 'react-native';
 
 import { signInWithApple } from '../../backend/auth';
 import { supabase } from '../../backend/supabase';
@@ -10,6 +10,7 @@ import { challengeName, kindLabel, lengthLabel } from '../../battles/challengeVi
 import { friendlyError, InvitePreview, personName } from '../../battles/model';
 import { formatCount, formatDeadline } from '../../progress';
 import { AppleSignInButton } from '../../components/AppleSignInButton';
+import { usePersonMenu } from './usePersonMenu';
 import { Avatar, Button, EmptyState, ListGroup, ListRow, SectionHeader, Text, color, gutter, space } from '../../ui';
 
 const PROBLEM: Record<string, string> = {
@@ -29,8 +30,10 @@ export function LinkInviteScreen(props: {
   onProfile: () => void;
   hasGoal: boolean;
   onNeedGoal: () => void;
+  /** Hands the creator's menu (Report, Block) to the header button, or null when there is none. */
+  onHeader?: (openMenu: (() => void) | null) => void;
 }) {
-  const { token, onJoined, hasGoal, onNeedGoal } = props;
+  const { token, onJoined, hasGoal, onNeedGoal, onHeader } = props;
   const { session } = useBackend();
   const { profile } = useIdentity();
   const [preview, setPreview] = useState<InvitePreview | null>(null);
@@ -44,6 +47,23 @@ export function LinkInviteScreen(props: {
     // Works signed out too, so people can see what they're joining before signing in.
     api.invitePreview(supabase, token).then((r) => (r.ok ? setPreview(r.data) : setError(friendlyError(r.message))));
   }, [token, session?.user.id]);
+
+  const menu = usePersonMenu();
+  const creator = preview?.creator;
+  const challengeId = preview?.challenge?.id;
+  const signedInName = readyProfile(profile)?.username;
+  const canReport = !!session && isReadyProfile(profile) && !!creator && creator.username !== signedInName;
+  // The preview does not carry the creator's id (anyone with the link can read it), so the id is
+  // fetched, for signed-in people only, when the menu opens.
+  const openMenu = useCallback(async () => {
+    if (!supabase || !creator) return;
+    const r = await api.inviteCreator(supabase, token);
+    if (!r.ok || !r.data) return Alert.alert("Couldn't open the menu", friendlyError(r.ok ? 'invite not found' : r.message));
+    menu.open('invite_link', { userId: r.data, username: creator.username, displayName: creator.displayName }, { challengeId });
+  }, [creator, token, challengeId, menu]);
+  useLayoutEffect(() => {
+    onHeader?.(canReport ? openMenu : null);
+  }, [onHeader, canReport, openMenu]);
 
   const join = async () => {
     if (!supabase || busy) return;
@@ -79,7 +99,7 @@ export function LinkInviteScreen(props: {
   const from = preview.creator ? personName(preview.creator) : 'A friend';
   const shape = { kind: c.kind, windowUnit: c.windowUnit ?? null, startsAt: c.startsAt ?? null, endsAt: c.endsAt };
   const length = lengthLabel(shape);
-  const isSelf = !!preview.creator && preview.creator.username === readyProfile(profile)?.username;
+  const isSelf = !!preview.creator && preview.creator.username === signedInName;
   const needsGoal = c.kind === 'streak' && !hasGoal;
 
   return (

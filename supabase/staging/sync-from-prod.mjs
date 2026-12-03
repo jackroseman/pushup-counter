@@ -70,7 +70,9 @@ export const TABLES = [
 ];
 
 // Emptied on staging but never filled from production.
-const EMPTIED_ONLY = ['public.push_tokens', 'private.notification_outbox'];
+// private.user_reports references profiles and challenges, so truncate must name it too.
+// Reports are private moderation data and are never copied.
+const EMPTIED_ONLY = ['public.push_tokens', 'private.notification_outbox', 'private.user_reports'];
 
 // Tables with an identity column: their sequence must pass the highest copied id.
 const SEQUENCES = [
@@ -234,14 +236,33 @@ union all select 'copied_detector_configs', (select count(*)::text from public.d
 union all select 'kept_detector_configs', (select count(*)::text from public.detector_configs where ${keptPred})`;
 }
 
-async function call(token, method, path, body) {
+// Turns a failed Management API response into a message that is safe to print in a public
+// log: the step, the HTTP status, and the Postgres code and first message line, with every
+// quoted value removed (a message can quote row data; the DETAIL line is dropped).
+export function describeApiError(step, status, text) {
+  let msg = '';
+  try {
+    msg = String(JSON.parse(text)?.message ?? '');
+  } catch {
+    msg = '';
+  }
+  const m = msg.match(/ERROR:\s+([0-9A-Z]{5}):\s*([^\n]*)/);
+  if (!m) return `${step} failed: HTTP ${status}`;
+  const first = m[2].replace(/"[^"]*"|'[^']*'/g, '<value>').slice(0, 200);
+  return `${step} failed: HTTP ${status}, Postgres ${m[1]}: ${first}`;
+}
+
+async function call(token, method, path, body, step) {
   const res = await fetch(`${API}${path}`, {
     method,
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
   });
   // Never log the body: an error can quote the data.
-  if (!res.ok) throw new Error(`${method} ${path.replace(/^\/[a-z]+/, '/<ref>')} failed: HTTP ${res.status}`);
+  if (!res.ok) {
+    const label = step ?? `${method} ${path.replace(/^\/[a-z]+/, '/<ref>')}`;
+    throw new Error(describeApiError(label, res.status, await res.text().catch(() => '')));
+  }
   return res.json();
 }
 
@@ -271,7 +292,7 @@ async function main() {
     return;
   }
 
-  await call(token, 'POST', `/${targetRef}/database/query`, { query: buildLoadSql(data) });
+  await call(token, 'POST', `/${targetRef}/database/query`, { query: buildLoadSql(data) }, 'Load into the target (one transaction, rolled back on failure)');
   const verify = await call(token, 'POST', `/${targetRef}/database/query`, {
     query: buildVerifySql(data),
   });

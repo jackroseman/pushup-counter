@@ -16,6 +16,8 @@ export interface SettingsAccount {
   onProfile: () => void;
   onInviteLink?: () => void;
   backupValue: string;
+  /** The server refused a set: the value shows in amber. */
+  backupAttention: boolean;
   onBackup: () => void;
   onSignOut: () => void;
   onDelete: () => void;
@@ -40,6 +42,9 @@ export function SettingsScreen({
   account,
   message,
   version,
+  onPrivacyPolicy,
+  onSupport,
+  onContactSupport,
 }: {
   /** Null = no daily goal (E15). */
   goalValue: string | null;
@@ -56,6 +61,9 @@ export function SettingsScreen({
   account: SettingsAccount | null;
   message: string | null;
   version: string | null;
+  onPrivacyPolicy: () => void;
+  onSupport: () => void;
+  onContactSupport: () => void;
 }) {
   const hasGoal = goalValue != null;
   return (
@@ -115,13 +123,23 @@ export function SettingsScreen({
           <ListGroup inset={ICON_ROW_INSET}>
             <ListRow icon="person" title="Profile" value={account.profileValue} chevron onPress={account.onProfile} />
             {account.onInviteLink ? <ListRow icon="link" title="Invite link" chevron onPress={account.onInviteLink} /> : null}
-            <ListRow icon="check" title="Sets backed up" value={account.backupValue} chevron onPress={account.onBackup} />
-          </ListGroup>
-          <ListGroup style={styles.actions}>
-            <ListRow title="Sign out" onPress={account.onSignOut} />
-            <ListRow title="Delete account" destructive onPress={account.onDelete} />
+            <ListRow icon="check" title="Sets backed up" value={account.backupValue} valueTone={account.backupAttention ? color.amber : undefined} chevron onPress={account.onBackup} />
           </ListGroup>
         </>
+      ) : null}
+
+      <SectionHeader title="Support" />
+      <ListGroup inset={ICON_ROW_INSET}>
+        <ListRow icon="info" title="Privacy Policy" chevron onPress={onPrivacyPolicy} />
+        <ListRow icon="link" title="Support" chevron onPress={onSupport} />
+        <ListRow icon="info" title="Contact support" chevron onPress={onContactSupport} />
+      </ListGroup>
+
+      {account ? (
+        <ListGroup style={styles.actions}>
+          <ListRow title="Sign out" onPress={account.onSignOut} />
+          <ListRow title="Delete account" destructive onPress={account.onDelete} />
+        </ListGroup>
       ) : null}
 
       {message ? (

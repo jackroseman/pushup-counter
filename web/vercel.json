@@ -1,19 +1,38 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "npm install --no-audit --no-fund",
-  "buildCommand": "node scripts/check.js",
+  "installCommand": "npm install --no-audit --no-fund && npm --prefix admin ci --no-audit --no-fund",
+  "buildCommand": "node scripts/render.js && npm --prefix admin run build && REQUIRE_ADMIN_BUILD=1 node scripts/check.js",
   "outputDirectory": "public",
   "ignoreCommand": "git diff --quiet HEAD^ HEAD -- .",
-  "rewrites": [{ "source": "/i/:code", "destination": "/api/invite?code=:code" }],
+  "rewrites": [
+    {"source": "/i/:code", "destination": "/api/invite?code=:code"},
+    {"source": "/admin", "destination": "/admin/index.html"}
+  ],
   "headers": [
     {
       "source": "/.well-known/apple-app-site-association",
-      "headers": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Cache-Control", "value": "public, max-age=3600" }]
+      "headers": [{"key": "Content-Type", "value": "application/json"}, {"key": "Cache-Control", "value": "public, max-age=3600"}]
     },
     {
       "source": "/apple-app-site-association",
-      "headers": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Cache-Control", "value": "public, max-age=3600" }]
+      "headers": [{"key": "Content-Type", "value": "application/json"}, {"key": "Cache-Control", "value": "public, max-age=3600"}]
+    },
+    {
+      "source": "/admin(.*)",
+      "headers": [{"key": "X-Robots-Tag", "value": "noindex, nofollow"}, {"key": "Referrer-Policy", "value": "no-referrer"}, {"key": "X-Content-Type-Options", "value": "nosniff"}, {"key": "Content-Security-Policy", "value": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://qkfdkeoijboazztnliob.supabase.co https://qjvmkqajlvpzfyynbetn.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"}]
+    },
+    {
+      "source": "/admin",
+      "headers": [{"key": "Cache-Control", "value": "no-store"}]
+    },
+    {
+      "source": "/admin/",
+      "headers": [{"key": "Cache-Control", "value": "no-store"}]
+    },
+    {
+      "source": "/admin/index.html",
+      "headers": [{"key": "Cache-Control", "value": "no-store"}]
     }
   ]
 }

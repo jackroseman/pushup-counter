@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { ActivityIndicator, Alert, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as Notifications from 'expo-notifications';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { supabase } from '../../backend/supabase';
 import { useBackend } from '../../backend/BackendProvider';
@@ -33,10 +32,10 @@ import {
   me,
   personName,
 } from '../../battles/model';
-import { flushBattleUploads, onBattleUploads } from '../../battles/uploader';
-import { loadBattleQueue } from '../../battles/uploadQueue';
+import { outbox, retryOutboxNow } from '../../outbox/runner';
 import { ChallengeNotifications, NotificationOptInBanner } from '../../components/NotificationPrompt';
 import { formatCount, formatDeadline } from '../../progress';
+import { usePersonMenu } from './usePersonMenu';
 import { Avatar, Button, Card, EmptyState, Icon, ListGroup, ListRow, NotAcceptedPill, ProgressBar, SectionHeader, Text, color, gutter, hero, space } from '../../ui';
 
 export type ChallengeMenuItem = { label: string; destructive?: boolean; onPress: () => void };
@@ -77,13 +76,16 @@ export function ChallengeScreen({
   onClosed: () => void;
   onHeader: (header: { title: string; menu: ChallengeMenuItem[] }) => void;
 }) {
-  const { appSettings } = useBackend();
-  const { profile } = useIdentity();
+  const { appSettings, sessionReady, authEpoch } = useBackend();
+  const { profile, sync } = useIdentity();
   const [b, setB] = useState<Battle | null | undefined>(() => seededBattle(battleId, initialBattle));
   const [trackedId, setTrackedId] = useState(battleId);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [queued, setQueued] = useState<{ pending: boolean; failed: string | null }>({ pending: false, failed: null });
+  const [pending, setPending] = useState(false);
+  // The server's own words for why a set did not count (stored when it refused the set).
+  const refusedMessage = sync.rejections.find((r) => r.challengeId === battleId)?.message ?? null;
+  const queued = { pending, failed: refusedMessage };
   const [justActed, setJustActed] = useState(!!promptNotifications);
   const [now, setNow] = useState(() => Date.now());
   const [openRow, setOpenRow] = useState<OpenChallenge | null>(null);
@@ -97,38 +99,44 @@ export function ChallengeScreen({
     setJustActed(!!promptNotifications);
   }
 
+  const again = useRef(false);
   const load = useCallback(async () => {
-    if (!supabase) return;
-    const ticket = ++loadSeq.current;
+    if (!supabase || !sessionReady) return;
+    void authEpoch; // rebuilds this callback after a restored or refreshed session
+    if (inFlight.current > 0) {
+      again.current = true;
+      return;
+    }
     inFlight.current += 1;
     try {
-      const q = await loadBattleQueue(AsyncStorage);
-      if (ticket !== loadSeq.current) return;
-      setQueued({
-        pending: q.pending.some((x) => x.challengeId === battleId),
-        failed: q.failed.filter((x) => x.challengeId === battleId).pop()?.error ?? null,
-      });
-      const [r, o] = await Promise.all([api.battle(supabase, battleId), api.myOpenChallenges(supabase)]);
-      if (ticket !== loadSeq.current) return;
-      setNow(Date.now());
-      if (o.ok) setOpenRow((o.data ?? []).find((row) => row.challengeId === battleId) ?? null);
-      if (r.ok) {
-        setB(r.data);
-        setError(null);
-        if (r.data) rememberBattles([r.data]);
-      } else setError(friendlyError(r.message));
+      do {
+        again.current = false;
+        const ticket = ++loadSeq.current;
+        const waiting = await outbox.snapshot();
+        if (ticket !== loadSeq.current) continue;
+        setPending(waiting.entries.some((x) => x.kind === 'set' && x.challengeId === battleId));
+        const [r, o] = await Promise.all([api.battle(supabase, battleId), api.myOpenChallenges(supabase)]);
+        if (ticket !== loadSeq.current) continue;
+        setNow(Date.now());
+        if (o.ok) setOpenRow((o.data ?? []).find((row) => row.challengeId === battleId) ?? null);
+        if (r.ok) {
+          setB(r.data);
+          setError(null);
+          if (r.data) rememberBattles([r.data]);
+        } else setError(friendlyError(r.message));
+      } while (again.current);
     } finally {
       inFlight.current = Math.max(0, inFlight.current - 1);
     }
-  }, [battleId]);
+  }, [battleId, sessionReady, authEpoch]);
 
   useFocusEffect(
     useCallback(() => {
-      flushBattleUploads().catch(() => {});
+      retryOutboxNow().catch(() => {});
       load();
     }, [load]),
   );
-  useEffect(() => onBattleUploads(() => load()), [load]);
+  useEffect(() => outbox.onChange(() => load()), [load]);
   useEffect(() => {
     const sub = Notifications.addNotificationReceivedListener((n) => {
       const data = n.request.content.data as { challengeId?: string; battleId?: string };
@@ -185,6 +193,7 @@ export function ChallengeScreen({
     }
   }, [share, b, profile, shareLink]);
 
+  const personMenu = usePersonMenu();
   const invited = !!b && (openRow?.needsResponse ?? b.needsResponse) === true;
   const over = !!b && !isOpen(b);
   const isCreator = !!b && b.createdBy === readyProfile(profile)?.id;
@@ -196,6 +205,9 @@ export function ChallengeScreen({
       for (const link of b.inviteLinks) {
         menu.push({ label: 'Turn off invite link', onPress: () => run(() => api.revokeInviteLink(supabase!, link.token)) });
       }
+    }
+    if (b.participants.some((p) => !p.isMe && p.userId)) {
+      menu.push({ label: 'Report or block a player', onPress: () => personMenu.openForChallenge(b.id, b.participants, () => load()) });
     }
     if (isCreator && b.status === 'pending') {
       menu.push({
@@ -227,7 +239,7 @@ export function ChallengeScreen({
       });
     }
     onHeader({ title: invited ? 'Invite' : over ? 'Result' : kindLabel(b), menu });
-  }, [b, invited, over, isCreator, onHeader, shareLink, run, onClosed, openRow]);
+  }, [b, invited, over, isCreator, onHeader, shareLink, run, onClosed, openRow, personMenu, load]);
 
   const notifications = <ChallengeNotifications justActed={justActed} onConsumed={() => setJustActed(false)} />;
   const optInBanner = <NotificationOptInBanner style={styles.top} />;
@@ -236,7 +248,15 @@ export function ChallengeScreen({
     return (
       <View style={styles.root}>
         {error ? (
-          <EmptyState icon="info" title="Couldn't load this challenge" message={error} />
+          <EmptyState
+            icon="info"
+            title="Couldn't load this challenge"
+            message={error}
+            actionTitle="Try again"
+            onAction={() => {
+              void load();
+            }}
+          />
         ) : (
           <ActivityIndicator style={styles.loading} color={color.secondary} />
         )}
@@ -407,7 +427,7 @@ export function ChallengeScreen({
         ) : null}
         {queued.pending ? <Note title="Saving your set…" text="It uploads as soon as you're online." /> : null}
         {queued.failed && mine && mine.attemptsUsed === 0 ? (
-          <Note title="Your set didn't count" text={friendlyError(queued.failed)} />
+          <Note title="Your set didn't count" text={queued.failed} />
         ) : null}
 
         {duel ? (
@@ -489,6 +509,10 @@ export function ChallengeScreen({
       ) : counting ? (
         <View style={styles.footer}>
           <Button title="Start a set" onPress={onStartSet} />
+        </View>
+      ) : error ? (
+        <View style={styles.footer}>
+          <Button title="Try again" kind="gray" onPress={() => void load()} />
         </View>
       ) : null}
     </View>

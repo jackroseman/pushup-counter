@@ -4,14 +4,13 @@
  */
 import { countOf, judgeRecord, type RepVerdict } from '../core';
 import type { SessionRecord } from '../storage/history';
-import type { ServerSet } from './remote';
 
 type JudgedRecord = Pick<SessionRecord, 'startedAt' | 'endedAt' | 'reps' | 'calibratedTopDistance' | 'version' | 'trace' | 'challengeId' | 'battleId'>;
 
 export type ServerCounts = ReadonlyMap<string, number>;
 
-export function serverCounts(sets: readonly Pick<ServerSet, 'clientSetId' | 'countedReps'>[] | null | undefined): ServerCounts {
-  return new Map((sets ?? []).map((s) => [s.clientSetId, s.countedReps]));
+export function serverCounts(setCounts: Readonly<Record<string, number>> | null | undefined): ServerCounts {
+  return new Map(Object.entries(setCounts ?? {}));
 }
 
 const judged = new WeakMap<object, RepVerdict[]>();

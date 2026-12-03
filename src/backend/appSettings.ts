@@ -50,6 +50,19 @@ export interface TeamTargets {
   defaultWindow: 'day' | 'week' | 'month';
 }
 
+export interface ReportReason {
+  key: string;
+  label: string;
+}
+
+export interface ReportSettings {
+  reasons: ReportReason[];
+  /** The review promise shown after a report, in hours. */
+  reviewHours: number;
+  /** The public support address. Null until the settings are loaded; there is no bundled address. */
+  supportEmail: string | null;
+}
+
 export interface AppSettings {
   formScoreWeights: FormScoreWeights;
   asyncMaxParticipants: number;
@@ -64,6 +77,7 @@ export interface AppSettings {
   challengeCustomMaxDays: number;
   streakLengths: StreakLengths;
   teamTargets: TeamTargets;
+  report: ReportSettings;
 }
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
@@ -93,6 +107,16 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   challengeCustomMaxDays: 92,
   streakLengths: { optionsDays: [7, 14, 30], minDays: 3, maxDays: 92 },
   teamTargets: { options: [200, 500, 1000], min: 10, max: 100000, defaultTarget: 500, defaultWindow: 'week' },
+  report: {
+    reasons: [
+      { key: 'offensive_name', label: 'Offensive or inappropriate name' },
+      { key: 'harassment', label: 'Harassment or bullying' },
+      { key: 'spam', label: 'Spam or a fake account' },
+      { key: 'other', label: 'Something else' },
+    ],
+    reviewHours: 24,
+    supportEmail: null,
+  },
 };
 
 export interface AppSettingRow {
@@ -248,9 +272,29 @@ export function parseAppSettings(rows: readonly AppSettingRow[] | null | undefin
       case 'team_targets':
         s.teamTargets = parseTeamTargets(value);
         break;
+      case 'report_settings':
+        s.report = parseReportSettings(value, s.report);
+        break;
     }
   }
   return s;
+}
+
+export function parseReportSettings(v: unknown, fallback: ReportSettings = DEFAULT_APP_SETTINGS.report): ReportSettings {
+  if (!isObj(v)) return fallback;
+  const reasons = Array.isArray(v.reasons)
+    ? v.reasons.flatMap((r): ReportReason[] =>
+        isObj(r) && typeof r.key === 'string' && /^[a-z_]{1,40}$/.test(r.key) && typeof r.label === 'string' && r.label.trim()
+          ? [{ key: r.key, label: r.label.trim() }]
+          : [],
+      )
+    : [];
+  const email = typeof v.support_email === 'string' ? v.support_email.trim() : '';
+  return {
+    reasons: reasons.length ? reasons : fallback.reasons,
+    reviewHours: int(v.review_hours, 1, 24 * 14) ?? fallback.reviewHours,
+    supportEmail: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : fallback.supportEmail,
+  };
 }
 
 export interface SettingsSource {

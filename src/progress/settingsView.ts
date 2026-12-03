@@ -1,5 +1,4 @@
-import { goalForDate, type GoalEnrollment } from './goals';
-import { formatCount } from './progress';
+import { formatCount } from './format';
 
 export function clockLabel(hhmm: string): string {
   const [h, m] = hhmm.split(':').map(Number);
@@ -30,31 +29,40 @@ export function dateToClock(date: Date): string {
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
 
-/**
- * Today's daily goal for Settings: `50 a day`, `Rest day`, or null when no goal covers today (E15).
- * Daily reminders only exist while a goal is set (plan §0 / gap 19).
- */
-export function goalValue(enrollments: readonly GoalEnrollment[], today: string): string | null {
-  const goal = goalForDate(enrollments, today);
-  if (!goal) return null;
+/** Today's daily goal for Settings: `50 a day`, `Rest day`, or null when no goal covers today. */
+export function goalValue(goal: { target: number | null; rest: boolean } | null): string | null {
+  if (!goal || goal.target == null) return null;
   if (goal.rest || goal.target <= 0) return 'Rest day';
   return `${formatCount(goal.target)} a day`;
 }
 
-export function reminderTarget(enrollments: readonly GoalEnrollment[], today: string, addDays: (iso: string, n: number) => string): number | null {
-  for (let i = 0; i < 8; i++) {
-    const goal = goalForDate(enrollments, addDays(today, i));
-    if (goal && !goal.rest && goal.target > 0) return goal.target;
-  }
-  return null;
+/**
+ * The "Sets backed up" row (RFC 0013). Sets wait in the outbox until the server has them; a set the
+ * server refused stays flagged until the person dismisses it. Refused sets come first because they need a look.
+ */
+export function backupValue(status: { waiting: number; failed: number } | null, running: boolean): string {
+  if (!status) return '';
+  if (status.failed > 0) return `${formatCount(status.failed)} failed`;
+  if (running) return 'Backing up';
+  if (status.waiting > 0) return `${formatCount(status.waiting)} waiting`;
+  return 'All';
 }
 
-export function backupValue(status: { eligible: number; backedUp: number } | null, running: boolean): string {
-  if (running) return 'Backing up';
-  if (!status) return 'Not yet';
-  if (status.eligible === 0) return 'No sets yet';
-  if (status.backedUp >= status.eligible) return 'All';
-  return `${formatCount(status.backedUp)} of ${formatCount(status.eligible)}`;
+/** What tapping the row does when the server refused sets: the date, rep count and the server's reason for each. */
+export function failedSetsMessage(
+  rejections: readonly { startedAt: number | null; repCount: number | null; message: string }[],
+  formatWhen: (ms: number) => string,
+): { title: string; message: string } {
+  const shown = rejections.slice(0, 3);
+  const lines = shown.map((r) => {
+    const parts = [r.startedAt !== null ? formatWhen(r.startedAt) : null, r.repCount !== null ? `${r.repCount} ${r.repCount === 1 ? 'rep' : 'reps'}` : null].filter(Boolean);
+    return `${parts.join(', ')}${parts.length ? ': ' : ''}${r.message}`;
+  });
+  if (rejections.length > shown.length) lines.push(`And ${rejections.length - shown.length} more.`);
+  return {
+    title: rejections.length === 1 ? '1 set could not be saved' : `${rejections.length} sets could not be saved`,
+    message: `${lines.join('\n')}\nThey stay on this phone's list but don't count toward your totals.`,
+  };
 }
 
 /**

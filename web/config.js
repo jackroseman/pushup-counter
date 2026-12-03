@@ -1,9 +1,31 @@
-// Everything the invite page links to, in one place. Change a value here, not in the HTML.
+// Everything the invite page links to, in one place. Change a default here, not in the HTML.
+// SITE_URL and CONTACT_EMAIL override the defaults at build and render time (set them on the
+// Vercel project when the public host or contact address changes).
+const DEFAULT_ORIGIN = 'https://reproyale.app';
+const DEFAULT_CONTACT_EMAIL = 'help@reproyale.app';
+
+function trimSlash(url) {
+  return url.replace(/\/+$/, '');
+}
+
+function resolveOrigin() {
+  const raw = trimSlash((process.env.SITE_URL || DEFAULT_ORIGIN).trim());
+  return /^https:\/\/[^\s/]+$/.test(raw) ? raw : DEFAULT_ORIGIN;
+}
+
+function resolveContactEmail() {
+  const raw = (process.env.CONTACT_EMAIL || DEFAULT_CONTACT_EMAIL).trim();
+  return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(raw) ? raw : DEFAULT_CONTACT_EMAIL;
+}
+
 module.exports = {
-  /** Production origin (same host as src/invites/inviteLinks.json in the app). Used for absolute og:image URLs. */
-  ORIGIN: 'https://reproyale.vercel.app',
+  /** Committed default; CI checks this against src/config/site.json. */
+  DEFAULT_ORIGIN,
+  DEFAULT_CONTACT_EMAIL,
+  /** Resolved origin (SITE_URL or the default). Used for absolute og:image URLs. */
+  ORIGIN: resolveOrigin(),
   /** Public contact for the privacy policy and support pages (also the App Store support email). */
-  CONTACT_EMAIL: 'jackroseman33@yahoo.com',
+  CONTACT_EMAIL: resolveContactEmail(),
   PRIVACY_PATH: '/privacy',
   SUPPORT_PATH: '/support',
   /** Public TestFlight link (group "Family & Friends"). It serves the newest build that passed beta review. */

@@ -2462,3 +2462,944 @@ Object.assign(checks, {
     ok(Number(notifs.new_kinds) === 0 && Number(notifs.invite_push) >= 1, 'notifs ' + JSON.stringify(notifs));
   },
 });
+
+// #107: Sign in with Apple token storage and revocation on account delete.
+const AT1 = 'd7d7d7d7-d7d7-4d7d-8d7d-d7d7d7d7d7d7', AT2 = 'd8d8d8d8-d8d8-4d8d-8d8d-d8d8d8d8d8d8', AT3 = 'd9d9d9d9-d9d9-4d9d-8d9d-d9d9d9d9d9d9';
+const asService = `select set_config('request.jwt.claim.sub','',false); set role service_role;`;
+steps.push(
+  ['apple: setup users', `insert into auth.users values ('${AT1}'),('${AT2}'),('${AT3}');`],
+  ['apple: service role stores one token per user; a later sign-in replaces it', `${asService} select save_apple_token('${AT1}','com.jackroseman.pushupcounter','r1-old'); select save_apple_token('${AT1}','com.jackroseman.pushupcounter','r1'); select save_apple_token('${AT2}','com.jackroseman.pushupcounter.dev','r2'); reset role; select (select count(*) from private.apple_tokens where user_id='${AT1}')::int at1_rows, (select refresh_token from private.apple_tokens where user_id='${AT1}') at1_token, (select client_id from private.apple_tokens where user_id='${AT2}') at2_client, (select count(*) from private.apple_token_revocations)::int queued;`],
+  ['apple: empty tokens are refused (expect ERR)', `${asService} select save_apple_token('${AT3}','com.jackroseman.pushupcounter',''); reset role;`],
+  ['apple: users cannot store tokens (expect ERR)', `${as(AT1)} select save_apple_token('${AT1}','com.jackroseman.pushupcounter','mine'); reset role;`],
+  ['apple: anon cannot store tokens (expect ERR)', `set role anon; select save_apple_token('${AT1}','com.jackroseman.pushupcounter','x'); reset role;`],
+  ["apple: users cannot read anyone's tokens (expect ERR)", `${as(AT2)} select refresh_token from private.apple_tokens; reset role;`],
+  ['apple: users cannot read the revocation queue (expect ERR)', `${as(AT2)} select refresh_token from private.apple_token_revocations; reset role;`],
+  ['apple: users cannot lease revocations (expect ERR)', `${as(AT2)} select * from lease_apple_revocations(50); reset role;`],
+  ['apple: users cannot settle revocations (expect ERR)', `${as(AT2)} select settle_apple_revocations('{}'::bigint[], '{}'::bigint[]); reset role;`],
+  ['apple: deleting an account queues its token and still succeeds', `${as(AT1)} select delete_my_account(); reset role; select (select count(*) from auth.users where id='${AT1}')::int users, (select count(*) from private.apple_tokens where user_id='${AT1}')::int tokens, (select count(*) from private.apple_token_revocations where refresh_token='r1' and client_id='com.jackroseman.pushupcounter')::int queued_r1, (select count(*) from private.apple_token_revocations)::int queued, (select count(*) from private.apple_tokens where user_id='${AT2}')::int other_user_tokens;`],
+  ['apple: deleting an account with no token still succeeds and queues nothing', `${as(AT3)} select delete_my_account(); reset role; select (select count(*) from auth.users where id='${AT3}')::int users, (select count(*) from private.apple_token_revocations)::int queued;`],
+  ['apple: lease hands each due row out once; settle deletes revoked rows and backs off failed ones', `${as(AT2)} select delete_my_account(); reset role; ${asService} select count(*)::int first_lease from lease_apple_revocations(50); select count(*)::int second_lease from lease_apple_revocations(50); reset role; select set_config('t.r1', (select id::text from private.apple_token_revocations where refresh_token='r1'), false), set_config('t.r2', (select id::text from private.apple_token_revocations where refresh_token='r2'), false); ${asService} select settle_apple_revocations(array[current_setting('t.r1')::bigint], array[current_setting('t.r2')::bigint]); reset role; select (select count(*) from private.apple_token_revocations)::int left_rows, (select refresh_token from private.apple_token_revocations) left_token, (select attempts from private.apple_token_revocations) attempts, (select leased_until > now() + interval '50 minutes' from private.apple_token_revocations) backed_off; ${asService} select count(*)::int while_backing_off from lease_apple_revocations(50); reset role;`],
+  ['apple: a row that keeps failing is dropped', `update private.apple_token_revocations set attempts = 20, leased_until = null; ${asService} select count(*)::int leased from lease_apple_revocations(50); reset role; select count(*)::int left_rows from private.apple_token_revocations;`],
+  ['apple: users cannot register the apple-token url (expect ERR)', `${as(A)} select register_apple_token_url('https://evil.example/x'); reset role;`],
+  ['apple: service role registers the apple-token url', `${asService} select register_apple_token_url('https://example.supabase.co/functions/v1/apple-token'); reset role; select value from private.server_config where key='apple_token_url';`],
+);
+Object.assign(checks, {
+  'apple: service role stores one token per user; a later sign-in replaces it': (r) => {
+    const x = r[r.length - 1][0];
+    ok(x.at1_rows === 1 && x.at1_token === 'r1' && x.at2_client === 'com.jackroseman.pushupcounter.dev' && x.queued === 0, JSON.stringify(x));
+  },
+  'apple: deleting an account queues its token and still succeeds': (r) => {
+    const x = r[r.length - 1][0];
+    ok(x.users === 0 && x.tokens === 0 && x.queued_r1 === 1 && x.queued === 1 && x.other_user_tokens === 1, JSON.stringify(x));
+  },
+  'apple: deleting an account with no token still succeeds and queues nothing': (r) => {
+    const x = r[r.length - 1][0];
+    ok(x.users === 0 && x.queued === 1, JSON.stringify(x));
+  },
+  'apple: lease hands each due row out once; settle deletes revoked rows and backs off failed ones': (r) => {
+    const first = r.find((rows) => rows[0] && 'first_lease' in rows[0])?.[0];
+    const second = r.find((rows) => rows[0] && 'second_lease' in rows[0])?.[0];
+    const left = r.find((rows) => rows[0] && 'left_rows' in rows[0])?.[0];
+    const again = r[r.length - 1][0];
+    ok(first?.first_lease === 2 && second?.second_lease === 0, 'lease ' + JSON.stringify({ first, second }));
+    ok(left?.left_rows === 1 && left.left_token === 'r2' && left.attempts === 1 && left.backed_off === true, 'settle ' + JSON.stringify(left));
+    ok(again.while_backing_off === 0, 'released too early ' + JSON.stringify(again));
+  },
+  'apple: a row that keeps failing is dropped': (r) => {
+    ok(r[0][0].leased === 0 && r[1][0].left_rows === 0, JSON.stringify(r));
+  },
+  'apple: service role registers the apple-token url': (r) => {
+    ok(r[r.length - 1][0].value === 'https://example.supabase.co/functions/v1/apple-token', JSON.stringify(r));
+  },
+});
+
+const NF='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa10f', NF2='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa20f';
+steps.push(
+  ['names: setup filter users', `insert into auth.users values ('${NF}'),('${NF2}');`],
+  ['names: a normal username and display name still save', `${as(NF)} insert into profiles(id,username,display_name) values ('${NF}','nfilter','Jack'); reset role; select username, display_name from profiles where id='${NF}';`],
+  ['names: blocked username is rejected (expect ERR)', `${as(NF2)} insert into profiles(id,username) values ('${NF2}','admin'); reset role;`],
+  ['names: blocked display name is rejected (expect ERR)', `${as(NF)} update profiles set display_name='fuck' where id='${NF}'; reset role;`],
+  ['names: reserved product name is rejected (expect ERR)', `${as(NF)} update profiles set display_name='Rep Royale' where id='${NF}'; reset role;`],
+  ['names: timezone update still works', `${as(NF)} update profiles set time_zone='Europe/Paris' where id='${NF}'; select display_name, time_zone from profiles where id='${NF}'; reset role;`],
+  ['names: username_available still only checks format and uniqueness', `${as(NF)} select username_available('admin') free_reserved, username_available('nfilter') taken, username_available('fresh_name') free; reset role;`],
+  ['names: check_violation message is generic', `${as(NF)}
+do $names$
+begin
+  update public.profiles set display_name = 'fuck' where id = '${NF}';
+  raise exception 'blocked display name was accepted';
+exception
+  when check_violation then
+    if sqlerrm <> 'That name is not allowed.' then
+      raise exception 'wrong message: %', sqlerrm;
+    end if;
+  when others then
+    raise exception 'wrong err % %', sqlstate, sqlerrm;
+end;
+$names$;
+reset role;
+select display_name from profiles where id='${NF}';`],
+  ['names: grandfathered blocked name can still change other columns', `
+alter table public.profiles disable trigger profiles_name_filter;
+insert into auth.users values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa30f');
+insert into public.profiles(id,username,display_name,time_zone)
+  values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa30f','badnamex','fuck','UTC');
+alter table public.profiles enable trigger profiles_name_filter;
+select set_config('request.jwt.claim.role','authenticated',false);
+set role authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa30f',false);
+update public.profiles set time_zone = 'America/New_York' where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa30f';
+reset role;
+select set_config('request.jwt.claim.role','',false);
+select display_name, time_zone from public.profiles where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa30f';`],
+  ['names: grandfathered row cannot set a new blocked display name (expect ERR)', `
+select set_config('request.jwt.claim.role','authenticated',false);
+set role authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa30f',false);
+update public.profiles set display_name = 'admin' where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa30f';
+reset role;`],
+  ['names: replica role can insert a blocked name, as staging sync does', `
+set session_replication_role = replica;
+insert into auth.users values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa40f');
+insert into public.profiles(id,username,display_name) values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa40f','syncadmin','admin');
+set session_replication_role = origin;
+select username from public.profiles where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa40f';`],
+);
+Object.assign(checks, {
+  'names: a normal username and display name still save': (r) => ok(r[0][0].username === 'nfilter' && r[0][0].display_name === 'Jack', JSON.stringify(r)),
+  'names: timezone update still works': (r) => ok(r[0][0].display_name === 'Jack' && r[0][0].time_zone === 'Europe/Paris', JSON.stringify(r)),
+  'names: username_available still only checks format and uniqueness': (r) => ok(r[0][0].free_reserved === true && r[0][0].taken === false && r[0][0].free === true, JSON.stringify(r[0])),
+  'names: check_violation message is generic': (r) => ok(r[0][0].display_name === 'Jack', JSON.stringify(r)),
+  'names: grandfathered blocked name can still change other columns': (r) => ok(r[0][0].display_name === 'fuck' && r[0][0].time_zone === 'America/New_York', JSON.stringify(r)),
+  'names: replica role can insert a blocked name, as staging sync does': (r) => ok(r[0][0].username === 'syncadmin', JSON.stringify(r)),
+});
+
+// #104 / RFC 0010: report a person, review, and keep removed Apple IDs out.
+const RA = '51515151-5151-4515-8515-515151515151', RB = '52525252-5252-4525-8525-525252525252', RC = '53535353-5353-4535-8535-535353535353';
+const RD = '54545454-5454-4545-8545-545454545454', RE = '55555555-5555-4555-8555-555555555555', RZ = '56565656-5656-4565-8565-565656565656';
+const RF = '57575757-5757-4575-8575-575757575757', RG = '58585858-5858-4585-8585-585858585858';
+// The in-app support address must match the contact address the site and the app config use.
+const siteContactEmail = JSON.parse(fs.readFileSync(new URL('../../src/config/site.json', import.meta.url), 'utf8')).contactEmail;
+const rs = (r, key) => r.find((x) => x[0] && key in x[0]) ?? [];
+const reportsOf = (where) => `select id, status, action, reporter_id, reported_id, reported_username, reported_display_name, reason, context, challenge_id, resolution_note from private.user_reports where ${where} order by id;`;
+steps.push(
+  ['report: the seeded settings match the offline defaults bundled in the app', `select value from app_settings where key = 'report_settings';`],
+  ['support email: the seeded address was moved onto the site domain', `select value ->> 'support_email' as support_email from app_settings where key = 'report_settings';`],
+  ['support email: an address someone set by hand is left alone, and running the migration twice changes nothing', `update app_settings set value = jsonb_set(value, '{support_email}', '"owner@example.com"') where key = 'report_settings';
+    ${fs.readFileSync(new URL('../migrations/20261203170000_support_email_on_domain.sql', import.meta.url), 'utf8')}
+    select value ->> 'support_email' as support_email from app_settings where key = 'report_settings';`],
+  ['support email: an address still on the old personal mailbox domain is replaced', `update app_settings set value = jsonb_set(value, '{support_email}', '"old@yahoo.com"') where key = 'report_settings';
+    ${fs.readFileSync(new URL('../migrations/20261203170000_support_email_on_domain.sql', import.meta.url), 'utf8')}
+    ${fs.readFileSync(new URL('../migrations/20261203170000_support_email_on_domain.sql', import.meta.url), 'utf8')}
+    select value ->> 'support_email' as support_email, value -> 'per_day' as per_day from app_settings where key = 'report_settings';`],
+  ['report: setup users', `insert into auth.users values ('${RA}'),('${RB}'),('${RC}'),('${RD}'),('${RE}'),('${RZ}'),('${RF}'),('${RG}');
+    insert into auth.identities (user_id, provider, provider_id, identity_data) values ('${RB}','apple','apple-sub-b','{"sub":"apple-sub-b"}'), ('${RD}','apple','apple-sub-d','{"sub":"apple-sub-d"}');
+    ${as(RA)} insert into profiles(id,username) values ('${RA}','rep_a'); reset role;
+    ${as(RB)} insert into profiles(id,username,display_name) values ('${RB}','target_b','Bad Name'); reset role;
+    ${as(RC)} insert into profiles(id,username) values ('${RC}','rep_c'); reset role;
+    ${as(RD)} insert into profiles(id,username,display_name) values ('${RD}','target_d','Dee'); reset role;
+    ${as(RE)} insert into profiles(id,username) values ('${RE}','rep_e'); reset role;
+    select count(*)::int as n from profiles where id in ('${RA}','${RB}','${RC}','${RD}','${RE}');`],
+  ['report: a person with a profile can report someone and the row keeps the name as it was', `${as(RA)} select report_user('${RB}', 'harassment', 'profile'); reset role;
+    update profiles set display_name = 'Changed' where id = '${RB}';
+    ${reportsOf(`reporter_id = '${RA}'`)}`],
+  ['report: reporting the same person for the same reason again adds nothing', `${as(RA)} select report_user('${RB}', 'harassment', 'search'); reset role; select count(*)::int as n from private.user_reports where reporter_id = '${RA}' and reported_id = '${RB}';`],
+  ['report: another reason about the same person is its own report', `${as(RA)} select report_user('${RB}', 'spam', 'request'); reset role; select reason from private.user_reports where reporter_id = '${RA}' and reported_id = '${RB}' order by id;`],
+  ['report: reporting yourself fails (expect ERR)', `${as(RA)} select report_user('${RA}', 'harassment', 'profile'); reset role;`],
+  ['report: reporting a person who does not exist fails (expect ERR)', `${as(RA)} select report_user('00000000-0000-4000-8000-000000005e0e', 'harassment', 'profile'); reset role;`],
+  ['report: a null person fails (expect ERR)', `${as(RA)} select report_user(null, 'harassment', 'profile'); reset role;`],
+  ['report: an unknown reason fails (expect ERR)', `${as(RA)} select report_user('${RD}', 'cheating', 'profile'); reset role;`],
+  ['report: an unknown context fails (expect ERR)', `${as(RA)} select report_user('${RD}', 'harassment', 'somewhere'); reset role;`],
+  ['report: someone without a profile cannot report (expect ERR)', `${as(RZ)} select report_user('${RD}', 'harassment', 'profile'); reset role;`],
+  ['report: signed out cannot report (expect ERR)', `set role anon; select report_user('${RD}', 'harassment', 'profile'); reset role;`],
+  ['report: a challenge that does not exist is dropped, not stored', `${as(RC)} select report_user('${RD}', 'other', 'challenge', '00000000-0000-4000-8000-000000005e1e'); reset role; select challenge_id, context from private.user_reports where reporter_id = '${RC}';`],
+  ['report: a real challenge is kept on the report', `insert into challenges(id,created_by,mode,kind,metric,invite_expires_at,ends_at) values ('5a5a5a5a-5a5a-45a5-85a5-5a5a5a5a5a5a','${RD}','async','best_set','rep_count',now()+interval '1 day',now()+interval '1 day');
+    ${as(RE)} select report_user('${RD}', 'offensive_name', 'challenge', '5a5a5a5a-5a5a-45a5-85a5-5a5a5a5a5a5a'); reset role; select challenge_id, context from private.user_reports where reporter_id = '${RE}';`],
+  ['report: a signed-in person can look up the creator of a challenge invite link', `insert into challenge_invite_links(token, challenge_id, created_by, max_uses, expires_at) values ('abc123tok', '5a5a5a5a-5a5a-45a5-85a5-5a5a5a5a5a5a', '${RD}', 1, now() + interval '1 day');
+    ${as(RE)} select invite_creator('ABC123tok') as creator; reset role;`],
+  ['report: the creator cannot look themselves up (expect ERR)', `${as(RD)} select invite_creator('abc123tok'); reset role;`],
+  ['report: an unknown invite token fails (expect ERR)', `${as(RE)} select invite_creator('nope'); reset role;`],
+  ['report: signed out cannot look up an invite creator (expect ERR)', `set role anon; select invite_creator('abc123tok'); reset role;`],
+  ['report: the daily limit comes from settings, and a retry of an open report still works at the limit', `
+    update app_settings set value = jsonb_set(value, '{per_day}', '3') where key = 'report_settings';
+    ${as(RA)} select report_user('${RB}', 'other', 'profile'); reset role;
+    select count(*)::int as at_limit from private.user_reports where reporter_id = '${RA}';
+    ${as(RA)} select report_user('${RB}', 'other', 'profile'); reset role;
+    select count(*)::int as still_three from private.user_reports where reporter_id = '${RA}';`],
+  ['report: a report over the limit fails with the limit message', `${as(RA)}
+do $lim$
+begin
+  perform public.report_user('${RD}', 'spam', 'profile');
+  raise exception 'limit was not enforced';
+exception
+  when others then
+    if sqlerrm <> 'too many reports today' then raise exception 'wrong error: %', sqlerrm; end if;
+end;
+$lim$;
+reset role;
+select count(*)::int as still_three from private.user_reports where reporter_id = '${RA}';`],
+  ['report: the next day the same person can report again', `update private.user_reports set created_at = now() - interval '2 days' where reporter_id = '${RA}';
+    ${as(RA)} select report_user('${RD}', 'spam', 'profile'); reset role;
+    select count(*)::int as next_day from private.user_reports where reporter_id = '${RA}';
+    update app_settings set value = jsonb_set(value, '{per_day}', '20') where key = 'report_settings';`],
+  ['report: the reporter cannot read reports (expect ERR)', `${as(RA)} select * from private.user_reports; reset role;`],
+  ['report: the reported person cannot read reports (expect ERR)', `${as(RB)} select * from private.user_reports; reset role;`],
+  ['report: the app cannot read the review queue (expect ERR)', `${as(RA)} select * from private.report_queue; reset role;`],
+  ['report: the app cannot resolve a report (expect ERR)', `${as(RA)} select private.resolve_report(1, 'dismiss', null); reset role;`],
+  ['report: the review queue lists open reports, oldest first, with the other open reports on the same person', `
+    select id, created_at, reporter_username, reported_username, reported_display_name, current_display_name, other_open_reports from private.report_queue;`],
+  ['report: a reporter who deletes their account leaves the report behind', `${as(RC)} select delete_my_account(); reset role;
+    select reporter_id, reported_id, status from private.user_reports where reported_id = '${RD}' and reason = 'other';`],
+  ['report: dismiss closes one report and changes nothing else', `
+    select set_config('t.dis', (select id::text from private.user_reports where reporter_id = '${RE}'), false);
+    select private.resolve_report(current_setting('t.dis')::bigint, 'dismiss', ' not a problem ');
+    select id, status, action, resolution_note, resolved_at is not null as resolved from private.user_reports where id = current_setting('t.dis')::bigint;
+    select count(*)::int as open_on_d, (select username::text from profiles where id = '${RD}') as d_name from private.user_reports where reported_id = '${RD}' and status = 'open';`],
+  ['report: a closed report cannot be resolved again (expect ERR)', `select private.resolve_report(${'(select id from private.user_reports where status = \'dismissed\' limit 1)'}, 'dismiss', null);`],
+  ['report: an unknown action fails (expect ERR)', `select private.resolve_report((select id from private.user_reports where status = 'open' limit 1), 'ban_forever', null);`],
+  ['report: reset name clears the display name, sets a valid unique username, and closes every open report on that person', `
+    insert into private.user_reports (reporter_id, reported_id, reported_username, reason, context) values ('${RE}','${RD}','target_d','harassment','profile');
+    select set_config('t.reset', (select id::text from private.user_reports where reported_id = '${RD}' and status = 'open' order by id limit 1), false);
+    select private.resolve_report(current_setting('t.reset')::bigint, 'reset_name', 'name was offensive');
+    select username::text as username, display_name from profiles where id = '${RD}';
+    select status, action, resolution_note from private.user_reports where reported_id = '${RD}' and status <> 'dismissed' order by id;
+    select count(*)::int as open_on_d from private.user_reports where reported_id = '${RD}' and status = 'open';
+    select count(*)::int as b_still_open from private.user_reports where reported_id = '${RB}' and status = 'open';
+    select count(*)::int as profiles_left from profiles where id = '${RD}';`],
+  ['report: remove deletes the account, queues the Apple token, bans the Apple ID, and closes every open report on that person', `
+    ${asService} select save_apple_token('${RB}','com.jackroseman.pushupcounter','tok-b'); reset role;
+    select private.resolve_report((select id from private.user_reports where reported_id = '${RB}' and status = 'open' order by id limit 1), 'remove', 'harassment');
+    select (select count(*) from auth.users where id = '${RB}')::int as users, (select count(*) from profiles where id = '${RB}')::int as profiles,
+           (select count(*) from private.banned_identities where provider = 'apple' and subject = 'apple-sub-b')::int as banned,
+           (select count(*) from private.banned_identities where subject = 'apple-sub-d')::int as other_banned,
+           (select count(*) from private.apple_token_revocations where refresh_token = 'tok-b')::int as token_queued;
+    select status, action, reported_id, reported_username, reported_display_name from private.user_reports where reporter_id = '${RA}' and reason in ('harassment','spam','other') and reported_username = 'target_b' order by id;`],
+  ['report: a new account with the removed Apple ID cannot pick a username (expect ERR)', `insert into auth.identities (user_id, provider, provider_id, identity_data) values ('${RF}','apple','apple-sub-b','{"sub":"apple-sub-b"}');
+    ${as(RF)} insert into profiles(id,username) values ('${RF}','comeback'); reset role;`],
+  ['report: a different Apple ID still signs up', `insert into auth.identities (user_id, provider, provider_id, identity_data) values ('${RG}','apple','apple-sub-g','{"sub":"apple-sub-g"}');
+    ${as(RG)} insert into profiles(id,username) values ('${RG}','newcomer'); reset role; select username::text from profiles where id = '${RG}';`],
+  ['report: resetting a name on an account that is already gone fails (expect ERR)', `select private.resolve_report((select id from private.user_reports where reported_id is null and status = 'open' limit 1), 'remove', null);`],
+  ['report: alerts are leased once, newest unsent first never skipped, and carry the label', `
+    select count(*)::int as unalerted from private.user_reports where alerted_at is null;
+    ${asService} select id, reason, reason_label, context, reporter_username, reported_username from lease_report_alerts(50) order by id; reset role;
+    ${asService} select count(*)::int as second_lease from lease_report_alerts(50); reset role;
+    select count(*)::int as leased, min(alert_attempts)::int as min_attempts from private.user_reports where alert_leased_until > now();`],
+  ['report: settling marks sent reports and backs failed ones off', `
+    select set_config('t.s', (select min(id)::text from private.user_reports where alert_leased_until is not null), false);
+    select set_config('t.f', (select max(id)::text from private.user_reports where alert_leased_until is not null), false);
+    ${asService} select settle_report_alerts(array[current_setting('t.s')::bigint], array[current_setting('t.f')::bigint]); reset role;
+    select (select alerted_at is not null from private.user_reports where id = current_setting('t.s')::bigint) as sent_marked,
+           (select alerted_at is null and alert_leased_until > now() + interval '5 minutes' from private.user_reports where id = current_setting('t.f')::bigint) as failed_backed_off;
+    ${asService} select count(*)::int as lease_while_backing_off from lease_report_alerts(50); reset role;`],
+  ['report: a report that keeps failing is no longer leased', `update private.user_reports set alert_attempts = 20, alert_leased_until = null where alerted_at is null;
+    ${asService} select count(*)::int as leased from lease_report_alerts(50); reset role; select private.has_due_report_alerts() as due;`],
+  ['report: the app cannot lease alerts (expect ERR)', `${as(RA)} select * from lease_report_alerts(5); reset role;`],
+  ['report: the app cannot settle alerts (expect ERR)', `${as(RA)} select settle_report_alerts('{}'::bigint[], '{}'::bigint[]); reset role;`],
+  ['report: signed out cannot lease alerts (expect ERR)', `set role anon; select * from lease_report_alerts(5); reset role;`],
+  ['report: the app cannot register the alert url (expect ERR)', `${as(RA)} select register_report_alert_url('https://evil.example/x'); reset role;`],
+  ['report: the service role registers the alert url, and only https', `${asService} select register_report_alert_url('https://example.supabase.co/functions/v1/report-alert'); reset role; select value from private.server_config where key = 'report_alert_url';`],
+  ['report: a url that is not https is refused (expect ERR)', `${asService} select register_report_alert_url('http://example.com/x'); reset role;`],
+);
+Object.assign(checks, {
+  'report: the seeded settings match the offline defaults bundled in the app': (r) => {
+    const v = r[0][0].value;
+    const src = fs.readFileSync(new URL('../../src/backend/appSettings.ts', import.meta.url), 'utf8');
+    for (const x of v.reasons) ok(src.includes(`{ key: '${x.key}', label: '${x.label}' }`), `src/backend/appSettings.ts is missing the report reason ${JSON.stringify(x)}. Change both together.`);
+    ok(src.includes(`reviewHours: ${v.review_hours},`), 'src/backend/appSettings.ts reviewHours differs from report_settings.review_hours. Change both together.');
+    ok(v.reasons.length === 4 && v.per_day === 20, JSON.stringify(v));
+  },
+  'support email: the seeded address was moved onto the site domain': (r) => ok(r[r.length - 1][0].support_email === siteContactEmail, JSON.stringify(r)),
+  'support email: an address someone set by hand is left alone, and running the migration twice changes nothing': (r) => ok(r[r.length - 1][0].support_email === 'owner@example.com', JSON.stringify(r)),
+  'support email: an address still on the old personal mailbox domain is replaced': (r) => ok(r[r.length - 1][0].support_email === siteContactEmail && Number(r[r.length - 1][0].per_day) === 20, JSON.stringify(r)),
+  'report: setup users': (r) => ok(r[0][0].n === 5, JSON.stringify(r)),
+  'report: a person with a profile can report someone and the row keeps the name as it was': (r) => {
+    const x = r[r.length - 1];
+    ok(x.length === 1 && x[0].reported_username === 'target_b' && x[0].reported_display_name === 'Bad Name' && x[0].status === 'open'
+      && x[0].reason === 'harassment' && x[0].context === 'profile' && x[0].reported_id === RB && x[0].reporter_id === RA, JSON.stringify(x));
+  },
+  'report: reporting the same person for the same reason again adds nothing': (r) => ok(r[r.length - 1][0].n === 1, JSON.stringify(r)),
+  'report: another reason about the same person is its own report': (r) => ok(r[r.length - 1].map((x) => x.reason).join() === 'harassment,spam', JSON.stringify(r)),
+  'report: a challenge that does not exist is dropped, not stored': (r) => ok(r[r.length - 1].length === 1 && r[r.length - 1][0].challenge_id === null && r[r.length - 1][0].context === 'challenge', JSON.stringify(r)),
+  'report: a signed-in person can look up the creator of a challenge invite link': (r) => ok(rs(r, 'creator')[0].creator === RD, JSON.stringify(r)),
+  'report: a real challenge is kept on the report': (r) => ok(r[r.length - 1][0].challenge_id === '5a5a5a5a-5a5a-45a5-85a5-5a5a5a5a5a5a', JSON.stringify(r)),
+  'report: the daily limit comes from settings, and a retry of an open report still works at the limit': (r) => {
+    const m = Object.assign({}, ...r.flat());
+    ok(m.at_limit === 3 && m.still_three === 3, JSON.stringify(r));
+  },
+  'report: a report over the limit fails with the limit message': (r) => ok(r[0][0].still_three === 3, JSON.stringify(r)),
+  'report: the next day the same person can report again': (r) => ok(rs(r, 'next_day')[0].next_day === 4, JSON.stringify(r)),
+  'report: the review queue lists open reports, oldest first, with the other open reports on the same person': (r) => {
+    const q = r[0];
+    ok(q.length >= 4, JSON.stringify(q));
+    const b = q.filter((x) => x.reported_username === 'target_b');
+    ok(b.length === 3 && b.every((x) => x.other_open_reports === 2 && x.reporter_username === 'rep_a'), JSON.stringify(b));
+    ok(b[0].reported_display_name === 'Bad Name' && b[0].current_display_name === 'Changed', 'snapshot differs from current name: ' + JSON.stringify(b[0]));
+    ok(q.every((x, i) => i === 0 || new Date(x.created_at) >= new Date(q[i - 1].created_at)), 'oldest first');
+  },
+  'report: a reporter who deletes their account leaves the report behind': (r) => {
+    const x = rs(r, 'reporter_id');
+    ok(x.length === 1 && x[0].reporter_id === null && x[0].reported_id === RD && x[0].status === 'open', JSON.stringify(r));
+  },
+  'report: dismiss closes one report and changes nothing else': (r) => {
+    const d = rs(r, 'resolved')[0];
+    ok(d.status === 'dismissed' && d.action === null && d.resolution_note === 'not a problem' && d.resolved === true, JSON.stringify(d));
+    const o = rs(r, 'open_on_d')[0];
+    ok(o.open_on_d >= 2 && o.d_name === 'target_d', JSON.stringify(o));
+  },
+  'report: reset name clears the display name, sets a valid unique username, and closes every open report on that person': (r) => {
+    ok(/^player_[0-9a-f]{6}$/.test(rs(r, 'username')[0].username) && rs(r, 'username')[0].display_name === null, JSON.stringify(r));
+    const st = rs(r, 'action');
+    ok(st.length >= 2 && st.every((x) => x.status === 'actioned' && x.action === 'reset_name'), JSON.stringify(r));
+    ok(st.some((x) => x.resolution_note === 'name was offensive'), JSON.stringify(r));
+    ok(rs(r, 'open_on_d')[0].open_on_d === 0 && rs(r, 'b_still_open')[0].b_still_open === 3 && rs(r, 'profiles_left')[0].profiles_left === 1, JSON.stringify(r));
+  },
+  'report: remove deletes the account, queues the Apple token, bans the Apple ID, and closes every open report on that person': (r) => {
+    const a = rs(r, 'banned')[0];
+    ok(a.users === 0 && a.profiles === 0 && a.banned === 1 && a.other_banned === 0 && a.token_queued === 1, JSON.stringify(a));
+    const rows = rs(r, 'action');
+    ok(rows.length === 3 && rows.every((x) => x.status === 'actioned' && x.action === 'remove' && x.reported_id === null
+      && x.reported_username === 'target_b'), JSON.stringify(rows));
+    ok(rows[0].reported_display_name === 'Bad Name' && rows[1].reported_display_name === 'Changed', 'each report keeps the name its reporter saw: ' + JSON.stringify(rows));
+  },
+  'report: a different Apple ID still signs up': (r) => ok(r[0][0].username === 'newcomer', JSON.stringify(r)),
+  'report: alerts are leased once, newest unsent first never skipped, and carry the label': (r) => {
+    const unalerted = r[0][0].unalerted;
+    const first = r[1];
+    ok(first.length === unalerted && unalerted >= 5, JSON.stringify([unalerted, first.length]));
+    ok(first.some((x) => x.reason === 'offensive_name' && x.reason_label === 'Offensive or inappropriate name' && x.context === 'challenge'), JSON.stringify(first));
+    ok(first.some((x) => x.reporter_username === '(deleted)'), 'a deleted reporter reads as (deleted)');
+    ok(r[2][0].second_lease === 0, JSON.stringify(r[2]));
+    ok(r[3][0].leased === unalerted && r[3][0].min_attempts === 1, JSON.stringify(r[3]));
+  },
+  'report: settling marks sent reports and backs failed ones off': (r) => {
+    const m = rs(r, 'sent_marked')[0];
+    ok(m.sent_marked === true && m.failed_backed_off === true, JSON.stringify(r));
+    ok(rs(r, 'lease_while_backing_off')[0].lease_while_backing_off === 0, JSON.stringify(r));
+  },
+  'report: a report that keeps failing is no longer leased': (r) => ok(r[0][0].leased === 0 && r[1][0].due === false, JSON.stringify(r)),
+  'report: the service role registers the alert url, and only https': (r) => ok(r[r.length - 1][0].value === 'https://example.supabase.co/functions/v1/report-alert', JSON.stringify(r)),
+});
+
+// my_rep_totals: Week / Month / Year chart buckets and the period total (#156-#158).
+const RT = 'e1e1e1e1-0001-4e1e-8e1e-e1e1e1e1e1e1', RN = 'e1e1e1e1-0002-4e1e-8e1e-e1e1e1e1e1e1', RX = 'e1e1e1e1-0003-4e1e-8e1e-e1e1e1e1e1e1';
+const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
+const addDays = (iso, n) => dayOf(Date.parse(`${iso}T12:00:00Z`) + n * 86400000);
+const utcToday = dayOf(Date.now());
+const mondayOf = (iso) => addDays(iso, -((new Date(`${iso}T12:00:00Z`).getUTCDay() + 6) % 7));
+const monthFirst = (iso) => `${iso.slice(0, 7)}-01`;
+const yearFirst = (iso) => `${iso.slice(0, 4)}-01-01`;
+const prevMonthLast = addDays(monthFirst(utcToday), -1);
+const prevYearLast = addDays(yearFirst(utcToday), -1);
+const prevSunday = addDays(mondayOf(utcToday), -1);
+const at = (iso, time) => Date.parse(`${iso}T${time}Z`);
+// Sets in UTC for user RT (profile zone UTC). Each id -> [reps, local date it should land on].
+const rtSets = {
+  'rt-now': [10, utcToday, Date.now() - 60000],
+  'rt-mon-start': [3, mondayOf(utcToday), at(mondayOf(utcToday), '00:00:00')],
+  'rt-prev-sun-end': [5, prevSunday, at(prevSunday, '23:59:59')],
+  'rt-month-start': [7, monthFirst(utcToday), at(monthFirst(utcToday), '00:00:00')],
+  'rt-prev-month-end': [11, prevMonthLast, at(prevMonthLast, '23:59:59')],
+  'rt-year-start': [13, yearFirst(utcToday), at(yearFirst(utcToday), '00:00:00')],
+  'rt-prev-year-end': [17, prevYearLast, at(prevYearLast, '23:59:59')],
+};
+const rtTotal = (from, toExclusive) => Object.values(rtSets).filter(([, d]) => d >= from && d < toExclusive).reduce((n, [reps]) => n + reps, 0);
+const weekFrom = mondayOf(utcToday);
+const monthTo = monthFirst(addDays(monthFirst(utcToday), 32));
+const yearTo = `${Number(utcToday.slice(0, 4)) + 1}-01-01`;
+const totalsDoc = (r) => {
+  const row = r.map((set) => set[0]).reverse().find((x) => x && x.t != null);
+  return typeof row.t === 'string' ? JSON.parse(row.t) : row.t;
+};
+const rangeTotals = (user, range) => `${as(user)} select public.my_rep_totals('${range}') as t; reset role;`;
+steps.push(
+  ['rep totals: setup users', `insert into auth.users values ('${RT}'),('${RN}'),('${RX}');
+    ${as(RT)} insert into profiles(id, username, time_zone) values ('${RT}', 'rtutc', 'UTC'); reset role;
+    ${as(RN)} insert into profiles(id, username, time_zone) values ('${RN}', 'rtauck', 'Pacific/Auckland'); reset role;
+    ${as(RX)} insert into profiles(id, username, time_zone) values ('${RX}', 'rtother', 'UTC'); reset role;
+    ${Object.entries(rtSets).map(([id, [reps, , start]]) => solo(id, reps, RT, { start })).join('\n')}
+    ${solo('rt-other', 99, RX)}`],
+  ['rep totals: anon cannot call it (expect ERR)', `set role anon; select public.my_rep_totals('week'); reset role;`],
+  ['rep totals: an unknown range is rejected (expect ERR)', `${as(RT)} select public.my_rep_totals('decade'); reset role;`],
+  ['rep totals: a user without a username is rejected (expect ERR)', `insert into auth.users values ('e1e1e1e1-0009-4e1e-8e1e-e1e1e1e1e1e1'); ${as('e1e1e1e1-0009-4e1e-8e1e-e1e1e1e1e1e1')} select public.my_rep_totals('week'); reset role;`],
+  ['rep totals: week is Monday to Sunday, with the Sunday before and nothing else left out', rangeTotals(RT, 'week')],
+  ['rep totals: month covers the first to the last day only', rangeTotals(RT, 'month')],
+  ['rep totals: year has twelve months and stops at New Year', rangeTotals(RT, 'year')],
+  ['rep totals: year total plus earlier years is Lifetime', `${as(RT)} select (public.my_rep_totals('year')->>'total')::int as year_total, (public.my_progress()->>'lifetimeReps')::int as lifetime; reset role;`],
+  ['rep totals: a set recorded in another zone lands on its own local date', `${as(RN)} select public.my_rep_totals('week')->>'today' as today; reset role;
+    ${solo('rn-late', 4, RN, { start: Date.now() - 2 * 3600000 })}
+    ${rangeTotals(RN, 'week')}`],
+  ['rep totals: a deleted set drops out of every range', `${delSet(RT, 'rt-now')} ${rangeTotals(RT, 'week')} ${rangeTotals(RT, 'month')} ${rangeTotals(RT, 'year')}`],
+  ['rep totals: someone else cannot see these sets', rangeTotals(RX, 'year')],
+);
+Object.assign(checks, {
+  'rep totals: week is Monday to Sunday, with the Sunday before and nothing else left out': (r) => {
+    const t = totalsDoc(r);
+    ok(t.range === 'week' && t.today === utcToday, 'doc ' + JSON.stringify(t));
+    ok(t.buckets.length === 7 && t.buckets[0].key === weekFrom && t.buckets[6].key === addDays(weekFrom, 6), 'days ' + JSON.stringify(t.buckets.map((b) => b.key)));
+    ok(Number(t.total) === rtTotal(weekFrom, addDays(weekFrom, 7)), `week total ${t.total} vs ${rtTotal(weekFrom, addDays(weekFrom, 7))}`);
+    ok(t.buckets.reduce((n, b) => n + b.reps, 0) === Number(t.total), 'buckets add up to the total');
+    ok(t.buckets.every((b) => b.key !== prevSunday || b.reps === 0), 'Sunday before is in this week');
+  },
+  'rep totals: month covers the first to the last day only': (r) => {
+    const t = totalsDoc(r);
+    const from = monthFirst(utcToday);
+    ok(t.buckets[0].key === from && t.buckets.at(-1).key === addDays(monthTo, -1), 'days ' + t.buckets.length);
+    ok(Number(t.total) === rtTotal(from, monthTo), `month total ${t.total} vs ${rtTotal(from, monthTo)}`);
+    ok(t.buckets.reduce((n, b) => n + b.reps, 0) === Number(t.total), 'buckets add up');
+    ok(t.buckets.find((b) => b.key === from).reps >= 7, 'first-of-month set at 00:00:00 is on day 1');
+  },
+  'rep totals: year has twelve months and stops at New Year': (r) => {
+    const t = totalsDoc(r);
+    const from = yearFirst(utcToday);
+    ok(t.buckets.length === 12 && t.buckets[0].key === from.slice(0, 7) && t.buckets[11].key === `${from.slice(0, 4)}-12`, 'months ' + JSON.stringify(t.buckets.map((b) => b.key)));
+    ok(Number(t.total) === rtTotal(from, yearTo), `year total ${t.total} vs ${rtTotal(from, yearTo)}`);
+    ok(t.buckets.reduce((n, b) => n + b.reps, 0) === Number(t.total), 'buckets add up');
+    ok(t.buckets[0].reps >= 13, 'Jan 1 00:00:00 set is in January');
+  },
+  'rep totals: year total plus earlier years is Lifetime': (r) => {
+    const row = r[0][0];
+    const earlier = rtTotal('0000-01-01', yearFirst(utcToday));
+    const all = Object.values(rtSets).reduce((n, [reps]) => n + reps, 0);
+    ok(Number(row.lifetime) === all, `lifetime ${row.lifetime} vs ${all}`);
+    ok(Number(row.year_total) + earlier === Number(row.lifetime), `year ${row.year_total} + earlier ${earlier} vs lifetime ${row.lifetime}`);
+  },
+  'rep totals: a set recorded in another zone lands on its own local date': (r) => {
+    const today = r[0][0].today;
+    const t = totalsDoc(r);
+    ok(t.timeZone === 'Pacific/Auckland' && t.today === today, 'zone ' + JSON.stringify(t));
+    const expected = new Date(Date.now() - 2 * 3600000).toLocaleDateString('en-CA', { timeZone: 'Pacific/Auckland' });
+    ok(t.buckets.find((b) => b.key === expected)?.reps === 4, `set not on ${expected}: ` + JSON.stringify(t.buckets));
+  },
+  'rep totals: a deleted set drops out of every range': (r) => {
+    const [, wk, mo, yr] = r.map((x) => x[0]);
+    const docs = [wk, mo, yr].map((x) => (typeof x.t === 'string' ? JSON.parse(x.t) : x.t));
+    const without = (from, to) => rtTotal(from, to) - (utcToday >= from && utcToday < to ? 10 : 0);
+    ok(Number(docs[0].total) === without(weekFrom, addDays(weekFrom, 7)), 'week ' + docs[0].total);
+    ok(Number(docs[1].total) === without(monthFirst(utcToday), monthTo), 'month ' + docs[1].total);
+    ok(Number(docs[2].total) === without(yearFirst(utcToday), yearTo), 'year ' + docs[2].total);
+  },
+  'rep totals: someone else cannot see these sets': (r) => {
+    const t = totalsDoc(r);
+    ok(Number(t.total) === 99, 'other user total ' + t.total);
+  },
+});
+
+// Year chart vs Lifetime, with the data shapes a real account has (the 626 vs 737 report): New York,
+// solo sets across several months, shallow reps that don't count, a set uploaded long after it was done,
+// a set recorded near local midnight, and a set in another recorded zone. Every number must come from the
+// same counted reps, so the year total plus earlier years is exactly Lifetime and the buckets add up.
+const RY = 'e1e1e1e1-0010-4e1e-8e1e-e1e1e1e1e1e1';
+const daysAgo = (n) => Date.now() - n * 86400000;
+const ryStarts = { 'ry-1': daysAgo(40), 'ry-2': daysAgo(33), 'ry-3': daysAgo(12), 'ry-4': daysAgo(5), 'ry-5': daysAgo(2) };
+steps.push(
+  ['year vs lifetime: setup a New York account with realistic sets', `insert into auth.users values ('${RY}');
+    ${as(RY)} insert into profiles(id, username, time_zone) values ('${RY}', 'rynyc', 'America/New_York'); reset role;
+    ${solo('ry-1', 5, RY, { start: ryStarts['ry-1'] })}
+    ${solo('ry-2', 22, RY, { start: ryStarts['ry-2'], bottoms: [0.15, 0.3] })}
+    ${solo('ry-3', 30, RY, { start: ryStarts['ry-3'] })}
+    ${solo('ry-4', 12, RY, { start: ryStarts['ry-4'], extra: { timeZone: 'Asia/Tokyo' } })}
+    ${solo('ry-5', 51, RY, { start: ryStarts['ry-5'] })}`],
+  ['year vs lifetime: the year chart, Lifetime and the day totals add up to the same reps', `${as(RY)}
+    select public.my_rep_totals('year') as t, (public.my_progress()->>'lifetimeReps')::int as lifetime,
+      (select coalesce(sum(counted_reps), 0)::int from daily_totals where user_id = '${RY}') as all_days,
+      (select coalesce(sum(counted_reps), 0)::int from daily_totals where user_id = '${RY}'
+         and local_date < date_trunc('year', (now() at time zone 'America/New_York'))::date) as earlier_years,
+      (select coalesce(sum(good_or_better_reps), 0)::int from set_metrics where user_id = '${RY}') as metrics_total; reset role;`],
+);
+checks['year vs lifetime: the year chart, Lifetime and the day totals add up to the same reps'] = (r) => {
+  const row = r[0][0];
+  const t = typeof row.t === 'string' ? JSON.parse(row.t) : row.t;
+  ok(Number(row.lifetime) === Number(row.metrics_total), `lifetime ${row.lifetime} vs counted reps ${row.metrics_total}`);
+  ok(Number(row.all_days) === Number(row.lifetime), `day totals ${row.all_days} vs lifetime ${row.lifetime}`);
+  ok(Number(t.total) + Number(row.earlier_years) === Number(row.lifetime), `year ${t.total} + earlier ${row.earlier_years} vs lifetime ${row.lifetime}`);
+  ok(t.buckets.reduce((n, b) => n + b.reps, 0) === Number(t.total), 'year buckets add up to the year total');
+  ok(Number(row.lifetime) < 5 + 22 + 30 + 12 + 51, 'the shallow reps in ry-2 are not counted: ' + row.lifetime);
+};
+// PR A: Today / You numbers and the celebration come from my_progress_v2 / my_set_celebration.
+// Sets that have not uploaded yet arrive as p_pending, so most scenarios build their history from
+// pending sets with exact timestamps instead of waiting for real days to pass.
+const U1 = 'fa57c0d1-0000-4000-8000-000000000001'; // UTC, custom goal 10 since 6 days ago
+const U2 = 'fa57c0d2-0000-4000-8000-000000000002'; // Tokyo, no goal
+const U3 = 'fa57c0d3-0000-4000-8000-000000000003'; // UTC, no goal, history comes from pending sets
+const U4 = 'fa57c0d4-0000-4000-8000-000000000004'; // UTC, First 20 since 40 days ago, after a custom goal
+const U5 = 'fa57c0d5-0000-4000-8000-000000000005'; // UTC, First 20 started today
+const U6 = '66666666-6666-4666-8666-666666666666'; // UTC, one stored set
+const U8 = '68686868-6868-4686-8686-686868686868'; // UTC, no goal, six stored sets, 1,020 reps in all
+const U7 = '67676767-6767-4676-8676-676767676767'; // UTC, custom goal 10 since 6 days ago, no stored sets
+const noonUtc = (daysAgo) => `((date_trunc('day', now() at time zone 'UTC') - interval '${daysAgo} days' + interval '12 hours') at time zone 'UTC')`;
+const monthNoonUtc = (monthsAgo, day) => `((date_trunc('month', now() at time zone 'UTC') - interval '${monthsAgo} months' + interval '${day - 1} days' + interval '12 hours') at time zone 'UTC')`;
+const justNow = `(now() - interval '1 minute')`;
+const ms = (ts) => `(extract(epoch from ${ts}) * 1000)::bigint`;
+const pend = (rows) =>
+  `jsonb_build_array(${rows
+    .map((r) => `jsonb_build_object('clientSetId','${r.id}','startedAt',${ms(r.at)},'countedReps',${r.reps}${r.tz ? `,'timeZone','${r.tz}'` : ''})`)
+    .join(',')})`;
+const call = (u, sql) => `${as(u)} ${sql} reset role;`;
+const v2 = (u, rows, alias = 'doc') => call(u, `select my_progress_v2(${rows ? pend(rows) : `'[]'::jsonb`}) as ${alias};`);
+const docIn = (r, alias = 'doc') => {
+  const raw = rs(r, alias)[0][alias];
+  return typeof raw === 'string' ? JSON.parse(raw) : raw;
+};
+const canon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort()) : x));
+const celebrationOf = (r) => {
+  const raw = rs(r, 'celebration')[0].celebration;
+  return typeof raw === 'string' ? JSON.parse(raw) : raw;
+};
+const celebrate = (u, id, rows) => call(u, `select my_set_celebration('${id}', ${pend(rows)}) as celebration;`);
+const startOn = (u, daysAgo) => `update goal_enrollments set started_on = (now() at time zone 'UTC')::date - ${daysAgo} where user_id='${u}' and ended_on is null;`;
+const paMonday = (isoDate) => {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d;
+};
+const paAddDays = (d, n) => new Date(d.getTime() + n * 86400000).toISOString().slice(0, 10);
+
+steps.push(
+  ['pa: setup users', `insert into auth.users values ('${U1}'),('${U2}'),('${U3}'),('${U4}'),('${U5}'),('${U6}'),('${U7}'),('${U8}');
+    ${as(U1)} insert into profiles(id, username, time_zone) values ('${U1}', 'pa_one', 'UTC'); select enroll_goal('{"customDailyReps":10}'); reset role;
+    ${as(U2)} insert into profiles(id, username, time_zone) values ('${U2}', 'pa_two', 'Asia/Tokyo'); reset role;
+    ${as(U3)} insert into profiles(id, username, time_zone) values ('${U3}', 'pa_three', 'UTC'); reset role;
+    ${as(U4)} insert into profiles(id, username, time_zone) values ('${U4}', 'pa_four', 'UTC'); select enroll_goal('{"customDailyReps":20}'); reset role;
+    ${as(U5)} insert into profiles(id, username, time_zone) values ('${U5}', 'pa_five', 'UTC'); select enroll_goal('{"programId":"first_20"}'); reset role;
+    ${as(U6)} insert into profiles(id, username, time_zone) values ('${U6}', 'pa_six', 'UTC'); reset role;
+    ${as(U7)} insert into profiles(id, username, time_zone) values ('${U7}', 'pa_seven', 'UTC'); select enroll_goal('{"customDailyReps":10}'); reset role;
+    ${as(U8)} insert into profiles(id, username, time_zone) values ('${U8}', 'pa_eight', 'UTC'); reset role;
+    ${startOn(U1, 6)} ${startOn(U7, 6)}
+    update goal_enrollments set started_on = (now() at time zone 'UTC')::date - 60 where user_id='${U4}';
+    ${as(U4)} select enroll_goal('{"programId":"first_20"}'); reset role;
+    update goal_enrollments set ended_on = (now() at time zone 'UTC')::date - 40 where user_id='${U4}' and program_id is null;
+    update goal_enrollments set started_on = (now() at time zone 'UTC')::date - 40 where user_id='${U4}' and program_id = 'first_20';`],
+  ['pa: anon cannot call my_progress_v2 (expect ERR)', `set role anon; select my_progress_v2('[]'::jsonb); reset role;`],
+  ['pa: anon cannot call my_set_celebration (expect ERR)', `set role anon; select my_set_celebration('x', '[]'::jsonb); reset role;`],
+  ['pa: an account with no username cannot call my_progress_v2 (expect ERR)', `insert into auth.users values ('68686868-6868-4686-8686-686868686868'); ${as('68686868-6868-4686-8686-686868686868')} select my_progress_v2('[]'::jsonb); reset role;`],
+  ['pa: more than 200 pending sets is refused (expect ERR)', call(U3, `select my_progress_v2((select jsonb_agg(jsonb_build_object('clientSetId', 'bulk-' || g, 'startedAt', 1767225600000, 'countedReps', 1)) from generate_series(1, 201) g));`)],
+
+  // The old RPC and the new one agree when nothing is pending, so builds that already shipped stay right.
+  ['pa: setup stored sets for U1', `${as(U1)} select submit_set(${q(rec('pa1-a', 12, 1500, [0.15], { start: Date.now() - 2 * 86400000 }))}) is not null; select submit_set(${q(rec('pa1-b', 14, 1500, [0.15], { start: Date.now() - 86400000 }))}) is not null; reset role;`],
+  ['pa: my_progress and my_progress_v2 agree on the shared numbers when nothing is pending', `${as(U1)} select my_progress() as old_doc, my_progress_v2() as new_doc; reset role;`],
+  ['pa: my_progress still carries the chart and set lists older builds read', `${as(U1)} select my_progress() as old_doc, my_progress_v2() as new_doc; reset role;`],
+
+  // Pending sets are folded in and nothing is written.
+  ['pa: a pending set adds to today and the set counts, not to lifetime', v2(U1, [{ id: 'pend-1', at: justNow, reps: 7 }])],
+  ['pa: pending sets that are not valid are ignored', call(U1, `select my_progress_v2(jsonb_build_array(
+      jsonb_build_object('clientSetId','bad-neg','startedAt',${ms(justNow)},'countedReps',-3),
+      jsonb_build_object('clientSetId','bad-frac','startedAt',${ms(justNow)},'countedReps',2.5),
+      jsonb_build_object('clientSetId','bad-text','startedAt',${ms(justNow)},'countedReps','9'),
+      jsonb_build_object('startedAt',${ms(justNow)},'countedReps',4),
+      jsonb_build_object('clientSetId','bad-time','startedAt','soon','countedReps',4),
+      jsonb_build_object('clientSetId','bad-huge','startedAt',${ms(justNow)},'countedReps',100001),
+      to_jsonb('not an object'::text),
+      jsonb_build_object('clientSetId','good-1','startedAt',${ms(justNow)},'countedReps',3),
+      jsonb_build_object('clientSetId','good-1','startedAt',${ms(justNow)},'countedReps',99)
+    )) as doc;`)],
+  ['pa: a pending set the server already stores is not counted twice', v2(U1, [{ id: 'pa1-a', at: justNow, reps: 50 }])],
+  ['pa: a pending set the user deleted is ignored', `${as(U1)} select delete_set('pa-deleted'); select my_progress_v2(${pend([{ id: 'pa-deleted', at: justNow, reps: 25 }])}) as doc; reset role;`],
+  ['pa: asking with pending sets writes nothing', `select count(*)::int as sets, (select count(*)::int from deleted_sets where user_id='${U1}') as tombstones from sets where user_id='${U1}';`],
+  ['pa: an unknown time zone on a pending set falls back to the profile zone', v2(U2, [{ id: 'tz-bad', at: justNow, reps: 5, tz: 'Not/AZone' }])],
+
+  // Streaks.
+  ['pa: a pending set today extends the streak and sets goalMet', call(U1, `
+      select my_progress_v2() as before_doc;
+      select my_progress_v2(${pend([{ id: 'streak-today', at: justNow, reps: 10 }])}) as doc;`)],
+  ['pa: a missed day breaks the streak and the next day starts again', call(U1, `
+      select my_progress_v2(${pend([
+        { id: 'gap-5', at: noonUtc(5), reps: 10 },
+        { id: 'gap-4', at: noonUtc(4), reps: 10 },
+        { id: 'gap-2', at: noonUtc(2), reps: 10 },
+        { id: 'gap-1', at: noonUtc(1), reps: 10 },
+      ])}) as doc;`)],
+
+  // Late sets.
+  ['pa: a pending set older than the backfill window counts in records but not in the streak or lifetime', call(U1, `
+      select my_progress_v2(${pend([{ id: 'late-old', at: noonUtc(70), reps: 40 }, { id: 'late-ok', at: noonUtc(3), reps: 10 }])}) as doc;
+      select my_progress_v2(${pend([{ id: 'late-old', at: noonUtc(70), reps: 40 }])}) as late_only;`)],
+  ['pa: a pending set dated in the future counts today but not in the streak or lifetime', call(U1, `select my_progress_v2(${pend([{ id: 'future-1', at: `least(now() + interval '3 hours', date_trunc('day', now()) + interval '1 day' - interval '1 second')`, reps: 10 }])}) as doc;`)],
+
+  // Time zones.
+  ['pa: each pending set lands on its own local date', call(U2, `
+      select my_progress_v2(${pend([{ id: 'zone-la', at: justNow, reps: 5, tz: 'America/Los_Angeles' }])}) as la_doc;
+      select my_progress_v2(${pend([{ id: 'zone-home', at: justNow, reps: 5 }])}) as home_doc;
+      select ((${justNow}) at time zone 'America/Los_Angeles')::date::text as la_date, ((${justNow}) at time zone 'Asia/Tokyo')::date::text as tokyo_date;`)],
+
+  // Milestones.
+  ['pa: pending reps never move the next milestone or the badges', call(U3, `
+      select my_progress_v2() as empty_doc;
+      select my_progress_v2(${pend([{ id: 'ms-1', at: noonUtc(3), reps: 600 }, { id: 'ms-2', at: noonUtc(2), reps: 600 }])}) as mid_doc;
+      select my_progress_v2(${pend([{ id: 'ms-3', at: noonUtc(2), reps: 100000 }])}) as top_doc;`)],
+  ['pa: setup six stored sets (1,020 reps) for U8', `${as(U8)} ${[6, 5, 4, 3, 2, 1].map((d) => `select submit_set(${q(rec(`pa8-${7 - d}`, 170, 1500, [0.15], { start: Date.now() - d * 86400000 }))}) is not null;`).join(' ')} reset role;`],
+  ['pa: stored reps decide the milestone, pending reps do not move it', call(U8, `
+      select my_progress_v2() as stored_doc;
+      select my_progress_v2(${pend([{ id: 'ms-p', at: justNow, reps: 9000 }])}) as with_pending_doc;`)],
+  // Lifetime is the chart's number: stored sets only, whatever is waiting to upload.
+  ['pa: lifetime equals the chart total, with and without pending sets', call(U1, `
+      select (my_rep_totals('year')->>'total')::int as year_total,
+             coalesce((select sum(counted_reps) from public.daily_totals where local_date < date_trunc('year', (now() at time zone 'UTC'))::date), 0)::int as earlier,
+             (my_progress()->>'lifetimeReps')::int as legacy,
+             (my_progress_v2()->>'lifetimeReps')::int as plain,
+             (my_progress_v2(${pend([{ id: 'eq-1', at: justNow, reps: 500 }, { id: 'eq-2', at: noonUtc(3), reps: 40 }])})->>'lifetimeReps')::int as pending,
+             (my_progress_v2(${pend([{ id: 'eq-1', at: justNow, reps: 500 }])})->>'todayReps')::int as today_with_pending;`)],
+
+  // Week strip.
+  ['pa: the week strip shows reps, goals for days to come, and how each day stands', call(U1, `
+      select my_progress_v2(${pend([
+        { id: 'wk-today', at: justNow, reps: 4 },
+      ])}) as partial_doc;
+      select my_progress_v2(${pend([{ id: 'wk-done', at: justNow, reps: 10 }])}) as done_doc;`)],
+  ['pa: the week strip marks the rest day of a program', v2(U4)],
+  ['pa: goal_on agrees with goal_for_date on every day the view covers', `select set_config('request.jwt.claim.sub','${U4}',false);
+      select count(*)::int as days,
+             count(*) filter (where not exists (select 1 from private.goal_on(g.local_date) t where t.target_reps = g.target_reps and t.rest = g.rest))::int as mismatches
+        from goal_for_date g where g.user_id = '${U4}';
+      select set_config('request.jwt.claim.sub','',false);`],
+
+  // Recent sets.
+  ['pa: recent sets are the three newest, and exactly the record set is marked best', call(U3, `
+      select my_progress_v2(${pend([
+        { id: 'rc-old', at: noonUtc(9), reps: 30 },
+        { id: 'rc-a', at: noonUtc(3), reps: 12 },
+        { id: 'rc-b', at: noonUtc(2), reps: 12 },
+        { id: 'rc-new', at: justNow, reps: 8 },
+      ])}) as doc;
+      select my_progress_v2(${pend([
+        { id: 'rc-a', at: noonUtc(3), reps: 12 },
+        { id: 'rc-b', at: noonUtc(2), reps: 12 },
+        { id: 'rc-new', at: justNow, reps: 8 },
+      ])}) as tie_doc;`)],
+
+  // Celebration.
+  ['pa: celebration: a missing set earns nothing', celebrate(U3, 'nope', [{ id: 'c-x', at: justNow, reps: 5 }])],
+  ['pa: celebration: the first set', celebrate(U3, 'c-first', [{ id: 'c-first', at: justNow, reps: 5 }])],
+  ['pa: celebration: a first set with no reps earns nothing', celebrate(U3, 'c-zero', [{ id: 'c-zero', at: justNow, reps: 0 }])],
+  ['pa: celebration: a stored set that crossed 1,000 beats a new best set', celebrate(U8, 'pa8-6', [])],
+  ['pa: celebration: a pending set cannot be a milestone', celebrate(U8, 'c-pend', [{ id: 'c-pend', at: justNow, reps: 9000 }])],
+  ['pa: celebration: a longer set is a new best set', celebrate(U3, 'c-best', [{ id: 'c-b1', at: noonUtc(3), reps: 10 }, { id: 'c-best', at: justNow, reps: 14 }])],
+  ['pa: celebration: a set that adds up to a best day', celebrate(U3, 'c-day', [{ id: 'c-d0', at: noonUtc(3), reps: 20 }, { id: 'c-d1', at: noonUtc(1), reps: 15 }, { id: 'c-day', at: `(${noonUtc(1)} + interval '1 hour')`, reps: 15 }])],
+  ['pa: celebration: a set that adds up to a best week', celebrate(U3, 'c-week', [
+    // A big month far back keeps month totals from being the record, so the week is.
+    { id: 'big-1', at: monthNoonUtc(9, 1), reps: 10 }, { id: 'big-2', at: monthNoonUtc(9, 8), reps: 10 }, { id: 'big-3', at: monthNoonUtc(9, 15), reps: 10 }, { id: 'big-4', at: monthNoonUtc(9, 22), reps: 10 }, { id: 'big-5', at: monthNoonUtc(9, 28), reps: 10 },
+    { id: 'w2-1', at: noonUtc(120), reps: 10 }, { id: 'w2-2', at: noonUtc(119), reps: 10 }, { id: 'w2-3', at: noonUtc(118), reps: 10 },
+    { id: 'w1-1', at: noonUtc(63), reps: 10 }, { id: 'w1-2', at: noonUtc(62), reps: 10 }, { id: 'w1-3', at: noonUtc(61), reps: 10 }, { id: 'c-week', at: noonUtc(60), reps: 10 },
+  ])],
+  ['pa: celebration: a set that adds up to a best month', celebrate(U3, 'c-month', [
+    { id: 'm2-1', at: monthNoonUtc(3, 1), reps: 10 }, { id: 'm2-2', at: monthNoonUtc(3, 10), reps: 10 }, { id: 'm2-3', at: monthNoonUtc(3, 19), reps: 10 },
+    { id: 'm1-1', at: monthNoonUtc(2, 1), reps: 10 }, { id: 'm1-2', at: monthNoonUtc(2, 10), reps: 10 }, { id: 'm1-3', at: monthNoonUtc(2, 19), reps: 10 }, { id: 'c-month', at: monthNoonUtc(2, 28), reps: 10 },
+  ])],
+  ['pa: celebration: a set that adds a day to the longest streak', call(U7, `select my_set_celebration('c-streak', ${pend([
+    { id: 's4', at: noonUtc(4), reps: 10 }, { id: 's3', at: noonUtc(3), reps: 10 }, { id: 's2', at: noonUtc(2), reps: 10 }, { id: 'c-streak', at: noonUtc(1), reps: 10 },
+  ])}) as celebration;`)],
+  ['pa: celebration: finishing today goal on a set that breaks no record', celebrate(U7, 'c-goal', [{ id: 'g-old', at: noonUtc(100), reps: 200 }, { id: 'g-6', at: noonUtc(6), reps: 10 }, { id: 'g-5', at: noonUtc(5), reps: 10 }, { id: 'g-4', at: noonUtc(4), reps: 10 }, { id: 'g-a', at: `(${justNow} - interval '2 minutes')`, reps: 4 }, { id: 'c-goal', at: justNow, reps: 6 }])],
+  ['pa: celebration: a set that reaches the program marker without finishing the goal', celebrate(U5, 'c-marker', [{ id: 'k-old', at: noonUtc(100), reps: 200 }, { id: 'c-marker', at: justNow, reps: 5 }])],
+  ['pa: celebration: a small set after a bigger day earns nothing', celebrate(U3, 'c-none', [{ id: 'n-old', at: noonUtc(5), reps: 30 }, { id: 'c-none', at: justNow, reps: 5 }])],
+  ['pa: celebration: a set the server already stores', `${as(U6)} select submit_set(${q(rec('pa6-set', 12, 1500, [0.15]))}) is not null; select my_set_celebration('pa6-set', '[]'::jsonb) as celebration; reset role;`],
+);
+
+Object.assign(checks, {
+  'pa: my_progress and my_progress_v2 agree on the shared numbers when nothing is pending': (r) => {
+    const o = docIn(r, 'old_doc'), n = docIn(r, 'new_doc');
+    ok(o.lifetimeReps === 26 && n.lifetimeReps === 26, JSON.stringify([o.lifetimeReps, n.lifetimeReps]));
+    for (const key of ['today', 'timeZone', 'todayReps', 'target', 'rest', 'goalMet', 'usual', 'delta', 'currentStreak', 'longestStreak', 'lifetimeReps', 'badges', 'records', 'program', 'enrollments']) {
+      ok(JSON.stringify(o[key]) === JSON.stringify(n[key]), `${key} differs: ${JSON.stringify(o[key])} vs ${JSON.stringify(n[key])}`);
+    }
+    ok(n.setCount === 2, JSON.stringify(n.setCount));
+  },
+  'pa: my_progress still carries the chart and set lists older builds read': (r) => {
+    const o = docIn(r, 'old_doc'), n = docIn(r, 'new_doc');
+    ok(o.charts.day.length === 14 && o.charts.week.length === 12 && o.charts.month.length === 12, 'old charts are missing');
+    ok(o.sets.length === 2 && o.sets.every((s) => typeof s.clientSetId === 'string' && s.countedReps === 12 || s.countedReps === 14), JSON.stringify(o.sets));
+    ok(!('charts' in n) && !('sets' in n), 'the new document should not carry the chart or the full set list');
+  },
+  'pa: a pending set adds to today and the set counts, not to lifetime': (r) => {
+    const d = docIn(r);
+    ok(d.lifetimeReps === 26 && d.setCount === 3, JSON.stringify([d.lifetimeReps, d.setCount]));
+    ok(d.todayReps === 7 && d.todaySetCount === 1, JSON.stringify([d.todayReps, d.todaySetCount]));
+    ok(d.recentSets[0].clientSetId === 'pend-1' && d.recentSets[0].reps === 7, JSON.stringify(d.recentSets));
+    ok(!('pend-1' in d.setCounts) && d.setCounts['pa1-a'] === 12, JSON.stringify(d.setCounts));
+  },
+  'pa: pending sets that are not valid are ignored': (r) => {
+    const d = docIn(r);
+    ok(d.lifetimeReps === 26 && d.setCount === 3, JSON.stringify([d.lifetimeReps, d.setCount]));
+    ok(d.todayReps === 3, JSON.stringify(d.todayReps));
+  },
+  'pa: a pending set the server already stores is not counted twice': (r) => {
+    const d = docIn(r);
+    ok(d.lifetimeReps === 26 && d.setCount === 2, JSON.stringify([d.lifetimeReps, d.setCount]));
+  },
+  'pa: a pending set the user deleted is ignored': (r) => {
+    const d = docIn(r);
+    ok(d.lifetimeReps === 26 && d.setCount === 2, JSON.stringify([d.lifetimeReps, d.setCount]));
+  },
+  'pa: asking with pending sets writes nothing': (r) => ok(r[0][0].sets === 2 && r[0][0].tombstones === 1, JSON.stringify(r)),
+  'pa: an unknown time zone on a pending set falls back to the profile zone': (r) => {
+    const d = docIn(r);
+    ok(d.timeZone === 'Asia/Tokyo' && d.todayReps === 5 && d.records.bestSet.date === d.today, JSON.stringify(d));
+  },
+  'pa: a pending set today extends the streak and sets goalMet': (r) => {
+    const b = docIn(r, 'before_doc'), d = docIn(r);
+    // Two stored sets of 12 and 14 on the last two days meet the 10-a-day goal both days.
+    ok(b.currentStreak === 2 && b.goalMet === false && b.todayReps === 0, JSON.stringify(b));
+    ok(d.currentStreak === 3 && d.longestStreak === 3 && d.goalMet === true && d.todayReps === 10, JSON.stringify(d));
+  },
+  'pa: a missed day breaks the streak and the next day starts again': (r) => {
+    const d = docIn(r);
+    // Stored sets already cover days 2 and 1 ago (12 and 14), so the pending 2 and 1 days ago add to them.
+    // Day 3 has nothing, which breaks the run: days 5-4 make 2, then days 2-1 make a current run of 2.
+    ok(d.currentStreak === 2 && d.longestStreak === 2, JSON.stringify([d.currentStreak, d.longestStreak]));
+  },
+  'pa: a pending set older than the backfill window counts in records but not in the streak or lifetime': (r) => {
+    const d = docIn(r), l = docIn(r, 'late_only');
+    ok(d.lifetimeReps === 26 && d.lateSetIds.length === 1 && d.lateSetIds[0] === 'late-old', JSON.stringify([d.lifetimeReps, d.lateSetIds]));
+    ok(l.lifetimeReps === 26 && l.longestStreak === 2 && l.records.bestSet.reps === 40, JSON.stringify([l.lifetimeReps, l.longestStreak, l.records.bestSet]));
+  },
+  'pa: a pending set dated in the future counts today but not in the streak or lifetime': (r) => {
+    const d = docIn(r);
+    ok(d.lifetimeReps === 26 && d.lateSetIds.includes('future-1') && d.todayReps === 10 && d.currentStreak === 2, JSON.stringify(d));
+  },
+  'pa: each pending set lands on its own local date': (r) => {
+    const la = docIn(r, 'la_doc'), home = docIn(r, 'home_doc');
+    const dates = rs(r, 'la_date')[0];
+    ok(la.records.bestSet.date === dates.la_date, JSON.stringify([la.records.bestSet, dates]));
+    ok(home.records.bestSet.date === dates.tokyo_date && home.today === dates.tokyo_date, JSON.stringify([home.records.bestSet, dates]));
+    ok(la.newestSetAway === true && home.newestSetAway === false, JSON.stringify([la.newestSetAway, home.newestSetAway]));
+  },
+  'pa: stored reps decide the milestone, pending reps do not move it': (r) => {
+    const a = docIn(r, 'stored_doc'), b = docIn(r, 'with_pending_doc');
+    ok(a.lifetimeReps === 1020 && a.badges[0].earnedOn !== null && canon(a.nextMilestone) === canon({ current: 1020, target: 10000, earnedAny: true }), JSON.stringify([a.lifetimeReps, a.nextMilestone]));
+    ok(canon([b.lifetimeReps, b.badges, b.nextMilestone]) === canon([a.lifetimeReps, a.badges, a.nextMilestone]), JSON.stringify([b.lifetimeReps, b.nextMilestone]));
+    ok(b.todayReps === a.todayReps + 9000, JSON.stringify([a.todayReps, b.todayReps]));
+  },
+  'pa: lifetime equals the chart total, with and without pending sets': (r) => {
+    const t = rs(r, 'year_total')[0];
+    const sum = Number(t.year_total) + Number(t.earlier);
+    ok(sum === 26 && Number(t.legacy) === sum && Number(t.plain) === sum && Number(t.pending) === sum, JSON.stringify(t));
+    ok(Number(t.today_with_pending) >= 500, JSON.stringify(t));
+  },
+  'pa: pending reps never move the next milestone or the badges': (r) => {
+    const e = docIn(r, 'empty_doc'), m = docIn(r, 'mid_doc'), t = docIn(r, 'top_doc');
+    ok(e.nextTarget === null && e.newestSetAway === false, JSON.stringify([e.nextTarget, e.newestSetAway]));
+    ok(canon(e.nextMilestone) === canon({ current: 0, target: 1000, earnedAny: false }), JSON.stringify(e.nextMilestone));
+    // U3 has no stored sets, so 1,200 or 100,000 reps waiting to upload move nothing.
+    ok(m.lifetimeReps === 0 && canon(m.nextMilestone) === canon({ current: 0, target: 1000, earnedAny: false }), JSON.stringify(m.nextMilestone));
+    ok(m.badges.every((x) => x.earnedOn === null) && m.badges[0].remaining === 1000, JSON.stringify(m.badges));
+    ok(t.lifetimeReps === 0 && t.badges.every((x) => x.earnedOn === null) && t.records.bestSet.reps === 100000, JSON.stringify([t.lifetimeReps, t.records.bestSet]));
+  },
+  'pa: the week strip shows reps, goals for days to come, and how each day stands': (r) => {
+    const p = docIn(r, 'partial_doc'), d = docIn(r, 'done_doc');
+    const monday = paMonday(p.today);
+    ok(p.nextTarget === 10, JSON.stringify(p.nextTarget));
+    ok(p.weekStrip.length === 7, JSON.stringify(p.weekStrip));
+    p.weekStrip.forEach((day, i) => {
+      const date = paAddDays(monday, i);
+      ok(isoDate(day.date) === date, `day ${i}: ${day.date} vs ${date}`);
+      ok(day.isToday === (date === p.today), `isToday on ${date}`);
+      const started = date >= paAddDays(new Date(`${p.today}T00:00:00Z`), -6);
+      ok(day.target === (started ? 10 : null), `target on ${date}: ${JSON.stringify(day)}`);
+      if (date === p.today) ok(day.reps === 4 && day.state === 'partial', JSON.stringify(day));
+      else if (date > p.today) ok(day.state === 'empty' && day.reps === 0, JSON.stringify(day));
+    });
+    const doneToday = d.weekStrip.find((x) => x.isToday);
+    ok(doneToday.state === 'done' && doneToday.reps === 10, JSON.stringify(doneToday));
+    // Stored sets of 12 and 14 were on the last two days: those days are done when they fall in this week.
+    for (const [back, reps] of [[1, 14], [2, 12]]) {
+      const date = paAddDays(new Date(`${p.today}T00:00:00Z`), -back);
+      const day = d.weekStrip.find((x) => isoDate(x.date) === date);
+      if (day) ok(day.state === 'done' && day.reps === reps, JSON.stringify(day));
+    }
+  },
+  'pa: the week strip marks the rest day of a program': (r) => {
+    const d = docIn(r, 'doc');
+    const sunday = d.weekStrip[6];
+    ok(sunday.state === 'rest' && sunday.target === 0 && d.nextTarget === 25, JSON.stringify([sunday, d.nextTarget]));
+    ok(d.weekStrip.slice(0, 6).every((x) => x.target === 25), JSON.stringify(d.weekStrip));
+  },
+  'pa: goal_on agrees with goal_for_date on every day the view covers': (r) => {
+    const row = rs(r, 'days')[0];
+    ok(row.days > 40 && row.mismatches === 0, JSON.stringify(row));
+  },
+  'pa: recent sets are the three newest, and exactly the record set is marked best': (r) => {
+    const d = docIn(r), t = docIn(r, 'tie_doc');
+    ok(d.recentSets.map((x) => x.clientSetId).join() === 'rc-new,rc-b,rc-a', JSON.stringify(d.recentSets));
+    ok(d.recentSets.every((x) => x.isBest === false) && d.records.bestSet.reps === 30, JSON.stringify(d.recentSets));
+    // With no 30 left, 12 is the best: the tie goes to the earlier date, so only rc-a is marked.
+    ok(t.recentSets.map((x) => `${x.clientSetId}:${x.isBest}`).join() === 'rc-new:false,rc-b:false,rc-a:true', JSON.stringify(t.recentSets));
+  },
+  'pa: celebration: a missing set earns nothing': (r) => ok(celebrationOf(r) === null, JSON.stringify(r)),
+  'pa: celebration: the first set': (r) => ok(canon(celebrationOf(r)) === canon({ kind: 'first_set' }), JSON.stringify(celebrationOf(r))),
+  'pa: celebration: a first set with no reps earns nothing': (r) => ok(celebrationOf(r) === null, JSON.stringify(celebrationOf(r))),
+  'pa: celebration: a stored set that crossed 1,000 beats a new best set': (r) => ok(canon(celebrationOf(r)) === canon({ kind: 'milestone', value: 1000 }), JSON.stringify(celebrationOf(r))),
+  'pa: celebration: a pending set cannot be a milestone': (r) => ok(celebrationOf(r)?.kind === 'best_set' && celebrationOf(r).value === 9000, JSON.stringify(celebrationOf(r))),
+  'pa: celebration: a longer set is a new best set': (r) => ok(canon(celebrationOf(r)) === canon({ kind: 'best_set', value: 14 }), JSON.stringify(celebrationOf(r))),
+  'pa: celebration: a set that adds up to a best day': (r) => ok(canon(celebrationOf(r)) === canon({ kind: 'best_day', value: 30 }), JSON.stringify(celebrationOf(r))),
+  'pa: celebration: a set that adds up to a best week': (r) => ok(canon(celebrationOf(r)) === canon({ kind: 'best_week', value: 40 }), JSON.stringify(celebrationOf(r))),
+  'pa: celebration: a set that adds up to a best month': (r) => ok(canon(celebrationOf(r)) === canon({ kind: 'best_month', value: 40 }), JSON.stringify(celebrationOf(r))),
+  'pa: celebration: a set that adds a day to the longest streak': (r) => {
+    const c = celebrationOf(r);
+    ok(c.kind === 'longest_streak' && c.value === 4, JSON.stringify(c));
+  },
+  'pa: celebration: finishing today goal on a set that breaks no record': (r) => ok(canon(celebrationOf(r)) === canon({ kind: 'goal_met', value: 10 }), JSON.stringify(celebrationOf(r))),
+  'pa: celebration: a set that reaches the program marker without finishing the goal': (r) => ok(canon(celebrationOf(r)) === canon({ kind: 'set_marker', value: 5 }), JSON.stringify(celebrationOf(r))),
+  'pa: celebration: a small set after a bigger day earns nothing': (r) => ok(celebrationOf(r) === null, JSON.stringify(celebrationOf(r))),
+  'pa: celebration: a set the server already stores': (r) => ok(canon(celebrationOf(r)) === canon({ kind: 'first_set' }), JSON.stringify(celebrationOf(r))),
+});
+
+// #171 / RFC 0013: the outbox. submit_sets answers each set, never raises for a bad one, and stores why.
+const OA = 'd0b0a001-0000-4000-8000-000000000001', OB = 'd0b0a002-0000-4000-8000-000000000002', OC = 'd0b0a003-0000-4000-8000-000000000003';
+const OCH = 'd0b0a004-0000-4000-8000-000000000004', OCL = 'd0b0a005-0000-4000-8000-000000000005';
+const ob = (u, entries) => call(u, `select submit_sets(${q(entries)}) as res;`);
+const svc = (entries) => `select set_config('request.jwt.claim.sub','',false); set role service_role; select submit_sets(${q(entries)}) as res; reset role;`;
+const resOf = (r) => {
+  const raw = rs(r, 'res')[0].res;
+  return typeof raw === 'string' ? JSON.parse(raw) : raw;
+};
+const statuses = (r) => resOf(r).map((x) => `${x.id}:${x.status}${x.reasonCode ? `:${x.reasonCode}` : ''}`).join();
+const withQueue = (set, queuedAt, attempts) => ({ ...set, queuedAt, attempts });
+const longSet = () => ({ ...rec('ob-long', 3, 1500, [0.2]), endedAt: Date.now() + 3 * 3600_000 });
+steps.push(
+  ['outbox: setup users and a challenge only OA is in', `insert into auth.users values ('${OA}'),('${OB}'),('${OC}');
+    ${as(OA)} insert into profiles(id,username) values ('${OA}','outbox_a'); reset role;
+    ${as(OB)} insert into profiles(id,username) values ('${OB}','outbox_b'); reset role;
+    ${as(OC)} insert into profiles(id,username) values ('${OC}','outbox_c'); reset role;
+    insert into challenges(id,created_by,mode,kind,metric,invite_expires_at,ends_at) values ('${OCH}','${OA}','async','best_set','rep_count',now()+interval '1 day',now()+interval '1 day');
+    insert into challenges(id,created_by,mode,kind,metric,invite_expires_at,ends_at) values ('${OCL}','${OA}','async','best_set','rep_count',now()+interval '1 day',now()+interval '1 day');
+    select count(*)::int as n from profiles where id in ('${OA}','${OB}','${OC}');`],
+  ['outbox: a new set is accepted and keeps how long it waited and how many tries it took', `${as(OA)} select submit_sets(${q([withQueue(rec('ob-1', 5, 900, [0.2]), Date.now() - 120000, 3)])}) as res; reset role;
+    select s.queued_at is not null as stamped, s.upload_attempts, (s.received_at - s.queued_at) > interval '1 minute' as waited, (select count(*)::int from reps where set_id = s.id) as reps from sets s where s.user_id = '${OA}' and s.client_set_id = 'ob-1';`],
+  ['outbox: the same set sent again is a duplicate and adds nothing', `${as(OA)} select submit_sets(${q([withQueue(rec('ob-1', 5, 900, [0.2]), Date.now(), 9)])}) as res; reset role;
+    select count(*)::int as n, max(upload_attempts) as tries from sets where user_id = '${OA}' and client_set_id = 'ob-1';`],
+  ['outbox: one bad set does not undo the others', `${as(OA)} select submit_sets(${q([
+      longSet(),
+      rec('ob-2', 4, 900, [0.2]),
+      { ...rec('ob-empty', 1, 900, [0.2]), reps: [] },
+      { ...rec('ob-backwards', 3, 900, [0.2]), endedAt: 1000, startedAt: 2000 },
+      { ...rec('ob-garbage', 3, 900, [0.2]), startedAt: 'yesterday' },
+      { ...rec('ob-range', 3, 900, [0.2]), calibratedTopDistance: 9 },
+      { ...rec('ob-nodevice', 3, 900, [0.2]), deviceId: '99999999-9999-4999-8999-999999999999' },
+      { reps: [] },
+    ])}) as res; reset role;
+    select client_set_id, reason_code from set_rejections where user_id = '${OA}' order by client_set_id;
+    select client_set_id from sets where user_id = '${OA}' order by client_set_id;`],
+  ['outbox: a rejection stores the reason, the plain message and what the set looked like', `select reason_code, message, rep_count, app_version, started_at is not null as has_start from set_rejections where user_id = '${OA}' and client_set_id = 'ob-long';`],
+  ['outbox: refusing the same set again updates its row, not a second one', `${ob(OA, [longSet()])}
+    select count(*)::int as n from set_rejections where user_id = '${OA}' and client_set_id = 'ob-long';`],
+  ['outbox: a refused set that is later accepted loses its rejection', `${ob(OA, [rec('ob-long', 3, 900, [0.2])])}
+    select (select count(*)::int from set_rejections where user_id = '${OA}' and client_set_id = 'ob-long') as rejections,
+           (select count(*)::int from sets where user_id = '${OA}' and client_set_id = 'ob-long') as stored;`],
+  ['outbox: a set the person deleted answers deleted and is not stored again', `${as(OA)} select delete_set('ob-1'); select submit_sets(${q([rec('ob-1', 5, 900, [0.2])])}) as res; reset role;
+    select count(*)::int as n from sets where user_id = '${OA}' and client_set_id = 'ob-1';`],
+  ['outbox: an old build payload without queue data is accepted with no wait recorded', `${ob(OB, [rec('ob-old', 3, 900, [0.2])])}
+    select queued_at, upload_attempts from sets where user_id = '${OB}' and client_set_id = 'ob-old';`],
+  ['outbox: submit_set still works the old way for installed builds', `${as(OB)} select submit_set(${q(rec('ob-legacy', 3, 900, [0.2]))}) is not null as stored; reset role;`],
+  ['outbox: a challenge attempt through the service role is accepted, with no reps allowed', `${svc([{ ...rec('ob-ch-1', 5, 1400, [0.14]), challengeId: OCH, userId: OA }])}`],
+  ['outbox: a second attempt in a one-attempt challenge is rejected with its reason', `${svc([{ ...rec('ob-ch-2', 5, 1400, [0.14]), challengeId: OCH, userId: OA }])}
+    select reason_code, challenge_id = '${OCH}' as for_challenge from set_rejections where user_id = '${OA}' and client_set_id = 'ob-ch-2';`],
+  ['outbox: someone outside the challenge is rejected', `${svc([{ ...rec('ob-ch-3', 5, 1400, [0.14]), challengeId: OCH, userId: OC }])}`],
+  ['outbox: a closed challenge is rejected as closed', `update challenges set status = 'cancelled', finished_at = now() where id = '${OCL}';
+    ${svc([{ ...rec('ob-ch-4', 5, 1400, [0.14]), challengeId: OCL, userId: OA }])}`],
+  ['outbox: a challenge attempt sent straight to the database is refused with a reason', `${ob(OA, [{ ...rec('ob-ch-5', 5, 1400, [0.14]), challengeId: OCH }])}`],
+  ['outbox: a challenge attempt with no reps still uses the attempt', `${svc([{ ...rec('ob-ch-6', 1, 1400, [0.14]), reps: [], challengeId: OCH, userId: OB }])}`],
+  ['outbox: signed out cannot send (expect ERR)', `set role anon; select submit_sets(${q([rec('ob-anon', 3, 900, [0.2])])}); reset role;`],
+  ['outbox: no sign-in claim cannot send, and keeps the answer an error not a rejection (expect ERR)', `set role authenticated; select set_config('request.jwt.claim.sub','',false); select submit_sets(${q([rec('ob-nosub', 3, 900, [0.2])])}); reset role;`],
+  ['outbox: more than 20 sets in one call is refused (expect ERR)', `${as(OA)} select submit_sets(${q(Array.from({ length: 21 }, (_, i) => rec(`ob-many-${i}`, 2, 900, [0.2])))}); reset role;`],
+  ['outbox: a call that is not a list is refused (expect ERR)', `${as(OA)} select submit_sets('{"id":"x"}'::jsonb); reset role;`],
+  ['outbox: a person sees only their own rejections', `${as(OA)} select client_set_id, reason_code from my_set_rejections(); reset role;
+    ${as(OB)} select client_set_id as theirs from my_set_rejections(); select count(*)::int as direct from set_rejections; reset role;`],
+  ['outbox: a person cannot write a rejection or change its reason (expect ERR)', `${as(OB)} insert into set_rejections(user_id, client_set_id, reason_code, message) values ('${OB}', 'forged', 'other', 'x'); reset role;`],
+  ['outbox: the reason cannot be edited, only dismissed (expect ERR)', `${as(OA)} update set_rejections set reason_code = 'other' where user_id = '${OA}'; reset role;`],
+  ['outbox: someone else cannot dismiss a rejection', `${as(OB)} select dismiss_set_rejection('ob-range'); reset role;
+    select dismissed_at is null as still_shown from set_rejections where user_id = '${OA}' and client_set_id = 'ob-range';`],
+  ['outbox: dismissing hides it from the list but keeps the record, and dismissing twice is fine', `${as(OA)} select dismiss_set_rejection('ob-range'); select dismiss_set_rejection('ob-range'); select client_set_id from my_set_rejections() where client_set_id = 'ob-range'; reset role;
+    select dismissed_at is not null as kept_and_marked from set_rejections where user_id = '${OA}' and client_set_id = 'ob-range';`],
+  ['outbox: a refusal that happens again after dismissing shows up again', `${ob(OA, [{ ...rec('ob-range', 3, 900, [0.2]), calibratedTopDistance: 9 }])}
+    ${as(OA)} select count(*)::int as shown from my_set_rejections() where client_set_id = 'ob-range'; reset role;`],
+  ['outbox: dismissed rejections are purged after 90 days, not before', `update set_rejections set dismissed_at = now() - interval '91 days' where user_id = '${OA}' and client_set_id = 'ob-garbage';
+    update set_rejections set dismissed_at = now() - interval '89 days' where user_id = '${OA}' and client_set_id = 'ob-empty';
+    select private.purge_dismissed_set_rejections() as purged;
+    select client_set_id from set_rejections where user_id = '${OA}' and client_set_id in ('ob-garbage', 'ob-empty') order by 1;
+    select (select count(*)::int from set_rejections where user_id = '${OA}' and dismissed_at is null) as undismissed;`],
+  ['outbox: the owner sees upload health by day, app version and reason', `${ob(OC, [
+      { ...withQueue(rec('ob-h-1', 3, 900, [0.2]), Date.now() - 2 * 86400_000, 4), appVersion: 'health-test' },
+      { ...withQueue(rec('ob-h-2', 3, 900, [0.2]), Date.now() - 30 * 60_000, 1), appVersion: 'health-test' },
+      { ...rec('ob-h-3', 3, 900, [0.2]), endedAt: 1000, startedAt: 2000, appVersion: 'health-test' },
+    ])}
+    set role service_role;
+    select outcome, reason_code, sets, waited_under_1h, waited_longer, most_attempts from sync_health_daily where app_version = 'health-test' order by outcome, reason_code;
+    reset role;`],
+  ['outbox: a signed-in person cannot read upload health (expect ERR)', `${as(OA)} select * from sync_health_daily; reset role;`],
+);
+Object.assign(checks, {
+  'outbox: setup users and a challenge only OA is in': (r) => ok(r[r.length - 1][0].n === 3, JSON.stringify(r)),
+  'outbox: a new set is accepted and keeps how long it waited and how many tries it took': (r) => {
+    ok(statuses(r) === 'ob-1:accepted', statuses(r));
+    const row = rs(r, 'stamped')[0];
+    ok(row.stamped === true && row.upload_attempts === 3 && row.waited === true && row.reps === 5, JSON.stringify(row));
+  },
+  'outbox: the same set sent again is a duplicate and adds nothing': (r) => {
+    ok(statuses(r) === 'ob-1:duplicate', statuses(r));
+    const row = rs(r, 'tries')[0];
+    ok(row.n === 1 && row.tries === 3, JSON.stringify(row));
+  },
+  'outbox: one bad set does not undo the others': (r) => {
+    ok(statuses(r) === [
+      'ob-long:rejected:too_long', 'ob-2:accepted', 'ob-empty:rejected:no_reps', 'ob-backwards:rejected:bad_times',
+      'ob-garbage:rejected:bad_value', 'ob-range:rejected:bad_value', 'ob-nodevice:rejected:bad_value', ':rejected:bad_value',
+    ].join(), statuses(r));
+    const rej = r.find((x) => x[0] && 'reason_code' in x[0] && 'client_set_id' in x[0]).map((x) => `${x.client_set_id}:${x.reason_code}`).join();
+    ok(rej === 'ob-backwards:bad_times,ob-empty:no_reps,ob-garbage:bad_value,ob-long:too_long,ob-nodevice:bad_value,ob-range:bad_value', rej);
+    const stored = r.filter((x) => x[0] && 'client_set_id' in x[0] && !('reason_code' in x[0])).pop().map((x) => x.client_set_id).join();
+    ok(stored === 'ob-1,ob-2', stored);
+  },
+  'outbox: a rejection stores the reason, the plain message and what the set looked like': (r) => {
+    const row = rs(r, 'reason_code')[0];
+    ok(row.reason_code === 'too_long' && /longer than 2 hours/.test(row.message) && row.rep_count === 3 && row.app_version === '1.2.0' && row.has_start === true, JSON.stringify(row));
+  },
+  'outbox: refusing the same set again updates its row, not a second one': (r) => {
+    ok(statuses(r) === 'ob-long:rejected:too_long', statuses(r));
+    ok(rs(r, 'n')[0].n === 1, JSON.stringify(r));
+  },
+  'outbox: a refused set that is later accepted loses its rejection': (r) => {
+    ok(statuses(r) === 'ob-long:accepted', statuses(r));
+    const row = rs(r, 'rejections')[0];
+    ok(row.rejections === 0 && row.stored === 1, JSON.stringify(row));
+  },
+  'outbox: a set the person deleted answers deleted and is not stored again': (r) => {
+    ok(statuses(r) === 'ob-1:deleted', statuses(r));
+    ok(rs(r, 'n')[0].n === 0, JSON.stringify(r));
+  },
+  'outbox: an old build payload without queue data is accepted with no wait recorded': (r) => {
+    ok(statuses(r) === 'ob-old:accepted', statuses(r));
+    const row = rs(r, 'queued_at')[0];
+    ok(row.queued_at === null && row.upload_attempts === null, JSON.stringify(row));
+  },
+  'outbox: submit_set still works the old way for installed builds': (r) => ok(rs(r, 'stored')[0].stored === true, JSON.stringify(r)),
+  'outbox: a challenge attempt through the service role is accepted, with no reps allowed': (r) => ok(statuses(r) === 'ob-ch-1:accepted', statuses(r)),
+  'outbox: a second attempt in a one-attempt challenge is rejected with its reason': (r) => {
+    ok(statuses(r) === 'ob-ch-2:rejected:no_attempts_left', statuses(r));
+    const row = rs(r, 'for_challenge')[0];
+    ok(row.reason_code === 'no_attempts_left' && row.for_challenge === true, JSON.stringify(row));
+  },
+  'outbox: someone outside the challenge is rejected': (r) => ok(statuses(r) === 'ob-ch-3:rejected:not_in_challenge', statuses(r)),
+  'outbox: a closed challenge is rejected as closed': (r) => ok(statuses(r) === 'ob-ch-4:rejected:challenge_closed', statuses(r)),
+  'outbox: a challenge attempt sent straight to the database is refused with a reason': (r) => ok(statuses(r) === 'ob-ch-5:rejected:other', statuses(r)),
+  'outbox: a challenge attempt with no reps still uses the attempt': (r) => ok(statuses(r) === 'ob-ch-6:rejected:not_in_challenge', statuses(r)),
+  'outbox: a person sees only their own rejections': (r) => {
+    const mine = rs(r, 'reason_code').map((x) => x.client_set_id);
+    ok(mine.includes('ob-long') === false && mine.includes('ob-garbage') && mine.includes('ob-ch-2') && mine.includes('ob-ch-4'), JSON.stringify(mine));
+    ok(rs(r, 'theirs').map((x) => x.theirs).join() === 'ob-ch-6', JSON.stringify(r));
+    ok(rs(r, 'direct')[0].direct === 1, JSON.stringify(r));
+  },
+  'outbox: someone else cannot dismiss a rejection': (r) => ok(rs(r, 'still_shown')[0].still_shown === true, JSON.stringify(r)),
+  'outbox: dismissing hides it from the list but keeps the record, and dismissing twice is fine': (r) => {
+    ok(!r.some((x) => x[0] && x[0].client_set_id === 'ob-range'), JSON.stringify(r));
+    ok(rs(r, 'kept_and_marked')[0].kept_and_marked === true, JSON.stringify(r));
+  },
+  'outbox: a refusal that happens again after dismissing shows up again': (r) => ok(rs(r, 'shown')[0].shown === 1, JSON.stringify(r)),
+  'outbox: dismissed rejections are purged after 90 days, not before': (r) => {
+    ok(rs(r, 'purged')[0].purged === 1, JSON.stringify(r));
+    const left = r.find((x) => x[0] && 'client_set_id' in x[0]).map((x) => x.client_set_id).join();
+    ok(left === 'ob-empty', left);
+    ok(rs(r, 'undismissed')[0].undismissed >= 1, JSON.stringify(r));
+  },
+  'outbox: the owner sees upload health by day, app version and reason': (r) => {
+    ok(statuses(r) === 'ob-h-1:accepted,ob-h-2:accepted,ob-h-3:rejected:bad_times', statuses(r));
+    const rows = r.find((x) => x[0] && 'outcome' in x[0]).map((x) => `${x.outcome}:${x.reason_code}:${x.sets}:${x.waited_under_1h}:${x.waited_longer}:${x.most_attempts}`).join();
+    ok(rows === 'accepted:null:2:1:1:4,rejected:bad_times:1:0:0:0', rows);
+  },
+});

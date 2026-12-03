@@ -99,7 +99,11 @@ The EAS workflows in `.eas/workflows/` have **no push trigger**. They only run w
    `Closes #N` close automatically when this merge lands on `main`.
 4. Watch **Actions -> CI** (the merge commit's `checks`, then `ship` if the change is
    shippable) and **Actions -> EAS ship** on GitHub. If `checks` is red, nothing is
-   published and no build is started.
+   published and no build is started. If production does not yet have the four
+   `APPLE_*` Edge Function secrets for `apple-token`, set them on production with
+   Jack's OK (see [below](#sign-in-with-apple-secrets-on-production)). Staging
+   already has them. Until they are set, account deletion still works, but Apple
+   is not told to drop Sign in with Apple access.
    * OTA: TestFlight installs get it on the next launch and run it on the launch after.
    * Build: follow the link to the EAS workflow. Testers get it in TestFlight once Apple has
      processed it (about 10-30 min; the first build of a version for external testers needs
@@ -141,3 +145,83 @@ See CONTRIBUTING.md section 9 (`eas update:republish`, revert PRs).
   production profile and list store builds). Without it, ship warns and ships nothing,
   and the auto version bump cannot run.
 * EAS credentials (App Store Connect API key) for the upload, stored on EAS. Never commit a `.p8`.
+* Sign in with Apple revocation secrets for the `apple-token` Edge Function: staging
+  already has them; production is set at release (next section).
+* Report email secrets for the `report-alert` Edge Function (`RESEND_API_KEY`,
+  `REPORT_ALERT_EMAIL`): set per project, after the Resend account exists (see
+  [Report email alerts](#report-email-alerts)).
+
+## Sign in with Apple secrets on production
+
+The `apple-token` function reads four Edge Function secrets. Staging already has
+them. Set them on production **only at release, and only with Jack's OK**, using
+`supabase secrets set` from an env file (never committed) so the private key is
+never printed or pasted into chat.
+
+* `APPLE_TEAM_ID` — not a secret
+* `APPLE_SIWA_KEY_ID` — not a secret
+* `APPLE_CLIENT_ID` — the `.dev` bundle id on staging, `com.jackroseman.pushupcounter`
+  on production; not a secret
+* `APPLE_SIWA_PRIVATE_KEY` — the Sign in with Apple `.p8` contents; the only secret
+  of the four
+
+```bash
+# After Jack has said yes. Write a mode-600 env file (never commit it) and:
+supabase secrets set --env-file <that file> --yes
+```
+
+The key owner should keep a private backup, because Apple allows only one
+download. Never commit the key, print it, or put it in chat.
+
+Until these four are set, `apple-token` on production stores nothing and leaves
+the revocation queue alone.
+
+## Report email alerts
+
+When someone reports a person (#104), the `report-alert` Edge Function emails the
+reviewer through [Resend](https://resend.com). It reads two required secrets and one
+optional one. Set them per project with `supabase secrets set` from a mode-600 env file
+(never committed, never printed, never put in chat):
+
+* `RESEND_API_KEY` — a Resend API key with sending access. The only real secret.
+* `REPORT_ALERT_EMAIL` — the address that gets the alerts. Not in the repo or the app.
+* `REPORT_ALERT_FROM` — the sender, `Rep Royale <alerts@SITE-DOMAIN>`, where `SITE-DOMAIN` is the host in `src/config/site.json`. It is optional in the
+  code, but set it on every project that has the other two. Without it the function uses
+  Resend's test sender (`onboarding@resend.dev`), which can only deliver to the address the
+  Resend account was created with, so alerts to the contact address would be refused.
+  The site domain must be added in Resend and show **Verified** first, with the
+  DNS records Resend lists (DKIM, and SPF and MX on a `send` subdomain) added in Vercel DNS.
+  Those records do not touch the root MX records that forward the contact address through ImprovMX. A
+  `_dmarc` TXT record (`p=none`, reports to the contact address) is in place too.
+
+Set `RESEND_API_KEY` and `REPORT_ALERT_EMAIL` on a project only once the sending domain is
+verified and `REPORT_ALERT_FROM` is set in the same step. A refused send counts as a failed
+try, and after 20 tries a report's email is no longer attempted (the report stays in the
+queue). To check delivery after setting them, file a report on staging and look for the email
+at the contact address (`contactEmail` in `src/config/site.json`).
+
+Resend's free plan allows 100 emails a day and 3,000 a month. Until both required
+secrets are set, `report-alert` sends nothing and leaves reports in the queue; they are
+emailed once the secrets exist. Check the queue any time with
+`select * from private.report_queue;`. Reviewers resolve a report with
+`select private.resolve_report(<id>, 'dismiss' | 'reset_name' | 'remove', '<note>');`
+run as the database owner.
+
+## Expiry and renewals
+
+Things that stop working on a date, and what stops. Put the dates in a calendar or a
+reminder routine; nothing in the repo sends a warning.
+
+| What | When it lapses | What breaks | What to do |
+|------|----------------|-------------|------------|
+| The site domain (`siteUrl` in `src/config/site.json`, registered through Vercel) | Dec 3, 2027, 9:16 AM Eastern. Auto-renew is on | Site, privacy and support pages, invite links, `help@` forwarding, admin dashboard hosts | Keep the card on the Vercel account valid. Check in Nov 2027 |
+| Apple web client secret (Supabase Auth, Apple provider, Services ID `com.jackroseman.pushupcounter.web`) | At most 6 months after it is generated, separately for staging and production | Admin dashboard sign-in only. The iPhone app signs in natively and does not use it | Generate a new one and paste it into that project's Auth settings. Set a reminder when each one is created, about 5 months out. Staging's runs out about Jun 1, 2027. Production's date starts when it is set at release |
+| Apple Developer Program membership | Yearly. Paid Oct 2026, so about Oct 2027 | App Store listing and TestFlight stop, and new builds cannot be signed | Renew in App Store Connect before the date Apple shows under Membership |
+| TestFlight builds | 90 days after each upload | Testers lose that build | Ship a newer build before then. The public App Store release replaces this |
+| Internal (dev) builds | 14 days after the build | The Pushup Dev app stops opening | Run `build-dev.yml` when you need a new one (see above) |
+| Sign in with Apple key (used by `apple-token`) | Does not expire. It can be revoked | Account deletion stops telling Apple to drop access | Keep a private backup. Apple allows one download |
+| App Store Connect API key (used by EAS submit) | Does not expire. It can be revoked | Uploads to TestFlight fail | See CONTRIBUTING.md section 8 to rotate |
+| `SUPABASE_ACCESS_TOKEN` (GitHub secret) | Depends on the expiry chosen when the token was made. Not recorded | Staging and production deploys fail and open a `deploy-failed` issue | Check supabase.com/dashboard/account/tokens and note the expiry here |
+| `EXPO_TOKEN` (GitHub secret) | Depends on how the token was made. Not recorded | Ships and the release version bump stop | Check expo.dev access tokens and note the expiry here |
+| `RESEND_API_KEY` | Does not expire. It can be revoked | Report emails stop. Reports stay in the queue | Create a new key in Resend and set it again as an Edge Function secret |
+| Resend sending domain | Stays verified while its DNS records stay in place | Report emails are refused | Do not delete the Resend records in Vercel DNS |

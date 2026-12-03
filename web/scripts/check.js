@@ -9,6 +9,7 @@ const config = require('../config');
 const { renderHome, renderInvitePage, renderPrivacy, renderSupport } = require('../lib/render');
 const { fetchPreview } = require('../lib/preview');
 const { renderAll, IPHONE } = require('./render');
+const { checkAdmin } = require('./check-admin');
 
 const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
@@ -59,9 +60,17 @@ const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
   assert.match(support, /You, tap the gear/);
   assert.match(support, /href="\/privacy"/);
 
-  // Same host as the app (src/invites/inviteLinks.json), when the repo is around it.
-  const appLinks = path.join(root, '..', 'src', 'invites', 'inviteLinks.json');
-  if (fs.existsSync(appLinks)) assert.equal(config.ORIGIN, `https://${JSON.parse(fs.readFileSync(appLinks, 'utf8')).webHost}`, 'ORIGIN matches the app');
+  // Same committed defaults as the app (src/config/site.json), when the repo is around it.
+  const appSite = path.join(root, '..', 'src', 'config', 'site.json');
+  if (fs.existsSync(appSite)) {
+    const site = JSON.parse(fs.readFileSync(appSite, 'utf8'));
+    assert.equal(config.DEFAULT_ORIGIN, site.siteUrl, 'web default origin matches src/config/site.json');
+    assert.equal(config.DEFAULT_CONTACT_EMAIL, site.contactEmail, 'web default contact email matches src/config/site.json');
+    const appConfig = fs.readFileSync(path.join(root, '..', 'app.config.ts'), 'utf8');
+    assert.ok(appConfig.includes('LEGACY_ASSOCIATED_HOSTS'), 'app.config.ts keeps previous associated hosts');
+    assert.ok(appConfig.includes('new URL(siteUrl).host'), 'app.config.ts claims the current site host');
+    assert.ok(appConfig.includes('reproyale.vercel.app'), 'previous vercel.app host stays claimed');
+  }
   const appLegal = path.join(root, '..', 'src', 'invites', 'links.ts');
   if (fs.existsSync(appLegal)) {
     const src = fs.readFileSync(appLegal, 'utf8');
@@ -70,9 +79,16 @@ const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
       src.includes('PRIVACY_POLICY_URL') || src.includes('SUPPORT_URL') || src.includes('SUPPORT_EMAIL');
     if (appHasLegalUrls) {
       assert.ok(src.includes("`${INVITE_WEB_ORIGIN}/privacy`") && src.includes("`${INVITE_WEB_ORIGIN}/support`"), 'app legal URLs');
-      assert.ok(src.includes(`SUPPORT_EMAIL = '${config.CONTACT_EMAIL}'`), 'app support email matches the site');
+      assert.ok(src.includes('../config/site') && src.includes('CONTACT_EMAIL'), 'app support email comes from site config');
     }
   }
+
+  // Generated pages use the resolved origin and contact email (defaults in CI).
+  for (const [name, html] of [['privacy', privacy], ['support', support]]) {
+    assert.ok(html.includes(`content="${config.ORIGIN}/${name}"`), `${name} og:url uses config.ORIGIN`);
+    assert.ok(html.includes(config.CONTACT_EMAIL), `${name} uses config.CONTACT_EMAIL`);
+  }
+  assert.ok(home.includes(`content="${config.ORIGIN}/icon-512.png"`) || home.includes(config.ORIGIN), 'home uses config.ORIGIN');
 
   // Links used by the page.
   assert.match(config.TESTFLIGHT_JOIN_URL, /^https:\/\/testflight\.apple\.com\/join\/[A-Za-z0-9]+$/);
@@ -107,6 +123,57 @@ const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
   assert.deepEqual(await fetchPreview('k7m2qx9p', {}), { status: 'unknown', inviter: null });
   const fake = async () => ({ ok: true, json: async () => ({ status: 'invalid' }) });
   assert.deepEqual(await fetchPreview('k7m2qx9p', { SUPABASE_URL: 'https://x', SUPABASE_ANON_KEY: 'k' }, fake), { status: 'invalid', inviter: null });
+
+
+  // Literal contact email / site host may appear only in the config sources, generated
+  // pages, already-applied migrations, and historical docs. Everything else must read
+  // from config so a change is one edit.
+  const repoRoot = path.join(root, '..');
+  const appSitePath = path.join(repoRoot, 'src', 'config', 'site.json');
+  if (fs.existsSync(appSitePath) && fs.existsSync(path.join(repoRoot, 'package.json'))) {
+    const site = JSON.parse(fs.readFileSync(appSitePath, 'utf8'));
+    const email = site.contactEmail;
+    const host = new URL(site.siteUrl).host;
+    const allowedFiles = new Set(['src/config/site.json', 'web/config.js']);
+    const allowedPrefixes = [
+      'web/public/',
+      'supabase/migrations/',
+      'docs/rfcs/',
+      'docs/rebrand/',
+      'docs/battles/',
+      'docs/superpowers/',
+    ];
+    const skipDirs = new Set(['.git', 'node_modules', 'dist', 'build', 'coverage', '.expo', '.eas']);
+    const leaks = [];
+    const visit = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (skipDirs.has(entry.name)) continue;
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          visit(full);
+          continue;
+        }
+        if (!entry.isFile() || entry.name === 'package-lock.json') continue;
+        const rel = path.relative(repoRoot, full).split(path.sep).join('/');
+        if (allowedFiles.has(rel) || allowedPrefixes.some((p) => rel.startsWith(p))) continue;
+        let text;
+        try {
+          text = fs.readFileSync(full, 'utf8');
+        } catch {
+          continue;
+        }
+        if (text.includes('\u0000')) continue;
+        const hits = [];
+        if (text.includes(email)) hits.push('contact email');
+        if (text.includes(host)) hits.push('site host');
+        if (hits.length) leaks.push(`${rel} (${hits.join(', ')})`);
+      }
+    };
+    visit(repoRoot);
+    assert.deepEqual(leaks, [], `contact email / site host leaked outside config sources:\n${leaks.join('\n')}`);
+  }
+
+  await checkAdmin();
 
   console.log('web checks passed');
 })().catch((e) => {

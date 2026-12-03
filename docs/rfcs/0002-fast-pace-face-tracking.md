@@ -11,6 +11,10 @@ owner: "Jack Roseman"
 
 # RFC 0002: Improve push-up counting reliability
 
+## In plain words
+
+Fast push-ups sometimes do not count today, because the phone loses your face mid-rep and throws the rep away. The first change counts that rep when you were clearly going down and come back up. It also scores depth against a bottom the phone can actually reach, about 7 inches. A later change removes the proximity sensor, which can count a full rep with no real descent, and makes the phone and the server count the same way.
+
 ## Summary
 
 This RFC is about making push-up counting more reliable. Issue #82 started as "fast reps get missed when ARKit loses the face." Looking into it showed a bigger picture, all in service of counting and scoring those reps correctly:

@@ -90,7 +90,7 @@ iPhone app (Expo SDK 58, React Native 0.88)          Supabase (staging / product
          │                                           │ pg_cron: finalize, notify drain  │
          │  universal links                          └──────────────────────────────────┘
          ▼
-  web/ on Vercel (https://reproyale.vercel.app)
+  web/ on Vercel (public site; origin in web/config.js)
   invite page /i/<code> and apple-app-site-association
 ```
 
@@ -211,12 +211,41 @@ and a safety-net drain of `notify` if the outbox is not emptied sooner.
 and CI's `should-ship` job ignores it, so a web-only merge does not publish an OTA
 or start a build.
 
-It serves `https://reproyale.vercel.app`: the friend invite page at `/i/<code>`
+It serves the public site (default origin in `web/config.js`): the friend invite page at `/i/<code>`
 (server-rendered by `web/api/invite.js`, which calls `friend_invite_preview` as
-`anon`), `/.well-known/apple-app-site-association` for universal links, and a small
-home page. The Vercel project's Root Directory is `web`. Pull requests get preview
+`anon`), `/.well-known/apple-app-site-association` for universal links, a small
+home page, and the public privacy policy (`/privacy`) and support (`/support`) pages. The Vercel project's Root Directory is `web`. Pull requests get preview
 deployments; `main` deploys to production. Details, commands, and environment
 variable *names* are in [web/README.md](../web/README.md).
+
+
+### Changing the contact email or site domain
+
+The public contact email and the site origin each have one source of truth per
+surface. Change those, and the generated pages, app links, and checks follow. Do
+not paste the new values into HTML, Settings copy, or tests.
+
+**Contact email**
+
+1. Set `CONTACT_EMAIL` in [`web/config.js`](../web/config.js) (the committed default).
+2. Set `contactEmail` in [`src/config/site.json`](../src/config/site.json) to the same address. CI checks that the two defaults match.
+3. On the Vercel project, you can set the `CONTACT_EMAIL` environment variable so a deploy uses the new address before the default in `web/config.js` is merged.
+4. Update `app_settings.report_settings.support_email` in each Supabase project the app uses (staging and, when you are ready, production). The in-app Contact support row reads this at runtime; it is not bundled in the app.
+5. If report-alert emails should go to the new address, set the `REPORT_ALERT_EMAIL` Edge Function secret in each project. Until that secret and `RESEND_API_KEY` are set, reports still save and nothing is emailed.
+6. After a web deploy, confirm `/privacy` and `/support` show the new address.
+7. Update the App Store Connect support email to match, when you next edit the listing.
+8. If you send mail through Resend with your own domain, update the `REPORT_ALERT_FROM` secret (and the verified domain in Resend) so the From address still delivers.
+
+**Site domain**
+
+1. Set `DEFAULT_ORIGIN` in [`web/config.js`](../web/config.js) and `siteUrl` in [`src/config/site.json`](../src/config/site.json) to the same `https://` origin, with no trailing slash. CI checks that the two defaults match, and that the literal origin and contact email do not appear outside the config sources (historical RFCs, already-applied migrations, and generated HTML are excluded).
+2. On the Vercel project, attach the new domain and serve the site on it, including `/.well-known/apple-app-site-association`. Do not put a domain-level redirect on a host that already-installed apps still claim for universal links: Apple's AASA fetch must get the file from that host without a redirect. If you want a deploy to use the new origin before the default is merged, set the `SITE_URL` environment variable and redeploy.
+3. Add the previous public host to `LEGACY_ASSOCIATED_HOSTS` in `app.config.ts` so already-installed apps still open invite links that use it. `associatedDomains` always includes the current site host plus those previous hosts.
+4. Optional: set `invite_links.web_base_url` in `app_settings` if challenge invite links should use the web host (`/b/<token>`) instead of the `pushupcounter://` scheme.
+5. Optionally set `EXPO_PUBLIC_SITE_URL` (and, if needed, `EXPO_PUBLIC_CONTACT_EMAIL`) in the EAS environment and publish an OTA. That updates the links the app writes (invite URLs, Privacy Policy, Support) without a native build.
+6. Universal links still need a **new native build**. `app.config.ts` writes `ios.associatedDomains` at build time, and an already-installed app will not claim a new host until that build is installed. After the build, also update the privacy and support URLs on the App Store Connect listing.
+
+A domain change is not complete until the apple-app-site-association file is served on the new host and a build that lists that host is on testers' (and later, customers') phones.
 
 ## Branches and release flow
 

@@ -2,7 +2,6 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ChallengeRecordPeriod, MyChallengeRecord, OpenChallenge } from './openChallenges';
 import type { RematchDefaults } from './newChallenge';
 import type { Battle, Friend, FriendRecord, FriendRelation, InvitePreview } from './model';
-import type { SubmitResult } from './uploadQueue';
 
 type Res<T> = { ok: true; data: T } | { ok: false; message: string };
 
@@ -85,6 +84,9 @@ export const api = {
   removeFriend: (c: SupabaseClient, userId: string) => rpc<unknown>(c, 'remove_friend', { p_user: userId }),
   blockUser: (c: SupabaseClient, userId: string) => rpc<unknown>(c, 'block_user', { p_user: userId }),
   unblockUser: (c: SupabaseClient, userId: string) => rpc<unknown>(c, 'unblock_user', { p_user: userId }),
+  reportUser: (c: SupabaseClient, userId: string, reason: string, context: string, challengeId?: string | null) =>
+    rpc<null>(c, 'report_user', { p_user: userId, p_reason: reason, p_context: context, p_challenge: challengeId ?? null }),
+  inviteCreator: (c: SupabaseClient, token: string) => rpc<string>(c, 'invite_creator', { p_token: token }),
   challengeRecordPeriods: (c: SupabaseClient) => rpc<ChallengeRecordPeriod[]>(c, 'challenge_record_periods'),
   friendRecord: (c: SupabaseClient, userId: string, from?: string, to?: string) =>
     rpc<FriendRecord>(c, 'friend_challenge_record', { p_user: userId, p_from: from ?? null, p_to: to ?? null }),
@@ -93,20 +95,9 @@ export const api = {
     c.functions.invoke('notify', { body: { drain: true } }).catch(() => {});
   },
 
-  async submitSet(c: SupabaseClient, payload: Record<string, unknown>): Promise<SubmitResult> {
-    const { data, error } = await c.functions.invoke('submit-set', { body: payload });
-    if (!error) return { ok: true, setId: (data as { setId?: string })?.setId ?? '' };
-    const ctx = (error as { context?: unknown }).context;
-    let status = 0;
-    let message = error.message;
-    if (ctx && typeof (ctx as Response).status === 'number') {
-      status = (ctx as Response).status;
-      try {
-        const body = await (ctx as Response).json();
-        if (body?.error) message = String(body.error);
-      } catch {
-      }
-    }
-    return { ok: false, status, error: message };
+  /** Asks the report-alert function to email any new report now. The cron safety net covers a miss. */
+  kickReportAlert(c: SupabaseClient): void {
+    c.functions.invoke('report-alert', { body: { drain: true } }).catch(() => {});
   },
+
 };

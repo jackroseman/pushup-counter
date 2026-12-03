@@ -1,4 +1,5 @@
 import { parsePreview } from '../src/invites/api';
+import site from '../src/config/site.json';
 import { inviteLinkLabel, inviteUrl, normalizeInviteCode, INVITE_WEB_HOST } from '../src/invites/links';
 import { newFirst, newFriendIds, takeFriendsSeenAt, FRIENDS_SEEN_KEY } from '../src/invites/newFriends';
 import { pendingInvite } from '../src/invites/pending';
@@ -6,9 +7,10 @@ import type { Friend } from '../src/battles/model';
 
 describe('invite links', () => {
   it('builds the shared link from the one web host', () => {
-    expect(INVITE_WEB_HOST).toBe('reproyale.vercel.app');
-    expect(inviteUrl('k7m2qx9p')).toBe('https://reproyale.vercel.app/i/k7m2qx9p');
-    expect(inviteLinkLabel('k7m2qx9p')).toBe('reproyale.vercel.app/i/k7m2qx9p');
+    const host = new URL(site.siteUrl).host;
+    expect(INVITE_WEB_HOST).toBe(host);
+    expect(inviteUrl('k7m2qx9p')).toBe(`${site.siteUrl}/i/k7m2qx9p`);
+    expect(inviteLinkLabel('k7m2qx9p')).toBe(`${host}/i/k7m2qx9p`);
   });
 
   it('normalizes codes', () => {

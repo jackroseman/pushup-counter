@@ -1,8 +1,10 @@
 {
   "name": "rep-royale-web",
   "private": true,
-  "description": "The invite web page (https://reproyale.vercel.app/i/<code>) and the apple-app-site-association file. Deployed by Vercel with Root Directory = web/. See web/README.md.",
-  "engines": { "node": ">=20" },
+  "description": "The invite web page (/i/<code>), privacy and support pages, and the apple-app-site-association file. Deployed by Vercel with Root Directory = web/. See web/README.md.",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "check": "node scripts/check.js",
     "render": "node scripts/render.js"

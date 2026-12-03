@@ -1,6 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Linking } from 'react-native';
-import { flushBattleUploads } from '../battles/uploader';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { useBackend } from './BackendProvider';
@@ -11,27 +10,24 @@ import { profileStatus, unknownProfile, type ProfileStatus } from './profileStat
 import {
   deleteAccount as deleteAccountApi,
   getPushPermission,
-  payloadContext,
   PushPermission,
   registerDevice,
   registerPushToken,
   sendTestPush,
   setInChallenge,
-  supabaseSyncBackend,
   unregisterPushToken,
 } from './identity';
 import { notificationTurnOn } from '../notifications/prompt';
-import { loadSyncState, syncSets, syncStatus, SyncStatus } from './sync';
-import { notifyHistoryChanged, notifyServerSetsChanged, onHistoryChanged } from './syncEvents';
+import { notifyServerSetsChanged } from './syncEvents';
+import { outbox, enqueueSetDelete, onOutboxRun, retryOutboxNow, startOutbox } from '../outbox/runner';
+import { dismissRejection, fetchRejections, type SetRejection } from '../outbox/rejections';
 import { deleteSet as deleteSetFlow, type DeleteSetResult } from './setDelete';
 import type { SessionRecord } from '../storage/history';
-import { historyStore } from '../session/useSession';
+import { historyStore } from '../storage/historyStore';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
 });
-
-const SYNC_MIN_INTERVAL_MS = 60_000;
 
 export interface IdentityState {
   profile: ProfileStatus;
@@ -39,7 +35,15 @@ export interface IdentityState {
   setProfile: (p: Profile) => void;
   refreshProfile: () => void;
   deviceId: string | null;
-  sync: { status: SyncStatus | null; running: boolean; error: string | null; syncNow: () => Promise<void> };
+  sync: {
+    /** Null until the outbox has been read. `failed` is how many sets the server refused and the person has not dismissed. */
+    status: { waiting: number; failed: number } | null;
+    running: boolean;
+    /** The server's stored reasons for refused sets, newest first. */
+    rejections: SetRejection[];
+    syncNow: () => Promise<void>;
+    dismissRejections: (clientSetIds: string[]) => Promise<void>;
+  };
   push: {
     permission: PushPermission;
     checked: boolean;
@@ -59,7 +63,7 @@ const IdentityContext = createContext<IdentityState>({
   setProfile: () => {},
   refreshProfile: () => {},
   deviceId: null,
-  sync: { status: null, running: false, error: null, syncNow: noop },
+  sync: { status: null, running: false, rejections: [], syncNow: noop, dismissRejections: noop },
   push: {
     permission: 'undetermined',
     checked: false,
@@ -82,15 +86,9 @@ export function IdentityProvider({ children }: { children: React.ReactNode }) {
   const [permission, setPermission] = useState<PushPermission>('undetermined');
   const [permissionChecked, setPermissionChecked] = useState(false);
   const [registered, setRegistered] = useState(false);
-  const [syncState, setSyncState] = useState<{ status: SyncStatus | null; running: boolean; error: string | null }>({
-    status: null,
-    running: false,
-    error: null,
-  });
-  const syncing = useRef<Promise<void> | null>(null);
-  /** A forced sync asked for while one was running (e.g. a delete): run once more after it. */
-  const syncAgain = useRef(false);
-  const lastSync = useRef(0);
+  const [waiting, setWaiting] = useState<number | null>(null);
+  const [rejections, setRejections] = useState<SetRejection[]>([]);
+  const [running, setRunning] = useState(false);
 
   useEffect(() => {
     setProfile(undefined);
@@ -120,7 +118,9 @@ export function IdentityProvider({ children }: { children: React.ReactNode }) {
 
   const hasProfile = !!profile && profile.id === userId;
   const profileRef = useRef(profile);
-  profileRef.current = profile;
+  useEffect(() => {
+    profileRef.current = profile;
+  }, [profile]);
 
   // The phone zone follows the person. A zone change does not move sets already recorded.
   useEffect(() => {
@@ -203,75 +203,59 @@ export function IdentityProvider({ children }: { children: React.ReactNode }) {
     return () => sub.remove();
   }, [deviceId]);
 
-  const runSync = useCallback(
-    async (force: boolean) => {
-      if (!supabase || !userId || !hasProfile || !deviceId) return;
-      if (syncing.current) {
-        if (force) syncAgain.current = true;
-        return syncing.current;
-      }
-      if (!force && Date.now() - lastSync.current < SYNC_MIN_INTERVAL_MS) return;
-      const client = supabase;
-      const job = (async () => {
-        setSyncState((s) => ({ ...s, running: true }));
-        do {
-          syncAgain.current = false;
-          try {
-            const history = await historyStore.load();
-            const r = await syncSets({
-              backend: supabaseSyncBackend(client),
-              kv: AsyncStorage,
-              userId,
-              history,
-              ctx: payloadContext(deviceId),
-              dropLocal: async (ids) => {
-                for (const id of ids) await historyStore.remove(id);
-              },
-            });
-            lastSync.current = Date.now();
-            const nextHistory = r.dropped > 0 ? await historyStore.load() : history;
-            setSyncState({ status: syncStatus(nextHistory, r.state), running: false, error: r.error });
-            if (r.dropped > 0) notifyHistoryChanged();
-            if (r.deleted > 0 || r.dropped > 0) notifyServerSetsChanged();
-          } catch (e) {
-            setSyncState((s) => ({ ...s, running: false, error: e instanceof Error ? e.message : String(e) }));
-          }
-        } while (syncAgain.current);
-      })();
-      syncing.current = job;
-      try {
-        await job;
-      } finally {
-        syncing.current = null;
-      }
-    },
-    [userId, hasProfile, deviceId],
-  );
-
-  // Backfill on sign-in, then after every saved set and when the app comes back.
+  const deviceIdRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!hasProfile || !deviceId) return;
-    runSync(true);
-    // Battle attempts that couldn't upload yet (offline, app killed) go up here too.
-    flushBattleUploads();
-    const off = onHistoryChanged(() => runSync(true));
-    const sub = AppState.addEventListener('change', (s) => {
-      if (s !== 'active') return;
-      runSync(false);
-      flushBattleUploads();
+    deviceIdRef.current = deviceId;
+  }, [deviceId]);
+
+  // Sets wait in the outbox until the server answers; the Settings row reads what is left and what was refused.
+  const refreshWaiting = useCallback(async () => {
+    if (!userId) return setWaiting(null);
+    const { entries } = await outbox.snapshot();
+    setWaiting(entries.filter((e) => e.kind === 'set' && (e.userId === null || e.userId === userId)).length);
+  }, [userId]);
+  const refreshRejections = useCallback(async () => {
+    if (!supabase || !userId) return setRejections([]);
+    setRejections(await fetchRejections(supabase));
+  }, [userId]);
+
+  useEffect(() => {
+    if (!supabase || !userId || !hasProfile) return;
+    const stop = startOutbox(userId, () => deviceIdRef.current);
+    void refreshWaiting().catch(() => {});
+    void refreshRejections().catch(() => {});
+    const offChange = outbox.onChange(() => void refreshWaiting().catch(() => {}));
+    const offRun = onOutboxRun(({ reason, result }) => {
+      if (reason === 'launch' || reason === 'foreground' || reason === 'manual' || result.rejected.length > 0) {
+        void refreshRejections().catch(() => {});
+      }
     });
     return () => {
-      off();
-      sub.remove();
+      stop();
+      offChange();
+      offRun();
+      setWaiting(null);
+      setRejections([]);
     };
-  }, [hasProfile, deviceId, runSync]);
+  }, [userId, hasProfile, refreshWaiting, refreshRejections]);
 
-  useEffect(() => {
-    if (!userId || !hasProfile) return;
-    Promise.all([historyStore.load(), loadSyncState(AsyncStorage)]).then(([h, s]) => {
-      if (s.userId === userId) setSyncState((st) => (st.status ? st : { ...st, status: syncStatus(h, s) }));
-    });
-  }, [userId, hasProfile]);
+  const syncNow = useCallback(async () => {
+    setRunning(true);
+    try {
+      await retryOutboxNow();
+    } finally {
+      setRunning(false);
+    }
+  }, []);
+
+  const dismissRejections = useCallback(
+    async (ids: string[]) => {
+      if (!supabase) return;
+      for (const id of ids) await dismissRejection(supabase, id);
+      await refreshRejections();
+    },
+    [refreshRejections],
+  );
 
   const signOut = useCallback(async () => {
     if (!supabase) return;
@@ -286,7 +270,13 @@ export function IdentityProvider({ children }: { children: React.ReactNode }) {
       setProfile: (p) => setProfile(p),
       refreshProfile: () => setProfileNonce((n) => n + 1),
       deviceId,
-      sync: { ...syncState, syncNow: () => runSync(true) },
+      sync: {
+        status: waiting === null ? null : { waiting, failed: rejections.length },
+        running,
+        rejections,
+        syncNow,
+        dismissRejections,
+      },
       push: {
         permission,
         checked: permissionChecked,
@@ -320,15 +310,15 @@ export function IdentityProvider({ children }: { children: React.ReactNode }) {
         const r = await deleteSetFlow({
           record,
           userId,
-          kv: AsyncStorage,
+          queueDelete: enqueueSetDelete,
           removeLocal: (id) => historyStore.remove(id),
           inChallenge: client ? (uid, id) => setInChallenge(client, uid, id) : null,
         });
-        if (r.ok) notifyHistoryChanged();
+        if (r.ok) notifyServerSetsChanged();
         return r;
       },
     }),
-    [userId, profile, profileError, deviceId, syncState, runSync, permission, permissionChecked, registered, signOut],
+    [userId, profile, profileError, deviceId, waiting, rejections, running, syncNow, dismissRejections, permission, permissionChecked, registered, signOut],
   );
 
   return <IdentityContext.Provider value={value}>{children}</IdentityContext.Provider>;

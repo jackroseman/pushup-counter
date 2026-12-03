@@ -1,4 +1,4 @@
-import { statusForDbError, validateBattleSet } from '../supabase/functions/_shared/setValidation';
+import { checkBattleEntries, MAX_ENTRIES, statusForDbError, validateBattleSet } from '../supabase/functions/_shared/setValidation';
 import { repNumber } from '../src/core';
 
 const BATTLE = '22222222-2222-4222-8222-222222222222';
@@ -90,5 +90,13 @@ describe('statusForDbError', () => {
     expect(statusForDbError('only a best-set challenge links a set', 'P0001')).toBe(409);
     expect(statusForDbError('value too long', '22001')).toBe(400);
     expect(statusForDbError('boom')).toBe(500);
+  });
+});
+
+describe('checkBattleEntries', () => {
+  it('checks each entry on its own and keeps the id of a refused one', () => {
+    const out = checkBattleEntries([set(3, { id: 'good' }), set(3, { id: 'bad', version: 1 }), 'junk', set(3, { id: 'long', endedAt: 1_700_000_000_000 + 3 * 3600_000 })]);
+    expect(out.map((c) => [c.ok, c.index, c.ok ? (c.payload.id as string) : c.id])).toEqual([[true, 0, 'good'], [false, 1, 'bad'], [false, 2, ''], [false, 3, 'long']]);
+    expect(MAX_ENTRIES).toBe(20);
   });
 });

@@ -5,7 +5,7 @@ import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import * as Updates from 'expo-updates';
 import { getInstallationId } from './installation';
-import { PayloadContext, SyncBackend } from './sync';
+import type { PayloadContext } from './sync';
 
 
 export async function registerDevice(client: SupabaseClient): Promise<string> {
@@ -143,47 +143,6 @@ export async function deleteAccount(client: SupabaseClient): Promise<{ ok: boole
   client.functions.invoke('apple-token', { body: { drain: true } }).catch(() => {});
   await client.auth.signOut({ scope: 'local' }).catch(() => {});
   return { ok: true };
-}
-
-export function supabaseSyncBackend(client: SupabaseClient): SyncBackend {
-  return {
-    submitSet: async (payload) => {
-      const { error } = await client.rpc('submit_set', { p: payload });
-      if (!error) client.functions.invoke('notify', { body: { drain: true } }).catch(() => {});
-      return { error: error ? { code: error.code, message: error.message } : null };
-    },
-    deleteSet: async (_userId, clientSetId) => {
-      const { error } = await client.rpc('delete_set', { p_client_set_id: clientSetId });
-      return { error: error ? { code: error.code, message: error.message } : null };
-    },
-    listUploadedIds: async (userId) => {
-      const ids: string[] = [];
-      for (let from = 0; ; from += 1000) {
-        const { data, error } = await client
-          .from('sets')
-          .select('client_set_id')
-          .eq('user_id', userId)
-          .is('challenge_id', null)
-          .range(from, from + 999);
-        if (error) throw new Error(error.message);
-        ids.push(...(data ?? []).map((r) => r.client_set_id as string));
-        if (!data || data.length < 1000) return ids;
-      }
-    },
-    listDeletedIds: async (userId) => {
-      const ids: string[] = [];
-      for (let from = 0; ; from += 1000) {
-        const { data, error } = await client
-          .from('deleted_sets')
-          .select('client_set_id')
-          .eq('user_id', userId)
-          .range(from, from + 999);
-        if (error) throw new Error(error.message);
-        ids.push(...(data ?? []).map((r) => r.client_set_id as string));
-        if (!data || data.length < 1000) return ids;
-      }
-    },
-  };
 }
 
 export async function setInChallenge(client: SupabaseClient, userId: string, clientSetId: string): Promise<boolean> {

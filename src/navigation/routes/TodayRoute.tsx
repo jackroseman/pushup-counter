@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { ActivityIndicator, AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 
@@ -20,6 +20,7 @@ import { buildTodayView } from '../../ui/models/today';
 import { useAppState } from '../appState';
 import { useOnboardingGate } from './OnboardingRoutes';
 import { Frame } from '../frame';
+import { EmptyState, color, space } from '../../ui';
 import type { TabProps } from '../types';
 
 const TRAVEL_NOTE = "Yesterday's workout stays on yesterday at home.";
@@ -110,8 +111,24 @@ export function TodayRoute({ navigation }: TabProps<'Today'>) {
     : null;
   const banner = remote.status === 'error' ? REFRESH_FAILED : null;
 
-  // Blank (black) for the moment the first-run check takes, so Today doesn't flash before Welcome.
-  if (!gateReady || !view || !doc) return <Frame kind="tab">{null}</Frame>;
+  // Blank only for the moment the first-run check takes, so Today doesn't flash before Welcome.
+  if (!gateReady) return <Frame kind="tab">{null}</Frame>;
+  if (!view || !doc) {
+    return (
+      <Frame kind="tab">
+        {remote.status === 'error' ? (
+          <EmptyState
+            icon="info"
+            title="Couldn't load this"
+            actionTitle="Try again"
+            onAction={() => void refreshRemote()}
+          />
+        ) : (
+          <ActivityIndicator style={{ marginTop: space.block }} color={color.secondary} />
+        )}
+      </Frame>
+    );
+  }
   return (
     <Frame kind="tab">
       <TodayScreen

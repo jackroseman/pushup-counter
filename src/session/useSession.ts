@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert } from 'react-native';
 import * as Speech from 'expo-speech';
 import { repCallout } from './repCallout';
 import { RECORD_VERSION, liveCount } from './liveCount';
 import { phoneCount } from '../progress/counted';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import {
   CalibrationGuide,
@@ -22,10 +22,11 @@ import {
   TraceRecorder,
   summarize,
 } from '../core';
-import { HistoryStore, SessionEndReason, SessionRecord } from '../storage/history';
+import { SessionEndReason, SessionRecord } from '../storage/history';
+import { historyStore } from '../storage/historyStore';
 import { Settings } from '../storage/settings';
 import { PushupSensors, faceTrackingSupported, restartFaceTracking, startGravity, stopGravity } from '../sensors';
-import { notifyHistoryChanged } from '../backend/syncEvents';
+import { enqueueSet } from '../outbox/runner';
 import { deviceTimeZone } from '../backend/profile';
 import { BattleRules, EndReason, sessionClockTick } from '../battles/battleClock';
 import { lastCountedAtAfterRep, singleFlight, type IdleRule } from './idleEnd';
@@ -98,7 +99,17 @@ export function setVoiceOn(on: boolean) {
   if (!on) Speech.stop().catch(() => {});
 }
 
-export const historyStore = new HistoryStore(AsyncStorage);
+export { historyStore };
+
+/** The phone could not write the set. Say so: it will not be counted if it was not queued. */
+function saveFailed(what: 'send' | 'list') {
+  Alert.alert(
+    "Couldn't save this set",
+    what === 'send'
+      ? "Your phone couldn't store this set to send it, so it won't count. Free up some space and try again."
+      : "Your phone couldn't add this set to its list. It will still count once it uploads.",
+  );
+}
 
 const DEFAULT_IDLE: IdleRule = {
   warnAfterS: DEFAULT_APP_SETTINGS.setIdleWarnAfterS,
@@ -503,8 +514,13 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions, id
         patch({ phase: 'finished' });
         const counted = phoneCount(record);
         say(`Done. ${counted} ${counted === 1 ? 'pushup' : 'pushups'}`);
-        await historyStore.add(record).catch(() => {});
-        notifyHistoryChanged();
+        // The outbox write is the one that counts: the set stays queued until the server answers.
+        // A zero-rep ordinary set is not a set; a challenge attempt is always sent (it uses the attempt).
+        const inChallenge = Boolean(record.challengeId);
+        if (inChallenge || record.summary.totalReps > 0) {
+          await enqueueSet(record).catch(() => saveFailed('send'));
+        }
+        await historyStore.add(record).catch(() => saveFailed('list'));
         return record;
       })());
   }, [patch]);

@@ -31,7 +31,7 @@ import {
   saveNudges,
 } from '../progress';
 import { LEGACY_KEYS } from '../storage/legacyKeys';
-import { loadSyncState } from '../backend/sync';
+import { outbox } from '../outbox/runner';
 import { header } from './headerOptions';
 import { AppStateContext, type RemoteProgress } from './appState';
 import { getStateFromPath, linkingConfig } from './linkingConfig';
@@ -249,8 +249,8 @@ export function RootNavigator() {
       return;
     }
     try {
-      const [history, sync] = await Promise.all([historyStore.load(), loadSyncState(AsyncStorage)]);
-      const doc = await fetchMyProgress(supabase, pendingSets(history, sync, userId));
+      const waiting = await outbox.snapshot();
+      const doc = await fetchMyProgress(supabase, pendingSets(waiting.entries, userId));
       if (gen !== refreshGen.current) return;
       setRemote({ doc, status: 'ready' });
       saveProgressCache(AsyncStorage, userId, doc).catch(() => {});

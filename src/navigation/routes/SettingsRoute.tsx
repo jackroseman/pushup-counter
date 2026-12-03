@@ -11,7 +11,7 @@ import { canCopy, copyText } from '../../invites/native';
 import { contactSupport } from '../../support/contact';
 import { useIdentity, isReadyProfile } from '../../backend/IdentityProvider';
 import { resetToSignIn } from './OnboardingRoutes';
-import { backupValue, clockLabel, goalValue, quietHoursLabel, reminderPreview } from '../../progress/settingsView';
+import { backupValue, clockLabel, failedSetsMessage, goalValue, quietHoursLabel, reminderPreview } from '../../progress/settingsView';
 import { useAppState } from '../appState';
 import { Frame } from '../frame';
 import type { Props } from '../types';
@@ -65,6 +65,18 @@ export function SettingsRoute({ navigation }: Props<'Settings'>) {
       alert: (title, text) => Alert.alert(title, text),
     });
 
+  // The server stores why it refused a set; this only shows it. Close dismisses the notice.
+  const showFailedSets = () => {
+    const shown = [...sync.rejections];
+    const { title, message } = failedSetsMessage(shown, (ms) =>
+      new Date(ms).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
+    );
+    Alert.alert(title, message, [
+      { text: 'Contact support', onPress: onContactSupport },
+      { text: 'Close', style: 'cancel', onPress: () => void sync.dismissRejections(shown.map((r) => r.clientSetId)).catch(() => {}) },
+    ]);
+  };
+
   const confirmDelete = () =>
     Alert.alert(
       'Delete account?',
@@ -89,7 +101,9 @@ export function SettingsRoute({ navigation }: Props<'Settings'>) {
         onProfile: () => (profile.kind === 'unknown' && profileError ? refreshProfile() : navigation.navigate('ProfileSetup')),
         onInviteLink: isReadyProfile(profile) ? () => navigation.navigate('InviteLink') : undefined,
         backupValue: backupValue(sync.status, sync.running),
+        backupAttention: (sync.status?.failed ?? 0) > 0,
         onBackup: () => {
+          if (sync.rejections.length > 0) return showFailedSets();
           if (!sync.running) void sync.syncNow();
         },
         onSignOut: () => {

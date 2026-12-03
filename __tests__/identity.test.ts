@@ -12,24 +12,9 @@ import {
 } from '../src/backend/profile';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getInstallationId, INSTALLATION_ID_KEY, newInstallationId } from '../src/backend/installation';
-import {
-  EMPTY_SYNC_STATE,
-  isDeletedSetError,
-  isPermanentError,
-  loadSyncState,
-  queueSetDelete,
-  sanitizeSyncState,
-  saveSyncState,
-  skipReason,
-  SyncBackend,
-  syncSets,
-  syncStatus,
-  SYNC_STATE_KEY,
-  toSetPayload,
-} from '../src/backend/sync';
+import { toSetPayload } from '../src/backend/sync';
 import { DETECTOR_ALGORITHM_VERSION, traceResolution } from '../src/core';
 import { deleteSet } from '../src/backend/setDelete';
-import { notifyHistoryChanged, onHistoryChanged } from '../src/backend/syncEvents';
 
 class MemoryKV implements KeyValueStore {
   data = new Map<string, string>();
@@ -231,263 +216,40 @@ describe('set payload', () => {
       ]),
     ).toBe(200);
   });
-
-  it('skips sets the server would reject', () => {
-    expect(skipReason(record('a', T0))).toBeNull();
-    expect(skipReason(record('b', T0, 0))).toBe('no reps');
-    expect(skipReason({ ...record('c', T0), endedAt: T0 - 1 })).toBe('bad times');
-    expect(skipReason({ ...record('d', T0), endedAt: T0 + 3 * 3600_000 })).toMatch(/2 hours/);
-    expect(skipReason({ ...record('e', T0), battleId: '11111111-1111-4111-8111-111111111111' })).toMatch(/challenge/);
-  });
-
-  it('classifies errors', () => {
-    expect(isPermanentError({ code: '23514' })).toBe(true);
-    expect(isPermanentError({ code: '22023' })).toBe(true);
-    expect(isPermanentError({ code: 'PGRST301' })).toBe(false);
-    expect(isPermanentError({})).toBe(false);
-    expect(isDeletedSetError({ code: '22023', message: 'set was deleted' })).toBe(true);
-    expect(isDeletedSetError({ code: '22023', message: 'invalid parameter' })).toBe(false);
-  });
-});
-
-function fakeBackend(remote: string[] = []) {
-  const calls: string[] = [];
-  const deletes: string[] = [];
-  const failOn = new Map<string, { code?: string; message: string }>();
-  let listCalls = 0;
-  const backend: SyncBackend = {
-    submitSet: async (p) => {
-      calls.push(p.id as string);
-      return { error: failOn.get(p.id as string) ?? null };
-    },
-    deleteSet: async (_userId, id) => {
-      deletes.push(id);
-      return { error: failOn.get(`delete:${id}`) ?? null };
-    },
-    listUploadedIds: async () => {
-      listCalls++;
-      return remote;
-    },
-    listDeletedIds: async () => [],
-  };
-  return { backend, calls, deletes, failOn, listCalls: () => listCalls };
-}
-
-describe('syncSets', () => {
-  const history = [record('new', T0 + 2000_000), record('old', T0), record('empty', T0 + 1000, 0), record('mid', T0 + 1000_000)];
-
-  it('reconciles once, uploads oldest first, then does nothing', async () => {
-    const kv = new MemoryKV();
-    const f = fakeBackend(['mid']);
-    const r = await syncSets({ backend: f.backend, kv, userId: 'u1', history, ctx });
-    expect(f.calls).toEqual(['old', 'new']);
-    expect(r).toMatchObject({ uploaded: 2, rejected: 0, pending: 0, error: null });
-    expect(syncStatus(history, r.state)).toEqual({ eligible: 3, backedUp: 3, rejected: 0 });
-
-    const again = await syncSets({ backend: f.backend, kv, userId: 'u1', history, ctx });
-    expect(again.uploaded).toBe(0);
-    expect(f.calls).toHaveLength(2);
-    expect(f.listCalls()).toBe(1);
-  });
-
-  it('marks bad data as rejected and stops on network errors', async () => {
-    const kv = new MemoryKV();
-    const f = fakeBackend();
-    f.failOn.set('old', { code: '23514', message: 'check' });
-    f.failOn.set('mid', { message: 'Network request failed' });
-    const r = await syncSets({ backend: f.backend, kv, userId: 'u1', history, ctx });
-    expect(f.calls).toEqual(['old', 'mid']);
-    expect(r).toMatchObject({ uploaded: 0, rejected: 1, pending: 2, error: 'Network request failed' });
-
-    f.failOn.delete('mid');
-    const r2 = await syncSets({ backend: f.backend, kv, userId: 'u1', history, ctx });
-    expect(f.calls).toEqual(['old', 'mid', 'mid', 'new']);
-    expect(r2).toMatchObject({ uploaded: 2, pending: 0 });
-    expect(syncStatus(history, r2.state)).toEqual({ eligible: 3, backedUp: 2, rejected: 1 });
-  });
-
-  it('starts over for a different account', async () => {
-    const kv = new MemoryKV();
-    await syncSets({ backend: fakeBackend().backend, kv, userId: 'u1', history, ctx });
-    const f2 = fakeBackend();
-    const r = await syncSets({ backend: f2.backend, kv, userId: 'u2', history, ctx });
-    expect(f2.calls).toEqual(['old', 'mid', 'new']);
-    expect(r.state.userId).toBe('u2');
-  });
-
-  it('retries reconciliation when listing fails', async () => {
-    const kv = new MemoryKV();
-    const backend: SyncBackend = {
-      submitSet: jest.fn(),
-      deleteSet: jest.fn(),
-      listUploadedIds: async () => {
-        throw new Error('offline');
-      },
-      listDeletedIds: async () => [],
-    };
-    const r = await syncSets({ backend, kv, userId: 'u1', history, ctx });
-    expect(r.error).toBe('offline');
-    expect(backend.submitSet).not.toHaveBeenCalled();
-    expect((await loadSyncState(kv)).reconciled).toBe(false);
-  });
-
-  it('survives corrupt saved state', async () => {
-    const kv = new MemoryKV();
-    kv.data.set(SYNC_STATE_KEY, '{nope');
-    expect((await loadSyncState(kv)).uploaded).toEqual([]);
-    expect(sanitizeSyncState({ userId: 3, uploaded: ['a', 1], reconciled: 'yes' })).toEqual({
-      userId: null,
-      uploaded: ['a'],
-      rejected: [],
-      reconciled: false,
-      deleting: [],
-    });
-  });
-
-  it('deletes queued sets before uploading, and keeps the queue when offline', async () => {
-    const kv = new MemoryKV();
-    const f = fakeBackend();
-    await syncSets({ backend: f.backend, kv, userId: 'u1', history, ctx });
-    // 'mid' deleted on the phone: gone from history, queued for the backup.
-    await queueSetDelete(kv, 'mid', 'u1');
-    const left = history.filter((r) => r.id !== 'mid');
-    f.failOn.set('delete:mid', { message: 'Network request failed' });
-    const offline = await syncSets({ backend: f.backend, kv, userId: 'u1', history: left, ctx });
-    expect(offline).toMatchObject({ deleted: 0, error: 'Network request failed' });
-    expect((await loadSyncState(kv)).deleting).toEqual(['mid']);
-
-    f.failOn.delete('delete:mid');
-    const online = await syncSets({ backend: f.backend, kv, userId: 'u1', history: left, ctx });
-    expect(online).toMatchObject({ deleted: 1, uploaded: 0, error: null });
-    expect(f.deletes).toEqual(['mid', 'mid']);
-    expect(online.state.deleting).toEqual([]);
-    expect(online.state.uploaded).not.toContain('mid');
-    expect(f.calls.filter((id) => id === 'mid')).toHaveLength(1);
-  });
-
-  it('drops tombstoned sets on this phone and never uploads them', async () => {
-    const kv = new MemoryKV();
-    const f = fakeBackend();
-    const dropped: string[] = [];
-    f.backend.listDeletedIds = async () => ['old'];
-    const r = await syncSets({
-      backend: f.backend,
-      kv,
-      userId: 'u1',
-      history,
-      ctx,
-      dropLocal: async (ids) => {
-        dropped.push(...ids);
-      },
-    });
-    expect(dropped).toEqual(['old']);
-    expect(r).toMatchObject({ dropped: 1, uploaded: 2, error: null });
-    expect(f.calls).toEqual(['mid', 'new']);
-    expect(r.state.uploaded).not.toContain('old');
-  });
-
-  it('does not upload when the tombstone list cannot be fetched', async () => {
-    const kv = new MemoryKV();
-    const backend: SyncBackend = {
-      submitSet: jest.fn(),
-      deleteSet: jest.fn(),
-      listUploadedIds: async () => [],
-      listDeletedIds: async () => {
-        throw new Error('offline');
-      },
-    };
-    const r = await syncSets({ backend, kv, userId: 'u1', history, ctx });
-    expect(r.error).toBe('offline');
-    expect(backend.submitSet).not.toHaveBeenCalled();
-  });
-
-  it('drops a set the server refuses as already deleted', async () => {
-    const kv = new MemoryKV();
-    const f = fakeBackend();
-    f.failOn.set('old', { code: '22023', message: 'set was deleted' });
-    const dropped: string[] = [];
-    const r = await syncSets({
-      backend: f.backend,
-      kv,
-      userId: 'u1',
-      history,
-      ctx,
-      dropLocal: async (ids) => {
-        dropped.push(...ids);
-      },
-    });
-    expect(dropped).toEqual(['old']);
-    expect(r).toMatchObject({ dropped: 1, uploaded: 2, rejected: 0, error: null });
-    expect(f.calls).toEqual(['old', 'mid', 'new']);
-    expect(r.state.rejected).not.toContain('old');
-    expect(r.state.uploaded).not.toContain('old');
-  });
-});
-
-describe('queueSetDelete', () => {
-  it('queues for the signed-in account, once', async () => {
-    const kv = new MemoryKV();
-    await queueSetDelete(kv, 'a', 'u1');
-    const s = await queueSetDelete(kv, 'a', 'u1');
-    expect(s).toMatchObject({ userId: 'u1', deleting: ['a'] });
-  });
-
-  it('signed out: queues only sets the last account backed up', async () => {
-    const kv = new MemoryKV();
-    expect((await queueSetDelete(kv, 'a', null)).deleting).toEqual([]);
-    await saveSyncState(kv, { ...EMPTY_SYNC_STATE, userId: 'u1', uploaded: ['a'] });
-    expect(await queueSetDelete(kv, 'b', null)).toMatchObject({ deleting: [] });
-    expect(await queueSetDelete(kv, 'a', null)).toMatchObject({ deleting: ['a'], uploaded: [] });
-  });
 });
 
 describe('deleteSet', () => {
   const rec = (o = {}) => ({ ...record('s1', T0), ...o });
-  it('removes the set here and queues the backup copy', async () => {
-    const kv = new MemoryKV();
+  it('removes the set here and queues the server delete', async () => {
     const removed: string[] = [];
-    const r = await deleteSet({ record: rec(), userId: 'u1', kv, removeLocal: async (id) => removed.push(id), inChallenge: async () => false });
+    const queued: string[] = [];
+    const r = await deleteSet({ record: rec(), userId: 'u1', queueDelete: async (id) => queued.push(id), removeLocal: async (id) => removed.push(id), inChallenge: async () => false });
     expect(r).toEqual({ ok: true });
     expect(removed).toEqual(['s1']);
-    expect((await loadSyncState(kv)).deleting).toEqual(['s1']);
+    expect(queued).toEqual(['s1']);
   });
 
   it('keeps challenge sets, on the phone and on the server', async () => {
-    const kv = new MemoryKV();
     const removeLocal = jest.fn(async () => {});
-    expect(await deleteSet({ record: rec({ challengeId: 'c1' }), userId: 'u1', kv, removeLocal, inChallenge: null })).toEqual({ ok: false, reason: 'challenge' });
-    expect(await deleteSet({ record: rec(), userId: 'u1', kv, removeLocal, inChallenge: async () => true })).toEqual({ ok: false, reason: 'challenge' });
+    const queueDelete = jest.fn(async () => {});
+    expect(await deleteSet({ record: rec({ challengeId: 'c1' }), userId: 'u1', queueDelete, removeLocal, inChallenge: null })).toEqual({ ok: false, reason: 'challenge' });
+    expect(await deleteSet({ record: rec(), userId: 'u1', queueDelete, removeLocal, inChallenge: async () => true })).toEqual({ ok: false, reason: 'challenge' });
     expect(removeLocal).not.toHaveBeenCalled();
-    expect((await loadSyncState(kv)).deleting).toEqual([]);
+    expect(queueDelete).not.toHaveBeenCalled();
   });
 
   it('offline: deletes here and leaves the server delete queued', async () => {
-    const kv = new MemoryKV();
+    const queued: string[] = [];
     const r = await deleteSet({
       record: rec(),
       userId: 'u1',
-      kv,
+      queueDelete: async (id) => queued.push(id),
       removeLocal: async () => {},
       inChallenge: async () => {
         throw new Error('offline');
       },
     });
     expect(r).toEqual({ ok: true });
-    expect((await loadSyncState(kv)).deleting).toEqual(['s1']);
-  });
-});
-
-describe('history change events', () => {
-  it('notifies listeners and isolates failures', () => {
-    const seen: number[] = [];
-    const off1 = onHistoryChanged(() => {
-      throw new Error('boom');
-    });
-    const off2 = onHistoryChanged(() => seen.push(1));
-    notifyHistoryChanged();
-    off2();
-    notifyHistoryChanged();
-    off1();
-    expect(seen).toEqual([1]);
+    expect(queued).toEqual(['s1']);
   });
 });

@@ -7,13 +7,11 @@ import { SummaryScreen } from '../../screens/SummaryScreen';
 import { useBackend } from '../../backend/BackendProvider';
 import { useIdentity } from '../../backend/IdentityProvider';
 import { summaryChallengeOffer } from '../../battles/challengeFromSet';
-import { historyStore } from '../../session/useSession';
+import { outbox } from '../../outbox/runner';
 import { fetchMyProgress, fetchSetCelebration } from '../../backend/progressClient';
-import { loadSyncState } from '../../backend/sync';
 import { supabase } from '../../backend/supabase';
 import { Celebration, pendingSets, phoneCount } from '../../progress';
 import { TodayCard, todayCard } from '../../progress/summaryModel';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAppState } from '../appState';
 import { Frame } from '../frame';
 import type { Props } from '../types';
@@ -34,9 +32,8 @@ export function SummaryRoute({ navigation, route }: Props<'Summary'>) {
     let cancelled = false;
     // The database works out the Today card and the badge from every set, including this one if it has not uploaded yet.
     (async () => {
-      const [rows, sync] = await Promise.all([historyStore.load(), loadSyncState(AsyncStorage)]);
-      const records = rows.some((r) => r.id === record.id) ? rows : [record, ...rows];
-      const pending = pendingSets(records, sync, userId);
+      const waiting = await outbox.snapshot();
+      const pending = pendingSets(waiting.entries, userId);
       const [progress, badge] = await Promise.all([fetchMyProgress(client, pending), fetchSetCelebration(client, record.id, pending)]);
       if (cancelled) return;
       setToday(todayCard(progress));

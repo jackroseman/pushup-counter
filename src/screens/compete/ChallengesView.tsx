@@ -11,7 +11,7 @@ import { rememberBattles } from '../../battles/battleCache';
 import { challengesEmpty } from '../../battles/challengeView';
 import { Battle, friendlyError } from '../../battles/model';
 import type { OpenChallenge } from '../../battles/openChallenges';
-import { flushBattleUploads, onBattleUploads } from '../../battles/uploader';
+import { outbox, retryOutboxNow } from '../../outbox/runner';
 import { ChallengeNotifications } from '../../components/NotificationPrompt';
 import { REFRESH_FAILED } from '../../progress';
 import { EmptyState, Icon, Text, color, gutter, space, type } from '../../ui';
@@ -46,7 +46,7 @@ export function ChallengesView({
   const load = useCallback(async () => {
     if (!supabase || !sessionReady) return;
     void authEpoch; // rebuilds this callback after a restored or refreshed session
-    flushBattleUploads().catch(() => {});
+    retryOutboxNow().catch(() => {});
     const [r, o, f] = await Promise.all([api.myBattles(supabase), api.myOpenChallenges(supabase), api.friends(supabase)]);
     if (f.ok) setFriendCount((f.data ?? []).filter((x) => x.relation === 'friend').length);
     if (o.ok) setOpen(o.data ?? []);
@@ -64,7 +64,7 @@ export function ChallengesView({
       load();
     }, [load]),
   );
-  useEffect(() => onBattleUploads(() => load()), [load]);
+  useEffect(() => outbox.onChange(() => load()), [load]);
   // A push arriving while the app is open usually means something changed.
   useEffect(() => {
     const sub = Notifications.addNotificationReceivedListener(() => load());

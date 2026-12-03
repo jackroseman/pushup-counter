@@ -71,6 +71,7 @@ export function ListRow({
   icon,
   leading,
   value,
+  valueTone,
   trailing,
   chevron,
   switchValue,
@@ -87,6 +88,8 @@ export function ListRow({
   icon?: IconName;
   leading?: React.ReactNode;
   value?: string;
+  /** A colour for the value, for a state that needs a look (amber). Defaults to secondary. */
+  valueTone?: string;
   trailing?: React.ReactNode;
   chevron?: boolean;
   switchValue?: boolean;
@@ -117,7 +120,7 @@ export function ListRow({
       {value || trailing || switchValue !== undefined || chevron ? (
         <View style={styles.trailing}>
           {value ? (
-            <Text variant="body" tone="secondary" numberOfLines={1}>
+            <Text variant="body" tone={valueTone ?? 'secondary'} numberOfLines={1}>
               {value}
             </Text>
           ) : null}

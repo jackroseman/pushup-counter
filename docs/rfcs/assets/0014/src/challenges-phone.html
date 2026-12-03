@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=390">
+<title>MOCKUP · Admin challenges · phone</title>
+<link rel="stylesheet" href="base.css">
+<body>
+<div class="phone">
+  <div class="mock-banner">MOCKUP · PLACEHOLDER COPY</div>
+  <div class="status">
+    <span>11:21</span>
+    <span class="icons" aria-hidden="true">
+      <svg width="17" height="11" viewBox="0 0 17 11" fill="#fff"><rect x="0" y="6" width="3" height="5" rx="0.5"/><rect x="4.5" y="4" width="3" height="7" rx="0.5"/><rect x="9" y="2" width="3" height="9" rx="0.5"/><rect x="13.5" y="0" width="3" height="11" rx="0.5"/></svg>
+      <svg width="16" height="12" viewBox="0 0 16 12" fill="none"><path d="M1 4.5a7 7 0 0 1 14 0" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/><path d="M3.6 7a4.2 4.2 0 0 1 8.8 0" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/><circle cx="8" cy="10" r="1.2" fill="#fff"/></svg>
+      <svg width="27" height="13" viewBox="0 0 27 13"><rect x="0.5" y="0.5" width="23" height="12" rx="3.5" stroke="#fff" stroke-opacity=".5"/><rect x="2" y="2" width="18" height="9" rx="2" fill="#fff"/><rect x="24" y="4" width="2" height="5" rx="0.8" fill="#fff" fill-opacity=".5"/></svg>
+    </span>
+  </div>
+  <header class="topbar">
+    <div class="topbar-row">
+      <span class="brand"><img src="icon.png" width="32" height="32" alt="">Admin</span>
+      <span class="pill staging">STAGING</span>
+      <span class="hit ghost">Sign out</span>
+    </div>
+    <div class="tabs" role="tablist">
+      <span class="tab">Metrics</span>
+      <span class="tab on">Challenges</span>
+    </div>
+  </header>
+  <main class="content">
+    <p class="meta">This tab lands after the community-challenge RFC (#92). Fields below are examples only.</p>
+    <h1 style="margin-top:6px">Community challenges</h1>
+    <div class="btn compact" style="margin-top:16px;width:100%">New challenge</div>
+
+    <div class="card list" style="margin-top:16px">
+      <div class="item">
+        <div><b>Most push-ups in January</b><div class="s" style="margin-top:2px">Jan 1–31 · opt-in · no reward yet</div></div>
+        <span class="pill staging">Live on staging</span>
+      </div>
+      <div class="item">
+        <div><b>100 a day for 100 days</b><div class="s" style="margin-top:2px">Starts Jan 1 · daily goal</div></div>
+        <span class="pill">Draft</span>
+      </div>
+    </div>
+    <p class="s" style="margin-top:8px">List data is invented for this mockup. The real list comes from the database after #92 lands.</p>
+
+    <div class="card" style="margin-top:16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <h2 style="margin:0;font-size:17px;line-height:22px;letter-spacing:0">Edit challenge</h2>
+        <span class="pill staging">Live on staging</span>
+      </div>
+      <label>Title<input value="Most push-ups in January"></label>
+      <label>Short description<textarea>Join anyone in the app. Most push-ups in January wins.</textarea></label>
+      <label>Starts<input value="Jan 1, 2027"></label>
+      <label>Ends<input value="Jan 31, 2027"></label>
+      <label>Goal type<select><option>Most reps in the window</option></select></label>
+      <label>Who can join<select><option>Anyone signed in</option></select></label>
+      <div class="steps">
+        <span class="step done"><b>1</b> Draft<span class="line"></span></span>
+        <span class="step on"><b>2</b> Live on staging<span class="line"></span></span>
+        <span class="step"><b>3</b> Live in production</span>
+      </div>
+      <div class="actions">
+        <span class="btn compact gray">Save draft</span>
+        <span class="btn compact gray">Open on staging</span>
+        <span class="btn compact">Promote to production</span>
+        <span class="btn compact ghost">Unpublish from staging</span>
+      </div>
+      <p class="s" style="margin-top:12px">You are on the staging dashboard. Promote copies this challenge into production. It does not copy people or sets. A staging sync from production leaves this draft alone.</p>
+    </div>
+  </main>
+  <div class="home-bar"></div>
+</div>
+</body>
+</html>

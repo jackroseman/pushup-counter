@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<title>MOCKUP · Admin metrics · desktop</title>
+<link rel="stylesheet" href="base.css">
+<body>
+<div class="desktop">
+  <div class="mock-banner">MOCKUP · SAMPLE NUMBERS</div>
+  <header class="topbar">
+    <div class="topbar-row">
+      <span class="brand"><img src="icon.png" width="32" height="32" alt="">Rep Royale admin</span>
+      <div class="tabs" style="width:280px;margin:0 16px" role="tablist">
+        <span class="tab on">Metrics</span>
+        <span class="tab">Challenges</span>
+      </div>
+      <span style="flex:1"></span>
+      <span class="pill">PRODUCTION</span>
+      <span class="hit ghost" style="margin-left:8px">Sign out</span>
+    </div>
+  </header>
+  <main class="content">
+    <p class="meta">Updated 10:04 PM · all days in New York time</p>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
+      <h1>Overview</h1>
+      <div class="ranges" style="margin:0">
+        <span class="hit">7 days</span>
+        <span class="hit on">30 days</span>
+        <span class="hit">90 days</span>
+      </div>
+    </div>
+    <div class="tiles four" style="margin-top:12px">
+      <div class="card"><div class="k">Users</div><div class="v">—</div><div class="s">+— this week</div></div>
+      <div class="card"><div class="k">Active today</div><div class="v">—</div><div class="s">Week — · Month —</div></div>
+      <div class="card"><div class="k">Sets</div><div class="v">—</div><div class="s">— today</div></div>
+      <div class="card"><div class="k">Reps</div><div class="v">—</div><div class="s">— today</div></div>
+    </div>
+
+    <h2 class="h-section">Daily active users</h2>
+    <div class="card">
+      <div class="bars" style="height:120px;gap:6px">
+        <i style="height:30%"></i><i style="height:42%"></i><i style="height:35%"></i><i style="height:58%"></i><i style="height:50%"></i><i style="height:64%"></i><i style="height:48%"></i><i style="height:70%"></i><i style="height:55%"></i><i style="height:62%"></i><i style="height:80%"></i><i style="height:66%"></i><i style="height:74%"></i><i style="height:40%"></i><i style="height:52%"></i><i style="height:61%"></i><i style="height:45%"></i><i style="height:72%"></i><i style="height:58%"></i><i style="height:67%"></i><i style="height:77%"></i><i style="height:63%"></i><i style="height:69%"></i><i style="height:54%"></i><i style="height:71%"></i><i style="height:60%"></i><i style="height:75%"></i><i style="height:68%"></i><i style="height:82%"></i><i class="t" style="height:90%"></i>
+      </div>
+      <div class="s" style="margin-top:8px">Illustrative bars. Real data comes from the database.</div>
+    </div>
+
+    <h2 class="h-section">Set sync health</h2>
+    <div class="tiles four">
+      <div class="card"><div class="k">Accepted first try</div><div class="v ok">—%</div></div>
+      <div class="card"><div class="k">Waiting</div><div class="v">—</div><div class="s">In the outbox</div></div>
+      <div class="card"><div class="k">Failed</div><div class="v">—</div><div class="s">Rejected</div></div>
+      <div class="card"><div class="k">Median upload</div><div class="v">—</div></div>
+    </div>
+    <div class="card" style="margin-top:10px">
+      <table>
+        <tr><th>Rejections by reason</th><th class="r">Count</th></tr>
+        <tr><td>too_long</td><td class="r">—</td></tr>
+        <tr><td>no_reps</td><td class="r">—</td></tr>
+      </table>
+    </div>
+
+    <h2 class="h-section">Retention</h2>
+    <div class="tiles three">
+      <div class="card"><div class="k">Day 1</div><div class="v">—%</div><div class="s">— of —</div></div>
+      <div class="card"><div class="k">Day 7</div><div class="v">—%</div><div class="s">— of —</div></div>
+      <div class="card"><div class="k">Day 30</div><div class="v">—%</div><div class="s">— of —</div></div>
+    </div>
+
+    <h2 class="h-section">Challenges</h2>
+    <div class="tiles three">
+      <div class="card"><div class="k">Created</div><div class="v">—</div></div>
+      <div class="card"><div class="k">Completed</div><div class="v">—</div></div>
+      <div class="card"><div class="k">Acceptance rate</div><div class="v">—%</div></div>
+    </div>
+
+    <h2 class="h-section">Notifications</h2>
+    <div class="tiles two">
+      <div class="card"><div class="k">Notifications on</div><div class="v">— users</div></div>
+      <div class="card"><div class="k">Notifications off</div><div class="v">— users</div></div>
+    </div>
+
+    <h2 class="h-section">Free-tier usage</h2>
+    <div class="tiles two">
+      <div class="card"><div class="k">Database size</div><div class="v" style="font-size:22px;line-height:28px">— of 500 MB</div><div class="bar"><b style="width:8%"></b></div></div>
+      <div class="card"><div class="k">Connections</div><div class="v" style="font-size:22px;line-height:28px">— of 60</div><div class="bar"><b style="width:40%"></b></div></div>
+    </div>
+    <p class="s" style="margin-top:8px">Other services (Vercel, Expo, Resend) show "Check in the service dashboard" until question 5 is decided.</p>
+
+    <h2 class="h-section">Reports</h2>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap">
+        <div>
+          <b>@username</b>
+          <div class="s" style="margin-top:2px">Reported by @username · reason · 2 other open</div>
+        </div>
+        <div class="actions" style="margin:0">
+          <span class="btn compact gray">Dismiss</span>
+          <span class="btn compact gray">Reset name</span>
+          <span class="btn compact danger">Remove</span>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

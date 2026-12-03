@@ -160,7 +160,13 @@ export function createOutbox(deps: OutboxDeps) {
       return [];
     }
   };
-  const write = (entries: readonly OutboxEntry[]) => kv.setItem(OUTBOX_KEY, JSON.stringify(entries));
+  const write = async (entries: readonly OutboxEntry[]) => {
+    const raw = JSON.stringify(entries);
+    if ((await kv.getItem(OUTBOX_KEY)) === raw) return false;
+    await kv.setItem(OUTBOX_KEY, raw);
+    changed();
+    return true;
+  };
 
   const listeners = new Set<() => void>();
   const changed = () => {
@@ -181,7 +187,6 @@ export function createOutbox(deps: OutboxDeps) {
       const next: SetEntry = { kind: 'set', attempts: 0, nextAttemptAt: t, ...entry, queuedAt: entry.queuedAt ?? t };
       // The same set queued again (for example linked to a challenge) replaces the earlier entry.
       await write([...list.filter((e) => !(e.kind === 'set' && e.clientSetId === next.clientSetId)), next]);
-      changed();
     });
 
   /** Queues the delete of a set. A set still waiting to upload is dropped from the queue first. */
@@ -191,7 +196,6 @@ export function createOutbox(deps: OutboxDeps) {
       const t = now();
       const rest = list.filter((e) => e.clientSetId !== clientSetId);
       await write([...rest, { kind: 'delete', clientSetId, userId, queuedAt: t, attempts: 0, nextAttemptAt: t }]);
-      changed();
     });
 
   const snapshot = async (): Promise<OutboxSnapshot> => {
@@ -303,7 +307,6 @@ export function createOutbox(deps: OutboxDeps) {
     const list = await exclusive(read);
     const next = list.filter((e) => e.userId === null || e.userId === userId).map((e) => e.nextAttemptAt);
     result.nextAttemptAt = next.length ? Math.min(...next) : null;
-    changed();
     return result;
   };
 

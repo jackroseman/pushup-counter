@@ -99,24 +99,32 @@ export function ChallengeScreen({
     setJustActed(!!promptNotifications);
   }
 
+  const again = useRef(false);
   const load = useCallback(async () => {
     if (!supabase || !sessionReady) return;
     void authEpoch; // rebuilds this callback after a restored or refreshed session
-    const ticket = ++loadSeq.current;
+    if (inFlight.current > 0) {
+      again.current = true;
+      return;
+    }
     inFlight.current += 1;
     try {
-      const waiting = await outbox.snapshot();
-      if (ticket !== loadSeq.current) return;
-      setPending(waiting.entries.some((x) => x.kind === 'set' && x.challengeId === battleId));
-      const [r, o] = await Promise.all([api.battle(supabase, battleId), api.myOpenChallenges(supabase)]);
-      if (ticket !== loadSeq.current) return;
-      setNow(Date.now());
-      if (o.ok) setOpenRow((o.data ?? []).find((row) => row.challengeId === battleId) ?? null);
-      if (r.ok) {
-        setB(r.data);
-        setError(null);
-        if (r.data) rememberBattles([r.data]);
-      } else setError(friendlyError(r.message));
+      do {
+        again.current = false;
+        const ticket = ++loadSeq.current;
+        const waiting = await outbox.snapshot();
+        if (ticket !== loadSeq.current) continue;
+        setPending(waiting.entries.some((x) => x.kind === 'set' && x.challengeId === battleId));
+        const [r, o] = await Promise.all([api.battle(supabase, battleId), api.myOpenChallenges(supabase)]);
+        if (ticket !== loadSeq.current) continue;
+        setNow(Date.now());
+        if (o.ok) setOpenRow((o.data ?? []).find((row) => row.challengeId === battleId) ?? null);
+        if (r.ok) {
+          setB(r.data);
+          setError(null);
+          if (r.data) rememberBattles([r.data]);
+        } else setError(friendlyError(r.message));
+      } while (again.current);
     } finally {
       inFlight.current = Math.max(0, inFlight.current - 1);
     }

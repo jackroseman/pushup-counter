@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator } from 'react-native';
 
 import { YouScreen } from '../../screens/YouScreen';
 import { supabase } from '../../backend/supabase';
@@ -14,6 +15,7 @@ import { buildYou } from '../../progress/you';
 import { useRepTotals } from '../../progress/useRepTotals';
 import { useAppState } from '../appState';
 import { Frame } from '../frame';
+import { EmptyState, color, space } from '../../ui';
 import type { TabProps } from '../types';
 import { useFocusNow } from './useFocusNow';
 
@@ -53,7 +55,22 @@ export function YouRoute({ navigation, route }: TabProps<'You'>) {
   const nowMs = useFocusNow(navigation);
   const doc = session ? remote.doc : null;
   const rep = useRepTotals(session?.user.id ?? null, doc);
-  if (!doc) return <Frame kind="tab">{null}</Frame>;
+  if (!doc) {
+    return (
+      <Frame kind="tab">
+        {remote.status === 'error' ? (
+          <EmptyState
+            icon="info"
+            title="Couldn't load this"
+            actionTitle="Try again"
+            onAction={() => void refreshRemote()}
+          />
+        ) : (
+          <ActivityIndicator style={{ marginTop: space.block }} color={color.secondary} />
+        )}
+      </Frame>
+    );
+  }
   const model = buildYou({ doc, nowMs, timeZone: zone });
   // The chart is the database's answer and nothing else.
   const chart =

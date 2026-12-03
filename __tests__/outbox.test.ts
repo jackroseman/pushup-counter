@@ -416,3 +416,38 @@ describe('discarding old unsent sets on the first launch with the outbox', () =>
     expect(await discardLegacyUploads(kv)).toBe(0);
   });
 });
+
+describe('outbox: onChange only when the queue changes', () => {
+  it('an empty flush emits no change, so a load subscribed to onChange cannot loop', async () => {
+    const s = setup();
+    let changes = 0;
+    let loads = 0;
+    // The old ChallengesView pattern: load flushes the outbox, and onChange reloads.
+    const load = async () => {
+      loads += 1;
+      if (loads > 20) return;
+      await s.outbox.flush('u1', 'manual');
+    };
+    s.outbox.onChange(() => {
+      changes += 1;
+      void load();
+    });
+    await load();
+    expect(loads).toBe(1);
+    expect(changes).toBe(0);
+    expect(await ids(s.outbox)).toEqual([]);
+  });
+
+  it('a flush that actually changes the queue still notifies listeners', async () => {
+    const s = setup();
+    let changes = 0;
+    s.outbox.onChange(() => {
+      changes += 1;
+    });
+    await queue(s.outbox, 's1');
+    expect(changes).toBe(1);
+    await s.outbox.flush('u1', 'launch');
+    expect(changes).toBe(2);
+    expect(await ids(s.outbox)).toEqual([]);
+  });
+});

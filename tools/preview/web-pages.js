@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // npm --prefix tools/preview run capture:web [-- --no-video]
-// Screenshots the invite web page (web/, served at https://reproyale.vercel.app/i/<code>) in each
+// Screenshots the invite web page (web/, served at the public site origin /i/<code>) in each
 // variant, at the same phone size as the app captures, into out/captures/web-invite/. With
 // lib/recorder.js present it also records each variant (scrolling through the page) and joins
 // the phone variants into web-invite.mp4.

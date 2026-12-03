@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "npm install --no-audit --no-fund",
-  "buildCommand": "node scripts/check.js",
+  "buildCommand": "node scripts/render.js && node scripts/check.js",
   "outputDirectory": "public",
   "ignoreCommand": "git diff --quiet HEAD^ HEAD -- .",
   "rewrites": [{ "source": "/i/:code", "destination": "/api/invite?code=:code" }],

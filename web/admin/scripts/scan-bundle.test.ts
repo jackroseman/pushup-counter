@@ -21,13 +21,19 @@ describe('scanBundle', () => {
     bundle(`const a="${jwt('anon')}";const b="sb_publishable_abc123"`);
     expect(scanBundle(dir)).toEqual([]);
   });
-  it.each(['service_role', 'sb_secret_abc', 'RESEND_API_KEY', 'VERCEL_TOKEN', 'EXPO_TOKEN', 'SUPABASE_MANAGEMENT_TOKEN', '-----BEGIN PRIVATE KEY-----'])(
+  it.each(['service_role', 'RESEND_API_KEY', 'VERCEL_TOKEN', 'EXPO_TOKEN', 'SUPABASE_MANAGEMENT_TOKEN', '-----BEGIN PRIVATE KEY-----'])(
     'fails a bundle containing %s',
     (marker) => {
       bundle(`x="${marker}"`);
       expect(scanBundle(dir)).toHaveLength(1);
     },
   );
+  it('fails a full Supabase secret key but not the bare prefix library code mentions', () => {
+    bundle('if (key.startsWith("sb_secret_")) warn()');
+    expect(scanBundle(dir)).toEqual([]);
+    bundle('x="sb_secret_abcdefghijklmnopqrstuvwx"');
+    expect(scanBundle(dir)).toHaveLength(1);
+  });
   it('fails a service-role or admin JWT', () => {
     bundle(`x="${jwt('admin')}"`);
     expect(scanBundle(dir)).toHaveLength(1);

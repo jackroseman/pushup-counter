@@ -128,3 +128,45 @@ body {
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+
+/* Sign-in, denied and not-connected screens */
+.topbar-end { display: inline-flex; align-items: center; gap: 12px; }
+.pill-quiet { background: transparent; border: 1px solid var(--separator); padding: 0 14px; }
+.centered { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; min-height: 60vh; text-align: center; }
+.centered .state { justify-content: center; margin: 0; }
+.title { margin: 0; font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -0.02em; }
+.apple {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  color: #000;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.apple:disabled { opacity: 0.6; cursor: default; }
+.apple:focus-visible { outline: 2px solid var(--label); outline-offset: 3px; }
+
+/* Metrics */
+.card.wide { min-width: 0; }
+@media (min-width: 720px) { .card.wide { grid-column: 1 / -1; } }
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0 0; }
+@media (min-width: 1080px) { .wide .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.tile { padding: 12px; background: var(--elevated); border-radius: 12px; min-width: 0; }
+.tile dt { font-size: 13px; line-height: 18px; color: var(--secondary); }
+.tile dd { margin: 2px 0 0; font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -0.02em; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.note { margin: 12px 0 0; font-size: 13px; line-height: 18px; color: var(--secondary); }
+.bars { display: block; width: 100%; height: 120px; margin-top: 12px; fill: var(--signal); }
+.scroll { overflow-x: auto; margin-top: 12px; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 20px; font-variant-numeric: tabular-nums; }
+caption { text-align: left; padding-bottom: 6px; font-size: 13px; color: var(--secondary); }
+th, td { padding: 8px 8px 8px 0; text-align: right; border-top: 1px solid var(--separator); white-space: nowrap; }
+th[scope='col']:first-child, th[scope='row'] { text-align: left; font-weight: 500; }
+thead th { font-size: 13px; font-weight: 500; color: var(--secondary); border-top: 0; }

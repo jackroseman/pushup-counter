@@ -64,6 +64,8 @@ production.
 npm --prefix web/admin ci
 npm --prefix web/admin run dev      # local dev server at /admin/
 npm --prefix web/admin run check    # lint, types, unit tests, build, bundle scan
+# Playwright mocks the network, so it needs a build that has a backend to mock:
+SUPABASE_URL=<staging project url> SUPABASE_ANON_KEY=placeholder npm --prefix web/admin run build
 npx --prefix web/admin playwright install chromium   # once
 npm --prefix web/admin run e2e      # layout tests; screenshots land in web/admin/test-results/screenshots
 ```

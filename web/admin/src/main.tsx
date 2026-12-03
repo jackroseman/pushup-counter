@@ -1,24 +1,20 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Dashboard } from './Dashboard';
-import type { SectionStates } from './sections';
+import { App } from './App';
+import { createAdminApi } from './api';
+import { signInFailedInUrl } from './authRedirect';
 import './styles.css';
 
-// Live data arrives with sign-in, in the next change. Until then every section says so honestly.
-const NO_DATA_YET = {
-  overview: { kind: 'empty' },
-  'daily-active-users': { kind: 'empty' },
-  'set-sync-health': { kind: 'empty' },
-  retention: { kind: 'empty' },
-  challenges: { kind: 'empty' },
-  notifications: { kind: 'empty' },
-  'free-tier-usage': { kind: 'empty' },
-} as const satisfies SectionStates;
+// Read a failed sign-in off the address, then clean it so a reload does not repeat the message.
+const signInFailedOnArrival = signInFailedInUrl(window.location.search, window.location.hash);
+if (signInFailedOnArrival) window.history.replaceState(null, '', window.location.pathname);
+
+const api = __ADMIN_BACKEND__ ? createAdminApi(__ADMIN_BACKEND__, () => `${window.location.origin}/admin`) : null;
 
 const root = document.getElementById('root');
 if (!root) throw new Error('missing #root');
 createRoot(root).render(
   <StrictMode>
-    <Dashboard environment={__ADMIN_ENV__} sections={NO_DATA_YET} />
+    <App api={api} environment={__ADMIN_ENV__} signInFailedOnArrival={signInFailedOnArrival} />
   </StrictMode>,
 );

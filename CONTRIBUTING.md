@@ -135,6 +135,8 @@ Validate an EAS workflow: `eas workflow:validate .eas/workflows/build-dev.yml`.
   execute to `admin`. Add a step in `supabase/tests/admin.mjs` that calls it as the admin role and asserts the
   numbers. `npm run test:db` fails (guard in `supabase/tests/admin.mjs`) if a function lacks the gate or a test,
   or if anyone but the admin role can reach the schema.
+* The admin web app lives in `web/admin/` (see `web/README.md`). It is checked by the separate `admin-check` job,
+  and it must never receive a secret: only the anon/publishable Supabase key may reach the browser.
 * `.github/workflows/supabase-deploy.yml` runs `supabase db push` **only on a push to `dev`
   (staging) or `main` (prod)** when `supabase/migrations/` or `supabase/functions/` changes, never on PRs. It also deploys
   every Edge Function in `supabase/functions/` (folders starting with `_` are shared code). The

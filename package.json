@@ -69,7 +69,8 @@
     "testPathIgnorePatterns": [
       "/node_modules/",
       "/modules/.*/node_modules/",
-      "/supabase/"
+      "/supabase/",
+      "/web/"
     ]
   }
 }

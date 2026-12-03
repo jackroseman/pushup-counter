@@ -6,7 +6,7 @@ module.exports = defineConfig([
   expoConfig,
   {
     // supabase/functions is Deno code (URL / npm: imports), checked by the Supabase deploy.
-    ignores: ['dist/*', 'supabase/functions/**', 'modules/*/build/**'],
+    ignores: ['dist/*', 'web/**', 'supabase/functions/**', 'modules/*/build/**'],
   },
   {
     plugins: {

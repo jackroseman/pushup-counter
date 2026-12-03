@@ -2869,3 +2869,35 @@ Object.assign(checks, {
     ok(Number(t.total) === 99, 'other user total ' + t.total);
   },
 });
+
+// Year chart vs Lifetime, with the data shapes a real account has (the 626 vs 737 report): New York,
+// solo sets across several months, shallow reps that don't count, a set uploaded long after it was done,
+// a set recorded near local midnight, and a set in another recorded zone. Every number must come from the
+// same counted reps, so the year total plus earlier years is exactly Lifetime and the buckets add up.
+const RY = 'e1e1e1e1-0010-4e1e-8e1e-e1e1e1e1e1e1';
+const daysAgo = (n) => Date.now() - n * 86400000;
+const ryStarts = { 'ry-1': daysAgo(40), 'ry-2': daysAgo(33), 'ry-3': daysAgo(12), 'ry-4': daysAgo(5), 'ry-5': daysAgo(2) };
+steps.push(
+  ['year vs lifetime: setup a New York account with realistic sets', `insert into auth.users values ('${RY}');
+    ${as(RY)} insert into profiles(id, username, time_zone) values ('${RY}', 'rynyc', 'America/New_York'); reset role;
+    ${solo('ry-1', 5, RY, { start: ryStarts['ry-1'] })}
+    ${solo('ry-2', 22, RY, { start: ryStarts['ry-2'], bottoms: [0.15, 0.3] })}
+    ${solo('ry-3', 30, RY, { start: ryStarts['ry-3'] })}
+    ${solo('ry-4', 12, RY, { start: ryStarts['ry-4'], extra: { timeZone: 'Asia/Tokyo' } })}
+    ${solo('ry-5', 51, RY, { start: ryStarts['ry-5'] })}`],
+  ['year vs lifetime: the year chart, Lifetime and the day totals add up to the same reps', `${as(RY)}
+    select public.my_rep_totals('year') as t, (public.my_progress()->>'lifetimeReps')::int as lifetime,
+      (select coalesce(sum(counted_reps), 0)::int from daily_totals where user_id = '${RY}') as all_days,
+      (select coalesce(sum(counted_reps), 0)::int from daily_totals where user_id = '${RY}'
+         and local_date < date_trunc('year', (now() at time zone 'America/New_York'))::date) as earlier_years,
+      (select coalesce(sum(good_or_better_reps), 0)::int from set_metrics where user_id = '${RY}') as metrics_total; reset role;`],
+);
+checks['year vs lifetime: the year chart, Lifetime and the day totals add up to the same reps'] = (r) => {
+  const row = r[0][0];
+  const t = typeof row.t === 'string' ? JSON.parse(row.t) : row.t;
+  ok(Number(row.lifetime) === Number(row.metrics_total), `lifetime ${row.lifetime} vs counted reps ${row.metrics_total}`);
+  ok(Number(row.all_days) === Number(row.lifetime), `day totals ${row.all_days} vs lifetime ${row.lifetime}`);
+  ok(Number(t.total) + Number(row.earlier_years) === Number(row.lifetime), `year ${t.total} + earlier ${row.earlier_years} vs lifetime ${row.lifetime}`);
+  ok(t.buckets.reduce((n, b) => n + b.reps, 0) === Number(t.total), 'year buckets add up to the year total');
+  ok(Number(row.lifetime) < 5 + 22 + 30 + 12 + 51, 'the shallow reps in ry-2 are not counted: ' + row.lifetime);
+};

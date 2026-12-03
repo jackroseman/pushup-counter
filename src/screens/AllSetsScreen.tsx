@@ -3,8 +3,8 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { RangeChartCard, useChartSelection } from '../components/RangeChartCard';
 
-import type { RepTotalsByRange } from '../backend/repTotalsClient';
-import { DayGroup, SetRange, chartFromTotals, groupByDay, rangeChart } from '../progress/allSets';
+import { type RepTotalsState } from '../progress/useRepTotals';
+import { DayGroup, SetRange, chartFromTotals, groupByDay } from '../progress/allSets';
 import type { ServerCounts } from '../progress/counted';
 import { SessionRecord } from '../storage/history';
 import { EmptyState, Icon, ListGroup, Pill, SectionHeader, Text, color, gutter, space } from '../ui';
@@ -45,7 +45,7 @@ export function AllSetsScreen({
   onOpen,
   onStart,
   initialRange = 'week',
-  totals = null,
+  rep = { status: 'signedOut' },
 }: {
   records: SessionRecord[] | null;
   now: number;
@@ -54,8 +54,8 @@ export function AllSetsScreen({
   onOpen: (r: SessionRecord) => void;
   onStart: () => void;
   initialRange?: SetRange;
-  /** The database's chart totals; without them the chart is drawn from the sets saved on this phone. */
-  totals?: RepTotalsByRange | null;
+  /** The database's chart totals. The chart never draws from the sets saved on this phone; signed out, it isn't shown. */
+  rep?: RepTotalsState & { reload?: () => void };
 }) {
   const [range, setRange] = useState<SetRange>(initialRange);
   const selection = useChartSelection(range);
@@ -75,12 +75,20 @@ export function AllSetsScreen({
       </View>
     );
   }
-  const chart = totals ? chartFromTotals(totals[range], now, timeZone) : rangeChart(records, range, now, timeZone, server);
   const days = groupByDay(records, now, timeZone, server);
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
       <View onTouchStart={selection.clearOnOutsideTouch}>
-        <RangeChartCard chart={chart} range={range} onRange={setRange} selection={selection} />
+        {rep.status !== 'signedOut' ? (
+          <RangeChartCard
+            chart={rep.status === 'ready' ? chartFromTotals(rep.totals[range], now, timeZone) : null}
+            state={rep.status === 'ready' ? 'ready' : rep.status}
+            onRetry={rep.reload}
+            range={range}
+            onRange={setRange}
+            selection={selection}
+          />
+        ) : null}
         {days.map((g) => (
           <Day key={g.date} group={g} onOpen={onOpen} />
         ))}

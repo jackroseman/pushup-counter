@@ -27,7 +27,8 @@ export function AllSetsRoute({ navigation, route }: Props<'AllSets'>) {
       () => setRecords([])
     );
   }, []);
-  const { totals, reload: reloadTotals } = useRepTotals(session?.user.id ?? null, doc);
+  const rep = useRepTotals(session?.user.id ?? null, doc);
+  const reloadTotals = rep.reload;
   useEffect(() => navigation.addListener('focus', () => {
     load();
     reloadTotals();
@@ -36,7 +37,7 @@ export function AllSetsRoute({ navigation, route }: Props<'AllSets'>) {
     <Frame kind="header">
       <AllSetsScreen
         records={records}
-        totals={totals}
+        rep={rep}
         initialRange={route.params?.range}
         now={now}
         timeZone={deviceTimeZone()}

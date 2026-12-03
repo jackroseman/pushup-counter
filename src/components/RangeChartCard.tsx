@@ -1,5 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   type AccessibilityActionEvent,
   type GestureResponderEvent,
   type LayoutChangeEvent,
@@ -121,7 +122,8 @@ function Bars({ chart, selected, select, markInside }: { chart: RangeChart } & P
     >
       {chart.bars.map((b) => {
         const h = b.value > 0 ? Math.max(4, (b.value / max) * BAR_H) : 3;
-        const base = b.value === 0 ? color.graphite : b.state === 'current' ? color.label : color.tertiary;
+        // Every bar looks the same until one is picked; only the picked bar is bright.
+        const base = b.value === 0 ? color.graphite : color.tertiary;
         const dim = selected !== null && selected !== b.key;
         return (
           <View key={b.key} pointerEvents="none" style={styles.barCol}>
@@ -154,31 +156,51 @@ function Bars({ chart, selected, select, markInside }: { chart: RangeChart } & P
  */
 export function RangeChartCard({
   chart,
+  state = 'ready',
+  onRetry,
   range,
   onRange,
   selection,
   onSeeAll,
   style,
 }: {
-  chart: RangeChart;
+  /** Null until the database has answered. */
+  chart: RangeChart | null;
+  state?: 'ready' | 'loading' | 'error';
+  onRetry?: () => void;
   range: SetRange;
   onRange: (r: SetRange) => void;
   selection: Selection;
   onSeeAll?: (range: SetRange) => void;
   style?: StyleProp<ViewStyle>;
 }) {
-  const readout = chartReadout(chart, selection.selected);
+  const shown = state === 'ready' ? chart : null;
+  const readout = shown ? chartReadout(shown, selection.selected) : null;
   return (
     <Card padding={0} style={[styles.chartCard, style]}>
       <View style={styles.inner}>
         <Segmented options={RANGES} value={range} onChange={onRange} />
-        <View style={styles.chartHead}>
-          <Text variant="hero" size={30}>
-            {String(readout.total)}
-          </Text>
-          <Text variant="footnote">{readout.caption}</Text>
-        </View>
-        <Bars chart={chart} selected={selection.selected} select={selection.select} markInside={selection.markInside} />
+        {shown && readout ? (
+          <>
+            <View style={styles.chartHead}>
+              <Text variant="hero" size={30}>
+                {String(readout.total)}
+              </Text>
+              <Text variant="footnote">{readout.caption}</Text>
+            </View>
+            <Bars chart={shown} selected={selection.selected} select={selection.select} markInside={selection.markInside} />
+          </>
+        ) : (
+          <View style={styles.placeholder} accessibilityLiveRegion="polite">
+            {state === 'error' ? (
+              <Pressable onPress={onRetry} accessibilityRole="button" accessibilityLabel="Couldn't load this. Try again.">
+                <Text variant="subhead">Couldn't load this. Try again.</Text>
+              </Pressable>
+            ) : (
+              <ActivityIndicator accessibilityLabel="Loading" />
+            )}
+          </View>
+        )}
       </View>
       {onSeeAll ? (
         <Pressable
@@ -198,6 +220,7 @@ export function RangeChartCard({
 }
 
 const styles = StyleSheet.create({
+  placeholder: { height: BAR_H + 20 + 40, alignItems: 'center', justifyContent: 'center' },
   chartCard: { marginTop: space.sm, overflow: 'hidden' },
   inner: { paddingHorizontal: space.md, paddingTop: space.md, paddingBottom: space.sm },
   seeAll: {

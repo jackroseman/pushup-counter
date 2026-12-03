@@ -129,6 +129,12 @@ Validate an EAS workflow: `eas workflow:validate .eas/workflows/build-dev.yml`.
   `npx supabase migration new <name>`.
 * Test them: add steps to `supabase/tests/cases.mjs` and run `npm run test:db`. Migrations
   ending in `_cron.sql` need pg_cron and are skipped by the tests.
+* Admin dashboard functions (RFC 0014) go in schema `admin` only, never in `public`. Start each one with
+  `if not private.is_admin() then raise exception 'not allowed' using errcode = '42501'; end if;`, make it
+  `security definer` with `set search_path = ''`, revoke it from `public, anon, authenticated`, and grant
+  execute to `admin`. Add a step in `supabase/tests/admin.mjs` that calls it as the admin role and asserts the
+  numbers. `npm run test:db` fails (guard in `supabase/tests/admin.mjs`) if a function lacks the gate or a test,
+  or if anyone but the admin role can reach the schema.
 * `.github/workflows/supabase-deploy.yml` runs `supabase db push` **only on a push to `dev`
   (staging) or `main` (prod)** when `supabase/migrations/` or `supabase/functions/` changes, never on PRs. It also deploys
   every Edge Function in `supabase/functions/` (folders starting with `_` are shared code). The

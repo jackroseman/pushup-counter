@@ -87,7 +87,7 @@ Mockups are labeled MOCKUP and use placeholder numbers. They follow the look of 
 
 Traced from the same `web/lib/render.js` styles at `c985088`. The list, fields and dates are invented so the layout can be reviewed; they are not real challenges. The caption on the frame says so. The fields themselves are examples until #92's RFC names the real ones.
 
-![Community challenges](https://raw.githubusercontent.com/jackroseman/pushup-counter/PLACEHOLDER_SHA/docs/rfcs/assets/0014/mockup-community.png)
+![Community challenges](https://raw.githubusercontent.com/jackroseman/pushup-counter/e7f09ee51831ac6bc3314f327e88c74b772a3bdf/docs/rfcs/assets/0014/mockup-community.png)
 
 What changed from today: new sign-in form, new dashboard sections, and a later community-challenge editor with draft, staging and production steps. Fonts, colors, card style and button style are reused from the live pages.
 

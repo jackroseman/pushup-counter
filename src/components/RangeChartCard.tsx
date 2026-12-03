@@ -1,5 +1,14 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { type AccessibilityActionEvent, type LayoutChangeEvent, PanResponder, Pressable, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import {
+  type AccessibilityActionEvent,
+  type GestureResponderEvent,
+  type LayoutChangeEvent,
+  Pressable,
+  type StyleProp,
+  StyleSheet,
+  View,
+  type ViewStyle,
+} from 'react-native';
 
 import { type RangeChart, type SetRange, barIndexAt, chartReadout } from '../progress/allSets';
 import { Card, Icon, Segmented, Text, color, radius, space, type } from '../ui';
@@ -25,7 +34,9 @@ export function useChartSelection(range: SetRange) {
   return {
     selected,
     select: (key: string | null) => setPicked(key ? { range, key } : null),
-    insideChart,
+    markInside: () => {
+      insideChart.current = true;
+    },
     clearOnOutsideTouch: () => {
       if (!insideChart.current) setPicked(null);
       insideChart.current = false;
@@ -35,12 +46,14 @@ export function useChartSelection(range: SetRange) {
 
 type Selection = ReturnType<typeof useChartSelection>;
 
-function Bars({ chart, selected, select, insideChart }: { chart: RangeChart } & Pick<Selection, 'selected' | 'select' | 'insideChart'>) {
+function Bars({ chart, selected, select, markInside }: { chart: RangeChart } & Pick<Selection, 'selected' | 'select' | 'markInside'>) {
   const max = Math.max(1, ...chart.bars.map((b) => b.value));
   const dense = chart.bars.length > 12;
   const width = useRef(0);
   const live = useRef({ chart, selected, select });
-  live.current = { chart, selected, select };
+  useLayoutEffect(() => {
+    live.current = { chart, selected, select };
+  });
   const grabbed = useRef<{
     key: string | null;
     startX: number;
@@ -53,44 +66,27 @@ function Bars({ chart, selected, select, insideChart }: { chart: RangeChart } & 
     const i = barIndexAt(x, width.current, c.bars.length);
     return i === null ? null : c.bars[i].key;
   };
-  const responder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: () => true,
-        onPanResponderTerminationRequest: () => true,
-        onPanResponderGrant: (e) => {
-          insideChart.current = true;
-          const key = keyAt(e.nativeEvent.locationX);
-          grabbed.current = {
-            key,
-            startX: e.nativeEvent.locationX,
-            moved: false,
-            wasSelected: key !== null && key === live.current.selected,
-          };
-          if (key && key !== live.current.selected) live.current.select(key);
-        },
-        onPanResponderMove: (e) => {
-          const g = grabbed.current;
-          if (!g) return;
-          const x = e.nativeEvent.locationX;
-          if (Math.abs(x - g.startX) > TAP_SLOP) g.moved = true;
-          const key = keyAt(x);
-          if (key && key !== live.current.selected) live.current.select(key);
-        },
-        onPanResponderRelease: () => {
-          const g = grabbed.current;
-          grabbed.current = null;
-          // A tap on the bar that was already selected puts the whole range back.
-          if (g && !g.moved && g.wasSelected) live.current.select(null);
-        },
-        onPanResponderTerminate: () => {
-          grabbed.current = null;
-        },
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  );
+  const onGrant = (e: GestureResponderEvent) => {
+    markInside();
+    const x = e.nativeEvent.locationX;
+    const key = keyAt(x);
+    grabbed.current = { key, startX: x, moved: false, wasSelected: key !== null && key === live.current.selected };
+    if (key && key !== live.current.selected) live.current.select(key);
+  };
+  const onMove = (e: GestureResponderEvent) => {
+    const g = grabbed.current;
+    if (!g) return;
+    const x = e.nativeEvent.locationX;
+    if (Math.abs(x - g.startX) > TAP_SLOP) g.moved = true;
+    const key = keyAt(x);
+    if (key && key !== live.current.selected) live.current.select(key);
+  };
+  const onRelease = () => {
+    const g = grabbed.current;
+    grabbed.current = null;
+    // A tap on the bar that was already selected puts the whole range back.
+    if (g && !g.moved && g.wasSelected) live.current.select(null);
+  };
   const readout = chartReadout(chart, selected);
   const step = (e: AccessibilityActionEvent) => {
     const i = chart.bars.findIndex((b) => b.key === selected);
@@ -101,7 +97,15 @@ function Bars({ chart, selected, select, insideChart }: { chart: RangeChart } & 
 
   return (
     <View
-      {...responder.panHandlers}
+      onStartShouldSetResponder={() => true}
+      onMoveShouldSetResponder={() => true}
+      onResponderTerminationRequest={() => true}
+      onResponderGrant={onGrant}
+      onResponderMove={onMove}
+      onResponderRelease={onRelease}
+      onResponderTerminate={() => {
+        grabbed.current = null;
+      }}
       onLayout={(e: LayoutChangeEvent) => {
         width.current = e.nativeEvent.layout.width;
       }}
@@ -174,7 +178,7 @@ export function RangeChartCard({
           </Text>
           <Text variant="footnote">{readout.caption}</Text>
         </View>
-        <Bars chart={chart} selected={selection.selected} select={selection.select} insideChart={selection.insideChart} />
+        <Bars chart={chart} selected={selection.selected} select={selection.select} markInside={selection.markInside} />
       </View>
       {onSeeAll ? (
         <Pressable

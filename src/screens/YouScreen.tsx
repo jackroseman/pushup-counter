@@ -1,11 +1,10 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Avatar, Button, Card, Icon, IconButton, ListGroup, ListRow, Pill, ProgressBar, SectionHeader, Segmented, StatTile, TabHeader, Text, color, gutter, radius, space, type } from '../ui';
+import { Avatar, Button, Card, Icon, IconButton, ListGroup, ListRow, ProgressBar, SectionHeader, Segmented, TabHeader, Text, color, gutter, radius, space, type } from '../ui';
 import { RangeChartCard, useChartSelection } from '../components/RangeChartCard';
 import type { RangeChart, SetRange } from '../progress/allSets';
 import { formatCount } from '../progress';
-import { formatSetDateTime } from '../progress/format';
 import type { YouModel } from '../progress/you';
 import { recordIsEmpty, type ChallengeFriendRow, type ChallengeRecordPeriod, type MyChallengeRecord } from '../battles/openChallenges';
 import { PeriodPicker } from './PeriodPicker';

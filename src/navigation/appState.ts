@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 
 import type { Settings } from '../storage/settings';
-import type { GoalEnrollment, NudgePrefs, ServerProgress, saveEnrollment } from '../progress';
+import type { GoalChoice, GoalEnrollment, NudgePrefs, ServerProgress } from '../progress';
 
 export interface RemoteProgress {
   doc: ServerProgress | null;
@@ -16,10 +16,10 @@ export interface AppState {
   savedSets: number;
   refreshSavedSets: () => void;
   enrollments: GoalEnrollment[];
-  saveChoice: (choice: Parameters<typeof saveEnrollment>[1]) => Promise<void>;
+  /** Saves a goal through the database. False when it could not be saved. */
+  saveChoice: (choice: GoalChoice) => Promise<boolean>;
   remote: RemoteProgress;
-  lateIds: ReadonlySet<string>;
-  refreshRemote: () => void;
+  refreshRemote: () => Promise<void>;
 }
 
 export const AppStateContext = createContext<AppState | null>(null);

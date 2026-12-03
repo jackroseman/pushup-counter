@@ -81,23 +81,6 @@ export function chartFromTotals(totals: RepTotals, nowMs: number, timeZone: stri
   return drawChart(totals.range, totals.today, nowMs, timeZone, value, totals.total);
 }
 
-/**
- * The same chart worked out on the phone from its own saved sets. Used when signed out or the database
- * can't be reached; signed-in charts come from the database (`chartFromTotals`).
- */
-export function rangeChart(records: readonly SetRow[], range: SetRange, nowMs: number, timeZone: string, server?: ServerCounts | null): RangeChart {
-  const today = localDate(nowMs, timeZone);
-  const value = new Map<string, number>();
-  const add = (key: string, n: number) => value.set(key, (value.get(key) ?? 0) + n);
-  for (const r of records) {
-    const d = localDate(r.startedAt, timeZone);
-    const n = repsOf(r, server);
-    add(d, n);
-    add(d.slice(0, 7), n);
-  }
-  return drawChart(range, today, nowMs, timeZone, value, null);
-}
-
 function drawChart(range: SetRange, today: string, nowMs: number, timeZone: string, value: ReadonlyMap<string, number>, total: number | null): RangeChart {
   const state = (key: string, current: string): BarState => (key === current ? 'current' : key < current ? 'past' : 'future');
   let bars: RangeChart['bars'];

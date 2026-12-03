@@ -1,4 +1,6 @@
-import { barIndexAt, bestSetId, chartReadout, groupByDay, rangeChart, chartFromTotals, parseRepTotals } from '../src/progress/allSets';
+import { barIndexAt, bestSetId, chartReadout, groupByDay, chartFromTotals, parseRepTotals, type RepTotals, type SetRange } from '../src/progress/allSets';
+import { setCount } from '../src/progress/counted';
+import { localDate, weekStart, addCalendarDays } from '../src/progress/calendar';
 import { repNumber } from '../src/core';
 
 const zone = 'America/New_York';
@@ -18,6 +20,23 @@ const sets = [
   set('e', '2026-11-23T07:10:00-05:00', 30),
   set('f', '2026-11-23T06:55:00-05:00', 22),
 ];
+
+/** What my_rep_totals returns for these sets: day and month buckets in the zone, and the period total. */
+function totalsOf(records: readonly never[], range: SetRange, nowMs: number, tz: string, server?: Map<string, number>): RepTotals {
+  const today = localDate(nowMs, tz);
+  const sum = new Map<string, number>();
+  for (const r of records as unknown as { id: string; startedAt: number }[]) {
+    const n = setCount(r as never, server);
+    const d = localDate(r.startedAt, tz);
+    for (const key of [d, d.slice(0, 7)]) sum.set(key, (sum.get(key) ?? 0) + n);
+  }
+  const week = Array.from({ length: 7 }, (_, i) => addCalendarDays(weekStart(today), i));
+  const inRange = (key: string) => (range === 'week' ? week.includes(key) : range === 'month' ? key.length === 10 && key.startsWith(today.slice(0, 7)) : key.length === 7 && key.startsWith(today.slice(0, 4)));
+  const buckets = [...sum].map(([key, reps]) => ({ key, reps }));
+  return { range, today, total: buckets.filter((b) => inRange(b.key)).reduce((n, b) => n + b.reps, 0), buckets };
+}
+const rangeChart = (records: readonly never[], range: SetRange, nowMs: number, tz: string, server?: Map<string, number>) =>
+  chartFromTotals(totalsOf(records, range, nowMs, tz, server), nowMs, tz);
 
 describe('all sets', () => {
   it('groups by day, newest first, with day totals and the best set marked', () => {

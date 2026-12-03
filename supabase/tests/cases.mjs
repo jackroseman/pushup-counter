@@ -2901,3 +2901,299 @@ checks['year vs lifetime: the year chart, Lifetime and the day totals add up to 
   ok(t.buckets.reduce((n, b) => n + b.reps, 0) === Number(t.total), 'year buckets add up to the year total');
   ok(Number(row.lifetime) < 5 + 22 + 30 + 12 + 51, 'the shallow reps in ry-2 are not counted: ' + row.lifetime);
 };
+// PR A: Today / You numbers and the celebration come from my_progress_v2 / my_set_celebration.
+// Sets that have not uploaded yet arrive as p_pending, so most scenarios build their history from
+// pending sets with exact timestamps instead of waiting for real days to pass.
+const U1 = '61616161-6161-4616-8616-616161616161'; // UTC, custom goal 10 since 6 days ago
+const U2 = '62626262-6262-4626-8626-626262626262'; // Tokyo, no goal
+const U3 = '63636363-6363-4636-8636-636363636363'; // UTC, no goal, history comes from pending sets
+const U4 = '64646464-6464-4646-8646-646464646464'; // UTC, First 20 since 40 days ago, after a custom goal
+const U5 = '65656565-6565-4656-8656-656565656565'; // UTC, First 20 started today
+const U6 = '66666666-6666-4666-8666-666666666666'; // UTC, one stored set
+const U7 = '67676767-6767-4676-8676-676767676767'; // UTC, custom goal 10 since 6 days ago, no stored sets
+const noonUtc = (daysAgo) => `((date_trunc('day', now() at time zone 'UTC') - interval '${daysAgo} days' + interval '12 hours') at time zone 'UTC')`;
+const monthNoonUtc = (monthsAgo, day) => `((date_trunc('month', now() at time zone 'UTC') - interval '${monthsAgo} months' + interval '${day - 1} days' + interval '12 hours') at time zone 'UTC')`;
+const justNow = `(now() - interval '1 minute')`;
+const ms = (ts) => `(extract(epoch from ${ts}) * 1000)::bigint`;
+const pend = (rows) =>
+  `jsonb_build_array(${rows
+    .map((r) => `jsonb_build_object('clientSetId','${r.id}','startedAt',${ms(r.at)},'countedReps',${r.reps}${r.tz ? `,'timeZone','${r.tz}'` : ''})`)
+    .join(',')})`;
+const call = (u, sql) => `${as(u)} ${sql} reset role;`;
+const v2 = (u, rows, alias = 'doc') => call(u, `select my_progress_v2(${rows ? pend(rows) : `'[]'::jsonb`}) as ${alias};`);
+const docIn = (r, alias = 'doc') => {
+  const raw = rs(r, alias)[0][alias];
+  return typeof raw === 'string' ? JSON.parse(raw) : raw;
+};
+const canon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort()) : x));
+const celebrationOf = (r) => {
+  const raw = rs(r, 'celebration')[0].celebration;
+  return typeof raw === 'string' ? JSON.parse(raw) : raw;
+};
+const celebrate = (u, id, rows) => call(u, `select my_set_celebration('${id}', ${pend(rows)}) as celebration;`);
+const startOn = (u, daysAgo) => `update goal_enrollments set started_on = (now() at time zone 'UTC')::date - ${daysAgo} where user_id='${u}' and ended_on is null;`;
+const paMonday = (isoDate) => {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d;
+};
+const paAddDays = (d, n) => new Date(d.getTime() + n * 86400000).toISOString().slice(0, 10);
+
+steps.push(
+  ['pa: setup users', `insert into auth.users values ('${U1}'),('${U2}'),('${U3}'),('${U4}'),('${U5}'),('${U6}'),('${U7}');
+    ${as(U1)} insert into profiles(id, username, time_zone) values ('${U1}', 'pa_one', 'UTC'); select enroll_goal('{"customDailyReps":10}'); reset role;
+    ${as(U2)} insert into profiles(id, username, time_zone) values ('${U2}', 'pa_two', 'Asia/Tokyo'); reset role;
+    ${as(U3)} insert into profiles(id, username, time_zone) values ('${U3}', 'pa_three', 'UTC'); reset role;
+    ${as(U4)} insert into profiles(id, username, time_zone) values ('${U4}', 'pa_four', 'UTC'); select enroll_goal('{"customDailyReps":20}'); reset role;
+    ${as(U5)} insert into profiles(id, username, time_zone) values ('${U5}', 'pa_five', 'UTC'); select enroll_goal('{"programId":"first_20"}'); reset role;
+    ${as(U6)} insert into profiles(id, username, time_zone) values ('${U6}', 'pa_six', 'UTC'); reset role;
+    ${as(U7)} insert into profiles(id, username, time_zone) values ('${U7}', 'pa_seven', 'UTC'); select enroll_goal('{"customDailyReps":10}'); reset role;
+    ${startOn(U1, 6)} ${startOn(U7, 6)}
+    update goal_enrollments set started_on = (now() at time zone 'UTC')::date - 60 where user_id='${U4}';
+    ${as(U4)} select enroll_goal('{"programId":"first_20"}'); reset role;
+    update goal_enrollments set ended_on = (now() at time zone 'UTC')::date - 40 where user_id='${U4}' and program_id is null;
+    update goal_enrollments set started_on = (now() at time zone 'UTC')::date - 40 where user_id='${U4}' and program_id = 'first_20';`],
+  ['pa: anon cannot call my_progress_v2 (expect ERR)', `set role anon; select my_progress_v2('[]'::jsonb); reset role;`],
+  ['pa: anon cannot call my_set_celebration (expect ERR)', `set role anon; select my_set_celebration('x', '[]'::jsonb); reset role;`],
+  ['pa: an account with no username cannot call my_progress_v2 (expect ERR)', `insert into auth.users values ('68686868-6868-4686-8686-686868686868'); ${as('68686868-6868-4686-8686-686868686868')} select my_progress_v2('[]'::jsonb); reset role;`],
+  ['pa: more than 200 pending sets is refused (expect ERR)', call(U3, `select my_progress_v2((select jsonb_agg(jsonb_build_object('clientSetId', 'bulk-' || g, 'startedAt', 1767225600000, 'countedReps', 1)) from generate_series(1, 201) g));`)],
+
+  // The old RPC and the new one agree when nothing is pending, so builds that already shipped stay right.
+  ['pa: setup stored sets for U1', `${as(U1)} select submit_set(${q(rec('pa1-a', 12, 1500, [0.15], { start: Date.now() - 2 * 86400000 }))}) is not null; select submit_set(${q(rec('pa1-b', 14, 1500, [0.15], { start: Date.now() - 86400000 }))}) is not null; reset role;`],
+  ['pa: my_progress and my_progress_v2 agree on the shared numbers when nothing is pending', `${as(U1)} select my_progress() as old_doc, my_progress_v2() as new_doc; reset role;`],
+  ['pa: my_progress still carries the chart and set lists older builds read', `${as(U1)} select my_progress() as old_doc, my_progress_v2() as new_doc; reset role;`],
+
+  // Pending sets are folded in and nothing is written.
+  ['pa: a pending set adds to today, lifetime and the set counts', v2(U1, [{ id: 'pend-1', at: justNow, reps: 7 }])],
+  ['pa: pending sets that are not valid are ignored', call(U1, `select my_progress_v2(jsonb_build_array(
+      jsonb_build_object('clientSetId','bad-neg','startedAt',${ms(justNow)},'countedReps',-3),
+      jsonb_build_object('clientSetId','bad-frac','startedAt',${ms(justNow)},'countedReps',2.5),
+      jsonb_build_object('clientSetId','bad-text','startedAt',${ms(justNow)},'countedReps','9'),
+      jsonb_build_object('startedAt',${ms(justNow)},'countedReps',4),
+      jsonb_build_object('clientSetId','bad-time','startedAt','soon','countedReps',4),
+      jsonb_build_object('clientSetId','bad-huge','startedAt',${ms(justNow)},'countedReps',100001),
+      to_jsonb('not an object'::text),
+      jsonb_build_object('clientSetId','good-1','startedAt',${ms(justNow)},'countedReps',3),
+      jsonb_build_object('clientSetId','good-1','startedAt',${ms(justNow)},'countedReps',99)
+    )) as doc;`)],
+  ['pa: a pending set the server already stores is not counted twice', v2(U1, [{ id: 'pa1-a', at: justNow, reps: 50 }])],
+  ['pa: a pending set the user deleted is ignored', `${as(U1)} select delete_set('pa-deleted'); select my_progress_v2(${pend([{ id: 'pa-deleted', at: justNow, reps: 25 }])}) as doc; reset role;`],
+  ['pa: asking with pending sets writes nothing', `select count(*)::int as sets, (select count(*)::int from deleted_sets where user_id='${U1}') as tombstones from sets where user_id='${U1}';`],
+  ['pa: an unknown time zone on a pending set falls back to the profile zone', v2(U2, [{ id: 'tz-bad', at: justNow, reps: 5, tz: 'Not/AZone' }])],
+
+  // Streaks.
+  ['pa: a pending set today extends the streak and sets goalMet', call(U1, `
+      select my_progress_v2() as before_doc;
+      select my_progress_v2(${pend([{ id: 'streak-today', at: justNow, reps: 10 }])}) as doc;`)],
+  ['pa: a missed day breaks the streak and the next day starts again', call(U1, `
+      select my_progress_v2(${pend([
+        { id: 'gap-5', at: noonUtc(5), reps: 10 },
+        { id: 'gap-4', at: noonUtc(4), reps: 10 },
+        { id: 'gap-2', at: noonUtc(2), reps: 10 },
+        { id: 'gap-1', at: noonUtc(1), reps: 10 },
+      ])}) as doc;`)],
+
+  // Late sets.
+  ['pa: a set older than the backfill window counts in totals but not in the streak', call(U1, `
+      select my_progress_v2(${pend([{ id: 'late-old', at: noonUtc(70), reps: 40 }, { id: 'late-ok', at: noonUtc(3), reps: 10 }])}) as doc;
+      select my_progress_v2(${pend([{ id: 'late-old', at: noonUtc(70), reps: 40 }])}) as late_only;`)],
+  ['pa: a set dated in the future counts in totals but not in the streak', call(U1, `select my_progress_v2(${pend([{ id: 'future-1', at: `(now() + interval '3 hours')`, reps: 10 }])}) as doc;`)],
+
+  // Time zones.
+  ['pa: each pending set lands on its own local date', call(U2, `
+      select my_progress_v2(${pend([{ id: 'zone-la', at: justNow, reps: 5, tz: 'America/Los_Angeles' }])}) as la_doc;
+      select my_progress_v2(${pend([{ id: 'zone-home', at: justNow, reps: 5 }])}) as home_doc;
+      select ((${justNow}) at time zone 'America/Los_Angeles')::date::text as la_date, ((${justNow}) at time zone 'Asia/Tokyo')::date::text as tokyo_date;`)],
+
+  // Milestones.
+  ['pa: the next milestone and the badges follow lifetime reps', call(U3, `
+      select my_progress_v2() as empty_doc;
+      select my_progress_v2(${pend([{ id: 'ms-1', at: noonUtc(3), reps: 600 }, { id: 'ms-2', at: noonUtc(2), reps: 600 }])}) as mid_doc;
+      select my_progress_v2(${pend([{ id: 'ms-3', at: noonUtc(2), reps: 100000 }])}) as top_doc;`)],
+
+  // Week strip.
+  ['pa: the week strip shows reps, goals for days to come, and how each day stands', call(U1, `
+      select my_progress_v2(${pend([
+        { id: 'wk-today', at: justNow, reps: 4 },
+      ])}) as partial_doc;
+      select my_progress_v2(${pend([{ id: 'wk-done', at: justNow, reps: 10 }])}) as done_doc;`)],
+  ['pa: the week strip marks the rest day of a program', v2(U4)],
+  ['pa: goal_on agrees with goal_for_date on every day the view covers', `select set_config('request.jwt.claim.sub','${U4}',false);
+      select count(*)::int as days,
+             count(*) filter (where not exists (select 1 from private.goal_on(g.local_date) t where t.target_reps = g.target_reps and t.rest = g.rest))::int as mismatches
+        from goal_for_date g where g.user_id = '${U4}';
+      select set_config('request.jwt.claim.sub','',false);`],
+
+  // Recent sets.
+  ['pa: recent sets are the three newest, and exactly the record set is marked best', call(U3, `
+      select my_progress_v2(${pend([
+        { id: 'rc-old', at: noonUtc(9), reps: 30 },
+        { id: 'rc-a', at: noonUtc(3), reps: 12 },
+        { id: 'rc-b', at: noonUtc(2), reps: 12 },
+        { id: 'rc-new', at: justNow, reps: 8 },
+      ])}) as doc;
+      select my_progress_v2(${pend([
+        { id: 'rc-a', at: noonUtc(3), reps: 12 },
+        { id: 'rc-b', at: noonUtc(2), reps: 12 },
+        { id: 'rc-new', at: justNow, reps: 8 },
+      ])}) as tie_doc;`)],
+
+  // Celebration.
+  ['pa: celebration: a missing set earns nothing', celebrate(U3, 'nope', [{ id: 'c-x', at: justNow, reps: 5 }])],
+  ['pa: celebration: the first set', celebrate(U3, 'c-first', [{ id: 'c-first', at: justNow, reps: 5 }])],
+  ['pa: celebration: a first set with no reps earns nothing', celebrate(U3, 'c-zero', [{ id: 'c-zero', at: justNow, reps: 0 }])],
+  ['pa: celebration: crossing 1,000 beats a new best set', celebrate(U3, 'c-mile', [{ id: 'c-old', at: noonUtc(3), reps: 990 }, { id: 'c-mile', at: justNow, reps: 20 }])],
+  ['pa: celebration: a longer set is a new best set', celebrate(U3, 'c-best', [{ id: 'c-b1', at: noonUtc(3), reps: 10 }, { id: 'c-best', at: justNow, reps: 14 }])],
+  ['pa: celebration: a set that adds up to a best day', celebrate(U3, 'c-day', [{ id: 'c-d0', at: noonUtc(3), reps: 20 }, { id: 'c-d1', at: noonUtc(1), reps: 15 }, { id: 'c-day', at: `(${noonUtc(1)} + interval '1 hour')`, reps: 15 }])],
+  ['pa: celebration: a set that adds up to a best week', celebrate(U3, 'c-week', [
+    // A big month far back keeps month totals from being the record, so the week is.
+    { id: 'big-1', at: monthNoonUtc(9, 1), reps: 10 }, { id: 'big-2', at: monthNoonUtc(9, 8), reps: 10 }, { id: 'big-3', at: monthNoonUtc(9, 15), reps: 10 }, { id: 'big-4', at: monthNoonUtc(9, 22), reps: 10 }, { id: 'big-5', at: monthNoonUtc(9, 28), reps: 10 },
+    { id: 'w2-1', at: noonUtc(120), reps: 10 }, { id: 'w2-2', at: noonUtc(119), reps: 10 }, { id: 'w2-3', at: noonUtc(118), reps: 10 },
+    { id: 'w1-1', at: noonUtc(63), reps: 10 }, { id: 'w1-2', at: noonUtc(62), reps: 10 }, { id: 'w1-3', at: noonUtc(61), reps: 10 }, { id: 'c-week', at: noonUtc(60), reps: 10 },
+  ])],
+  ['pa: celebration: a set that adds up to a best month', celebrate(U3, 'c-month', [
+    { id: 'm2-1', at: monthNoonUtc(3, 1), reps: 10 }, { id: 'm2-2', at: monthNoonUtc(3, 10), reps: 10 }, { id: 'm2-3', at: monthNoonUtc(3, 19), reps: 10 },
+    { id: 'm1-1', at: monthNoonUtc(2, 1), reps: 10 }, { id: 'm1-2', at: monthNoonUtc(2, 10), reps: 10 }, { id: 'm1-3', at: monthNoonUtc(2, 19), reps: 10 }, { id: 'c-month', at: monthNoonUtc(2, 28), reps: 10 },
+  ])],
+  ['pa: celebration: a set that adds a day to the longest streak', call(U7, `select my_set_celebration('c-streak', ${pend([
+    { id: 's4', at: noonUtc(4), reps: 10 }, { id: 's3', at: noonUtc(3), reps: 10 }, { id: 's2', at: noonUtc(2), reps: 10 }, { id: 'c-streak', at: noonUtc(1), reps: 10 },
+  ])}) as celebration;`)],
+  ['pa: celebration: finishing today goal on a set that breaks no record', celebrate(U7, 'c-goal', [{ id: 'g-old', at: noonUtc(100), reps: 200 }, { id: 'g-6', at: noonUtc(6), reps: 10 }, { id: 'g-5', at: noonUtc(5), reps: 10 }, { id: 'g-4', at: noonUtc(4), reps: 10 }, { id: 'g-a', at: `(${justNow} - interval '2 minutes')`, reps: 4 }, { id: 'c-goal', at: justNow, reps: 6 }])],
+  ['pa: celebration: a set that reaches the program marker without finishing the goal', celebrate(U5, 'c-marker', [{ id: 'k-old', at: noonUtc(100), reps: 200 }, { id: 'c-marker', at: justNow, reps: 5 }])],
+  ['pa: celebration: a small set after a bigger day earns nothing', celebrate(U3, 'c-none', [{ id: 'n-old', at: noonUtc(5), reps: 30 }, { id: 'c-none', at: justNow, reps: 5 }])],
+  ['pa: celebration: a set the server already stores', `${as(U6)} select submit_set(${q(rec('pa6-set', 12, 1500, [0.15]))}) is not null; select my_set_celebration('pa6-set', '[]'::jsonb) as celebration; reset role;`],
+);
+
+Object.assign(checks, {
+  'pa: my_progress and my_progress_v2 agree on the shared numbers when nothing is pending': (r) => {
+    const o = docIn(r, 'old_doc'), n = docIn(r, 'new_doc');
+    ok(o.lifetimeReps === 26 && n.lifetimeReps === 26, JSON.stringify([o.lifetimeReps, n.lifetimeReps]));
+    for (const key of ['today', 'timeZone', 'todayReps', 'target', 'rest', 'goalMet', 'usual', 'delta', 'currentStreak', 'longestStreak', 'lifetimeReps', 'badges', 'records', 'program', 'enrollments']) {
+      ok(JSON.stringify(o[key]) === JSON.stringify(n[key]), `${key} differs: ${JSON.stringify(o[key])} vs ${JSON.stringify(n[key])}`);
+    }
+    ok(n.setCount === 2, JSON.stringify(n.setCount));
+  },
+  'pa: my_progress still carries the chart and set lists older builds read': (r) => {
+    const o = docIn(r, 'old_doc'), n = docIn(r, 'new_doc');
+    ok(o.charts.day.length === 14 && o.charts.week.length === 12 && o.charts.month.length === 12, 'old charts are missing');
+    ok(o.sets.length === 2 && o.sets.every((s) => typeof s.clientSetId === 'string' && s.countedReps === 12 || s.countedReps === 14), JSON.stringify(o.sets));
+    ok(!('charts' in n) && !('sets' in n), 'the new document should not carry the chart or the full set list');
+  },
+  'pa: a pending set adds to today, lifetime and the set counts': (r) => {
+    const d = docIn(r);
+    ok(d.lifetimeReps === 33 && d.setCount === 3, JSON.stringify([d.lifetimeReps, d.setCount]));
+    ok(d.todayReps === 7 && d.todaySetCount === 1, JSON.stringify([d.todayReps, d.todaySetCount]));
+    ok(d.recentSets[0].clientSetId === 'pend-1' && d.recentSets[0].reps === 7, JSON.stringify(d.recentSets));
+    ok(!('pend-1' in d.setCounts) && d.setCounts['pa1-a'] === 12, JSON.stringify(d.setCounts));
+  },
+  'pa: pending sets that are not valid are ignored': (r) => {
+    const d = docIn(r);
+    ok(d.lifetimeReps === 26 + 3 && d.setCount === 3, JSON.stringify([d.lifetimeReps, d.setCount]));
+    ok(d.todayReps === 3, JSON.stringify(d.todayReps));
+  },
+  'pa: a pending set the server already stores is not counted twice': (r) => {
+    const d = docIn(r);
+    ok(d.lifetimeReps === 26 && d.setCount === 2, JSON.stringify([d.lifetimeReps, d.setCount]));
+  },
+  'pa: a pending set the user deleted is ignored': (r) => {
+    const d = docIn(r);
+    ok(d.lifetimeReps === 26 && d.setCount === 2, JSON.stringify([d.lifetimeReps, d.setCount]));
+  },
+  'pa: asking with pending sets writes nothing': (r) => ok(r[0][0].sets === 2 && r[0][0].tombstones === 1, JSON.stringify(r)),
+  'pa: an unknown time zone on a pending set falls back to the profile zone': (r) => {
+    const d = docIn(r);
+    ok(d.timeZone === 'Asia/Tokyo' && d.todayReps === 5 && d.records.bestSet.date === d.today, JSON.stringify(d));
+  },
+  'pa: a pending set today extends the streak and sets goalMet': (r) => {
+    const b = docIn(r, 'before_doc'), d = docIn(r);
+    // Two stored sets of 12 and 14 on the last two days meet the 10-a-day goal both days.
+    ok(b.currentStreak === 2 && b.goalMet === false && b.todayReps === 0, JSON.stringify(b));
+    ok(d.currentStreak === 3 && d.longestStreak === 3 && d.goalMet === true && d.todayReps === 10, JSON.stringify(d));
+  },
+  'pa: a missed day breaks the streak and the next day starts again': (r) => {
+    const d = docIn(r);
+    // Stored sets already cover days 2 and 1 ago (12 and 14), so the pending 2 and 1 days ago add to them.
+    // Day 3 has nothing, which breaks the run: days 5-4 make 2, then days 2-1 make a current run of 2.
+    ok(d.currentStreak === 2 && d.longestStreak === 2, JSON.stringify([d.currentStreak, d.longestStreak]));
+  },
+  'pa: a set older than the backfill window counts in totals but not in the streak': (r) => {
+    const d = docIn(r), l = docIn(r, 'late_only');
+    ok(d.lifetimeReps === 26 + 40 + 10 && d.lateSetIds.length === 1 && d.lateSetIds[0] === 'late-old', JSON.stringify([d.lifetimeReps, d.lateSetIds]));
+    ok(l.lifetimeReps === 26 + 40 && l.longestStreak === 2 && l.records.bestSet.reps === 40, JSON.stringify([l.lifetimeReps, l.longestStreak, l.records.bestSet]));
+  },
+  'pa: a set dated in the future counts in totals but not in the streak': (r) => {
+    const d = docIn(r);
+    ok(d.lifetimeReps === 36 && d.lateSetIds.includes('future-1') && d.todayReps === 10 && d.currentStreak === 2, JSON.stringify(d));
+  },
+  'pa: each pending set lands on its own local date': (r) => {
+    const la = docIn(r, 'la_doc'), home = docIn(r, 'home_doc');
+    const dates = rs(r, 'la_date')[0];
+    ok(la.records.bestSet.date === dates.la_date, JSON.stringify([la.records.bestSet, dates]));
+    ok(home.records.bestSet.date === dates.tokyo_date && home.today === dates.tokyo_date, JSON.stringify([home.records.bestSet, dates]));
+    ok(la.newestSetAway === true && home.newestSetAway === false, JSON.stringify([la.newestSetAway, home.newestSetAway]));
+  },
+  'pa: the next milestone and the badges follow lifetime reps': (r) => {
+    const e = docIn(r, 'empty_doc'), m = docIn(r, 'mid_doc'), t = docIn(r, 'top_doc');
+    ok(e.nextTarget === null && e.newestSetAway === false, JSON.stringify([e.nextTarget, e.newestSetAway]));
+    ok(canon(e.nextMilestone) === canon({ current: 0, target: 1000, earnedAny: false }), JSON.stringify(e.nextMilestone));
+    ok(m.lifetimeReps === 1200 && canon(m.nextMilestone) === canon({ current: 1200, target: 10000, earnedAny: true }), JSON.stringify(m.nextMilestone));
+    ok(m.badges[0].earnedOn !== null && m.badges[1].earnedOn === null && m.badges[1].remaining === 8800, JSON.stringify(m.badges));
+    ok(t.nextMilestone === null && t.badges.every((x) => x.earnedOn !== null && x.remaining === null), JSON.stringify([t.nextMilestone, t.badges]));
+  },
+  'pa: the week strip shows reps, goals for days to come, and how each day stands': (r) => {
+    const p = docIn(r, 'partial_doc'), d = docIn(r, 'done_doc');
+    const monday = paMonday(p.today);
+    ok(p.nextTarget === 10, JSON.stringify(p.nextTarget));
+    ok(p.weekStrip.length === 7, JSON.stringify(p.weekStrip));
+    p.weekStrip.forEach((day, i) => {
+      const date = paAddDays(monday, i);
+      ok(isoDate(day.date) === date, `day ${i}: ${day.date} vs ${date}`);
+      ok(day.isToday === (date === p.today), `isToday on ${date}`);
+      const started = date >= paAddDays(new Date(`${p.today}T00:00:00Z`), -6);
+      ok(day.target === (started ? 10 : null), `target on ${date}: ${JSON.stringify(day)}`);
+      if (date === p.today) ok(day.reps === 4 && day.state === 'partial', JSON.stringify(day));
+      else if (date > p.today) ok(day.state === 'empty' && day.reps === 0, JSON.stringify(day));
+    });
+    const doneToday = d.weekStrip.find((x) => x.isToday);
+    ok(doneToday.state === 'done' && doneToday.reps === 10, JSON.stringify(doneToday));
+    // Stored sets of 12 and 14 were on the last two days: those days are done when they fall in this week.
+    for (const [back, reps] of [[1, 14], [2, 12]]) {
+      const date = paAddDays(new Date(`${p.today}T00:00:00Z`), -back);
+      const day = d.weekStrip.find((x) => isoDate(x.date) === date);
+      if (day) ok(day.state === 'done' && day.reps === reps, JSON.stringify(day));
+    }
+  },
+  'pa: the week strip marks the rest day of a program': (r) => {
+    const d = docIn(r, 'doc');
+    const sunday = d.weekStrip[6];
+    ok(sunday.state === 'rest' && sunday.target === 0 && d.nextTarget === 25, JSON.stringify([sunday, d.nextTarget]));
+    ok(d.weekStrip.slice(0, 6).every((x) => x.target === 25), JSON.stringify(d.weekStrip));
+  },
+  'pa: goal_on agrees with goal_for_date on every day the view covers': (r) => {
+    const row = rs(r, 'days')[0];
+    ok(row.days > 40 && row.mismatches === 0, JSON.stringify(row));
+  },
+  'pa: recent sets are the three newest, and exactly the record set is marked best': (r) => {
+    const d = docIn(r), t = docIn(r, 'tie_doc');
+    ok(d.recentSets.map((x) => x.clientSetId).join() === 'rc-new,rc-b,rc-a', JSON.stringify(d.recentSets));
+    ok(d.recentSets.every((x) => x.isBest === false) && d.records.bestSet.reps === 30, JSON.stringify(d.recentSets));
+    // With no 30 left, 12 is the best: the tie goes to the earlier date, so only rc-a is marked.
+    ok(t.recentSets.map((x) => `${x.clientSetId}:${x.isBest}`).join() === 'rc-new:false,rc-b:false,rc-a:true', JSON.stringify(t.recentSets));
+  },
+  'pa: celebration: a missing set earns nothing': (r) => ok(celebrationOf(r) === null, JSON.stringify(r)),
+  'pa: celebration: the first set': (r) => ok(canon(celebrationOf(r)) === canon({ kind: 'first_set' }), JSON.stringify(celebrationOf(r))),
+  'pa: celebration: a first set with no reps earns nothing': (r) => ok(celebrationOf(r) === null, JSON.stringify(celebrationOf(r))),
+  'pa: celebration: crossing 1,000 beats a new best set': (r) => ok(canon(celebrationOf(r)) === canon({ kind: 'milestone', value: 1000 }), JSON.stringify(celebrationOf(r))),
+  'pa: celebration: a longer set is a new best set': (r) => ok(canon(celebrationOf(r)) === canon({ kind: 'best_set', value: 14 }), JSON.stringify(celebrationOf(r))),
+  'pa: celebration: a set that adds up to a best day': (r) => ok(canon(celebrationOf(r)) === canon({ kind: 'best_day', value: 30 }), JSON.stringify(celebrationOf(r))),
+  'pa: celebration: a set that adds up to a best week': (r) => ok(canon(celebrationOf(r)) === canon({ kind: 'best_week', value: 40 }), JSON.stringify(celebrationOf(r))),
+  'pa: celebration: a set that adds up to a best month': (r) => ok(canon(celebrationOf(r)) === canon({ kind: 'best_month', value: 40 }), JSON.stringify(celebrationOf(r))),
+  'pa: celebration: a set that adds a day to the longest streak': (r) => {
+    const c = celebrationOf(r);
+    ok(c.kind === 'longest_streak' && c.value === 4, JSON.stringify(c));
+  },
+  'pa: celebration: finishing today goal on a set that breaks no record': (r) => ok(canon(celebrationOf(r)) === canon({ kind: 'goal_met', value: 10 }), JSON.stringify(celebrationOf(r))),
+  'pa: celebration: a set that reaches the program marker without finishing the goal': (r) => ok(canon(celebrationOf(r)) === canon({ kind: 'set_marker', value: 5 }), JSON.stringify(celebrationOf(r))),
+  'pa: celebration: a small set after a bigger day earns nothing': (r) => ok(celebrationOf(r) === null, JSON.stringify(celebrationOf(r))),
+  'pa: celebration: a set the server already stores': (r) => ok(canon(celebrationOf(r)) === canon({ kind: 'first_set' }), JSON.stringify(celebrationOf(r))),
+});

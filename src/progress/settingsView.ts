@@ -1,5 +1,4 @@
-import { goalForDate, type GoalEnrollment } from './goals';
-import { formatCount } from './progress';
+import { formatCount } from './format';
 
 export function clockLabel(hhmm: string): string {
   const [h, m] = hhmm.split(':').map(Number);
@@ -30,23 +29,11 @@ export function dateToClock(date: Date): string {
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
 
-/**
- * Today's daily goal for Settings: `50 a day`, `Rest day`, or null when no goal covers today (E15).
- * Daily reminders only exist while a goal is set (plan §0 / gap 19).
- */
-export function goalValue(enrollments: readonly GoalEnrollment[], today: string): string | null {
-  const goal = goalForDate(enrollments, today);
-  if (!goal) return null;
+/** Today's daily goal for Settings: `50 a day`, `Rest day`, or null when no goal covers today. */
+export function goalValue(goal: { target: number | null; rest: boolean } | null): string | null {
+  if (!goal || goal.target == null) return null;
   if (goal.rest || goal.target <= 0) return 'Rest day';
   return `${formatCount(goal.target)} a day`;
-}
-
-export function reminderTarget(enrollments: readonly GoalEnrollment[], today: string, addDays: (iso: string, n: number) => string): number | null {
-  for (let i = 0; i < 8; i++) {
-    const goal = goalForDate(enrollments, addDays(today, i));
-    if (goal && !goal.rest && goal.target > 0) return goal.target;
-  }
-  return null;
 }
 
 export function backupValue(status: { eligible: number; backedUp: number } | null, running: boolean): string {

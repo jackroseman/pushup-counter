@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState as AppLifecycle } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DarkTheme, LinkingOptions, NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator, type NativeStackNavigationOptions } from '@react-navigation/native-stack';
@@ -13,42 +12,26 @@ import { historyStore } from '../session/useSession';
 import { color } from '../ui/tokens';
 import { APP_SCHEME, notificationLink, parseAppLink } from '../backend/linking';
 import { personName } from '../battles/model';
-import { deviceTimeZone } from '../backend/profile';
-import { enrollGoal, fetchMyProgress } from '../backend/progressClient';
+import { enrollGoal, fetchMyProgress, loadProgressCache, saveProgressCache } from '../backend/progressClient';
 import { fetchNotificationPrefs, saveNotificationPrefs } from '../backend/nudgeClient';
-import { onHistoryChanged, onServerSetsChanged } from '../backend/syncEvents';
+import { onServerSetsChanged } from '../backend/syncEvents';
 import { supabase } from '../backend/supabase';
 import {
   DAILY_NUDGE_ID,
   DEFAULT_NUDGE_PREFS,
-  GoalEnrollment,
-  GoalSnapshot,
-  GOAL_SYNC_KEY,
-  NUDGE_FIRED_KEY,
   NUDGE_SYNC_KEY,
   NudgePrefs,
   NudgeSyncState,
-  ServerProgress,
-  decideGoalSync,
+  GoalChoice,
   decideNudgeSync,
   enrollmentsFromServer,
-  goalSnapshot,
-  goalSyncSettled,
-  lateSetIds,
-  goalForDate,
-  loadGoal,
   loadNudges,
-  localDate,
-  nextLocalReminder,
-  queueGoalEdit,
-  sanitizeGoalSync,
+  pendingSets,
   sanitizeNudgeSync,
-  saveEnrollment,
-  saveGoal,
   saveNudges,
-  workoutDate,
-  workoutFromRecord,
 } from '../progress';
+import { LEGACY_KEYS } from '../storage/legacyKeys';
+import { loadSyncState } from '../backend/sync';
 import { header } from './headerOptions';
 import { AppStateContext, type RemoteProgress } from './appState';
 import { getStateFromPath, linkingConfig } from './linkingConfig';
@@ -153,14 +136,9 @@ const theme = {
   colors: { ...DarkTheme.colors, background: color.bg, card: color.bg, text: color.label, primary: color.label },
 };
 
-function openServerEnrollment(doc: ServerProgress | null): GoalSnapshot | null {
-  const open = [...(doc?.enrollments ?? [])].reverse().find((row) => row.endedOn === null) ?? null;
-  return goalSnapshot(open);
-}
-
 export function RootNavigator() {
   const { appSettings, session } = useBackend();
-  const { profile, push } = useIdentity();
+  const { profile } = useIdentity();
   webBaseUrl = appSettings.inviteLinks.webBaseUrl;
 
   // An invite held while signing in or picking a username opens again once there is one.
@@ -176,43 +154,23 @@ export function RootNavigator() {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [nudges, setNudges] = useState<NudgePrefs>(DEFAULT_NUDGE_PREFS);
   const [nudgesReady, setNudgesReady] = useState(false);
-  const [reminderTick, setReminderTick] = useState(0);
   const [savedSets, setSavedSets] = useState(0);
-  const [enrollments, setEnrollments] = useState<GoalEnrollment[]>([]);
   const [remote, setRemote] = useState<RemoteProgress>({ doc: null, status: 'idle' });
-  const [lateIds, setLateIds] = useState<ReadonlySet<string>>(() => new Set());
-  const goalSyncRef = useRef<ReturnType<typeof sanitizeGoalSync> | null>(null);
-  const remoteRef = useRef(remote);
-  remoteRef.current = remote;
   const refreshGen = useRef(0);
   const sessionRef = useRef(session);
   sessionRef.current = session;
-  const enrollmentsRef = useRef(enrollments);
-  enrollmentsRef.current = enrollments;
-  const goalEpoch = useRef(0);
   const nudgeSyncRef = useRef<NudgeSyncState | null>(null);
   const nudgeGen = useRef(0);
   const nudgesRef = useRef(nudges);
   nudgesRef.current = nudges;
   const profileRef = useRef(profile);
   profileRef.current = profile;
-  const firedRef = useRef<string | null>(null);
-  const reminderFlight = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
     loadSettings(AsyncStorage).then(setSettings);
-    loadGoal(AsyncStorage)
-      .then((rows) => {
-        if (goalEpoch.current === 0) setEnrollments(rows);
-      })
-      .catch(() => {});
-    AsyncStorage.getItem(GOAL_SYNC_KEY)
-      .then((raw) => {
-        if (!raw) return;
-        const parsed = JSON.parse(raw) as { userId?: unknown };
-        if (typeof parsed.userId === 'string') goalSyncRef.current = sanitizeGoalSync(parsed, parsed.userId);
-      })
-      .catch(() => {});
+    // Earlier builds kept a goal and a daily reminder on the phone. The account and the server own both now.
+    AsyncStorage.multiRemove([...LEGACY_KEYS]).catch(() => {});
+    Notifications.cancelScheduledNotificationAsync(DAILY_NUDGE_ID).catch(() => {});
     loadNudges(AsyncStorage)
       .then((prefs) => {
         setNudges(prefs);
@@ -283,186 +241,57 @@ export function RootNavigator() {
     };
   }, [nudgesReady, session?.user.id, profile]);
 
-  useEffect(() => {
-    const off = onHistoryChanged(() => setReminderTick((n) => n + 1));
-    const sub = AppLifecycle.addEventListener('change', (state) => {
-      if (state === 'active') setReminderTick((n) => n + 1);
-    });
-    return () => {
-      off();
-      sub.remove();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!nudgesReady) return undefined;
-    let alive = true;
-    const run = async () => {
-      const zone = deviceTimeZone();
-      const now = Date.now();
-      const today = localDate(now, zone);
-      const rows = await historyStore.load().catch(() => []);
-      if (!alive) return;
-      const repsToday = rows
-        .map(workoutFromRecord)
-        .filter((workout) => workoutDate(workout, zone) === today)
-        .reduce((sum, workout) => sum + workout.countedReps, 0);
-      if (firedRef.current == null) firedRef.current = await AsyncStorage.getItem(NUDGE_FIRED_KEY);
-      const when = nextLocalReminder({
-        prefs: nudgesRef.current,
-        timeZone: zone,
-        signedIn: !!sessionRef.current,
-        pushRegistered: push.registered,
-        enrollments: enrollmentsRef.current,
-        repsToday,
-        lastFiredDate: firedRef.current,
-        now,
-      });
-      await Notifications.cancelScheduledNotificationAsync(DAILY_NUDGE_ID).catch(() => {});
-      if (!alive || !when) return;
-      const permission = await Notifications.getPermissionsAsync().catch(() => null);
-      const granted = permission?.granted === true;
-      if (!alive || !granted) return;
-      const day = localDate(when.getTime(), zone);
-      const goal = goalForDate(enrollmentsRef.current, day);
-      const target = goal && goal.target > 0 ? goal.target : null;
-      if (!target) return;
-      const immediate = when.getTime() <= Date.now();
-      if (immediate) {
-        firedRef.current = today;
-        await AsyncStorage.setItem(NUDGE_FIRED_KEY, today);
-      }
-      await Notifications.scheduleNotificationAsync({
-        identifier: DAILY_NUDGE_ID,
-        content: {
-          title: 'Today',
-          body: `No push-ups yet today. Your goal is ${target}.`,
-          data: { type: 'daily_nudge', url: 'pushupcounter://today' },
-        },
-        trigger: immediate ? null : { type: Notifications.SchedulableTriggerInputTypes.DATE, date: when },
-      }).catch(() => {});
-    };
-    const flight = reminderFlight.current.then(run, run);
-    reminderFlight.current = flight;
-    return () => {
-      alive = false;
-    };
-  }, [nudgesReady, nudges, enrollments, push.registered, session?.user.id, reminderTick]);
-
-  const refreshRemote = useCallback(() => {
+  const refreshRemote = useCallback(async (): Promise<void> => {
     const gen = ++refreshGen.current;
     const userId = sessionRef.current?.user.id ?? null;
     if (!supabase || !userId) {
       setRemote({ doc: null, status: 'idle' });
-      setLateIds(new Set());
       return;
     }
-    const client = supabase;
-    fetchMyProgress(client)
-      .then(async (doc) => {
-        if (gen !== refreshGen.current) return;
-        const storedGoal = await loadGoal(AsyncStorage);
-        if (!goalSyncRef.current) {
-          const raw = await AsyncStorage.getItem(GOAL_SYNC_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw) as { userId?: unknown };
-            if (typeof parsed.userId === 'string') goalSyncRef.current = sanitizeGoalSync(parsed, parsed.userId);
-          }
-        }
-        if (gen !== refreshGen.current) return;
-        const local = enrollmentsRef.current.length ? enrollmentsRef.current : storedGoal;
-        const decision = decideGoalSync({
-          userId,
-          local,
-          server: doc.enrollments,
-          sync: goalSyncRef.current,
-        });
-        goalSyncRef.current = decision.next;
-        await AsyncStorage.setItem(GOAL_SYNC_KEY, JSON.stringify(decision.next));
-        if (gen !== refreshGen.current) return;
-        let shown = doc;
-        if (decision.action.type === 'adopt') {
-          const next = enrollmentsFromServer(doc.enrollments);
-          goalEpoch.current += 1;
-          setEnrollments(next);
-          await saveGoal(AsyncStorage, next);
-        } else if (decision.action.type === 'clear') {
-          goalEpoch.current += 1;
-          setEnrollments([]);
-          await saveGoal(AsyncStorage, []);
-        } else if (decision.action.type === 'upload') {
-          await enrollGoal(client, decision.action.choice);
-          shown = await fetchMyProgress(client);
-          if (gen !== refreshGen.current) return;
-          const settled = goalSyncSettled(userId, openServerEnrollment(shown));
-          goalSyncRef.current = settled;
-          await AsyncStorage.setItem(GOAL_SYNC_KEY, JSON.stringify(settled));
-          const next = enrollmentsFromServer(shown.enrollments);
-          goalEpoch.current += 1;
-          setEnrollments(next);
-          await saveGoal(AsyncStorage, next);
-        }
-        if (gen !== refreshGen.current) return;
-        setRemote({ doc: shown, status: 'ready' });
-        setLateIds(new Set(lateSetIds(shown.sets)));
-      })
-      .catch(() => {
-        if (gen !== refreshGen.current) return;
-        setRemote((current) => ({ doc: current.doc, status: 'error' }));
-      });
+    try {
+      const [history, sync] = await Promise.all([historyStore.load(), loadSyncState(AsyncStorage)]);
+      const doc = await fetchMyProgress(supabase, pendingSets(history, sync, userId));
+      if (gen !== refreshGen.current) return;
+      setRemote({ doc, status: 'ready' });
+      saveProgressCache(AsyncStorage, userId, doc).catch(() => {});
+    } catch {
+      if (gen !== refreshGen.current) return;
+      setRemote((current) => ({ doc: current.doc, status: 'error' }));
+    }
   }, []);
 
   // A delete reached the backup: Today and You show server totals, so reload them.
-  useEffect(() => onServerSetsChanged(refreshRemote), [refreshRemote]);
+  useEffect(() => onServerSetsChanged(() => void refreshRemote()), [refreshRemote]);
 
+  // Each account starts from its own last numbers, then replaces them with fresh ones.
+  const userId = session?.user.id ?? null;
   useEffect(() => {
-    if (session?.user.id) refreshRemote();
-    else {
-      refreshGen.current += 1;
-      setRemote({ doc: null, status: 'idle' });
-      setLateIds(new Set());
-    }
-  }, [session?.user.id, refreshRemote]);
+    refreshGen.current += 1;
+    setRemote({ doc: null, status: 'idle' });
+    if (!userId) return undefined;
+    let alive = true;
+    loadProgressCache(AsyncStorage, userId).then((cached) => {
+      if (alive && cached) setRemote((current) => (current.doc ? current : { doc: cached, status: 'idle' }));
+    });
+    void refreshRemote();
+    return () => {
+      alive = false;
+    };
+  }, [userId, refreshRemote]);
 
-  const saveChoice = useCallback((choice: Parameters<typeof saveEnrollment>[1]): Promise<void> => {
-    const zone = deviceTimeZone();
-    const today = localDate(Date.now(), zone);
-    const result = saveEnrollment(enrollmentsRef.current, choice, today, zone, `goal-${today}-${Date.now()}`);
-    if (!result.ok) return Promise.resolve();
-    goalEpoch.current += 1;
-    setEnrollments(result.enrollments);
-    saveGoal(AsyncStorage, result.enrollments).catch(() => {});
-    const userId = sessionRef.current?.user.id;
-    if (!userId || !supabase) {
-      const prev = goalSyncRef.current;
-      if (prev?.settled) {
-        const next = { ...prev, settled: false, pending: null };
-        goalSyncRef.current = next;
-        AsyncStorage.setItem(GOAL_SYNC_KEY, JSON.stringify(next)).catch(() => {});
-      }
-      return Promise.resolve();
+  // The database decides what the goal means. This sends the choice, then reloads the numbers.
+  const saveChoice = useCallback(async (choice: GoalChoice): Promise<boolean> => {
+    if (!supabase || !sessionRef.current) return false;
+    try {
+      await enrollGoal(supabase, choice);
+    } catch {
+      return false;
     }
-    const queued = queueGoalEdit(userId, choice, openServerEnrollment(remoteRef.current.doc));
-    goalSyncRef.current = queued;
-    AsyncStorage.setItem(GOAL_SYNC_KEY, JSON.stringify(queued)).catch(() => {});
-    const client = supabase;
-    return enrollGoal(client, choice)
-      .then(async () => {
-        const doc = await fetchMyProgress(client);
-        const settled = goalSyncSettled(userId, openServerEnrollment(doc));
-        goalSyncRef.current = settled;
-        await AsyncStorage.setItem(GOAL_SYNC_KEY, JSON.stringify(settled));
-        const next = enrollmentsFromServer(doc.enrollments);
-        goalEpoch.current += 1;
-        setEnrollments(next);
-        await saveGoal(AsyncStorage, next);
-        setRemote({ doc, status: 'ready' });
-        setLateIds(new Set(lateSetIds(doc.sets)));
-      })
-      .catch(() => {
-        setRemote((current) => ({ doc: current.doc, status: 'error' }));
-      });
-  }, []);
+    await refreshRemote();
+    return true;
+  }, [refreshRemote]);
+
+  const enrollments = useMemo(() => (remote.doc ? enrollmentsFromServer(remote.doc.enrollments) : []), [remote.doc]);
 
   const value = useMemo(
     () => ({
@@ -475,10 +304,9 @@ export function RootNavigator() {
       enrollments,
       saveChoice,
       remote,
-      lateIds,
       refreshRemote,
     }),
-    [settings, updateSettings, nudges, updateNudges, savedSets, refreshSavedSets, enrollments, saveChoice, remote, lateIds, refreshRemote],
+    [settings, updateSettings, nudges, updateNudges, savedSets, refreshSavedSets, enrollments, saveChoice, remote, refreshRemote],
   );
 
   return (

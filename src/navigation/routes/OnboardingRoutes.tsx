@@ -249,7 +249,7 @@ export function GoalPickRoute({ navigation }: Props<'GoalPick'>) {
         onContinue={(choice) => {
           setSaving(true);
           void saveChoice(choice)
-            .then(() => markGoalSeen(AsyncStorage))
+            .then((saved) => (saved ? markGoalSeen(AsyncStorage) : undefined))
             .finally(() => {
               setSaving(false);
               navigation.navigate('HowItWorks', { onboarding: true });

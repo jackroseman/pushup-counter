@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { RangeChartCard, useChartSelection } from '../components/RangeChartCard';
+import type { RangeChart, SetRange } from '../progress/allSets';
 import { AvatarStack, Button, Card, Icon, Ring, RollingNumber, StreakChip, TabHeader, Text, WeekStrip, color, gutter, type, space, radius } from '../ui';
 import { todayActionRows, todayVisibleRows, type OpenChallenge } from '../battles/openChallenges';
 import { YourTurnList } from './compete/YourTurnList';
@@ -23,6 +25,8 @@ export function TodayScreen({
   onHowItWorks,
   onSeeAll,
   openRows,
+  rangeChart,
+  onOpenRange,
   optInBanner,
   active = true,
 }: {
@@ -42,6 +46,9 @@ export function TodayScreen({
   onHowItWorks: () => void;
   onSeeAll?: () => void;
   openRows?: OpenChallenge[] | null;
+  /** The Week / Month / Year chart for the signed-in or on-phone sets; null while sets load or when there are none. */
+  rangeChart?: { range: SetRange; chart: RangeChart; onRange: (r: SetRange) => void } | null;
+  onOpenRange?: (r: SetRange) => void;
   optInBanner?: React.ReactNode;
   active?: boolean;
 }) {
@@ -169,7 +176,17 @@ export function TodayScreen({
       ) : null}
 
       {view.week ? <WeekStrip days={view.week} style={styles.card} /> : null}
+      {rangeChart ? <TodayChart {...rangeChart} onOpen={onOpenRange} /> : null}
     </ScrollView>
+  );
+}
+
+function TodayChart({ range, chart, onRange, onOpen }: { range: SetRange; chart: RangeChart; onRange: (r: SetRange) => void; onOpen?: (r: SetRange) => void }) {
+  const selection = useChartSelection(range);
+  return (
+    <View onTouchStart={selection.clearOnOutsideTouch} style={styles.card}>
+      <RangeChartCard chart={chart} range={range} onRange={onRange} selection={selection} onOpen={onOpen ? () => onOpen(range) : undefined} />
+    </View>
   );
 }
 

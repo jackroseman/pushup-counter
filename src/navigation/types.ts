@@ -23,7 +23,7 @@ export type RootStackParamList = {
   GoalSetup: undefined;
   Session: { battle?: BattleSessionOptions } | undefined;
   Summary: { record: SessionRecord; from: 'session' | 'history' };
-  AllSets: undefined;
+  AllSets: { range?: 'week' | 'month' | 'year' } | undefined;
   Settings: undefined;
   DailyReminder: undefined;
   QuietHours: undefined;

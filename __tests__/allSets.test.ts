@@ -1,4 +1,4 @@
-import { bestSetId, groupByDay, rangeChart } from '../src/progress/allSets';
+import { barIndexAt, bestSetId, chartReadout, groupByDay, rangeChart } from '../src/progress/allSets';
 import { repNumber } from '../src/core';
 
 const zone = 'America/New_York';
@@ -73,5 +73,36 @@ describe('all sets', () => {
     expect(groupByDay(mixed, now, zone, server)[0].total).toBe(14);
     expect(rangeChart(mixed, 'week', now, zone, server).total).toBe(14);
     expect(bestSetId(mixed, new Map([['m', 5]]))).toBe('n');
+  });
+});
+
+describe('chart selection', () => {
+  const week = rangeChart(sets, 'week', now, zone);
+  it('reads the whole range until a bar is selected, then that bar', () => {
+    expect(chartReadout(week, null)).toEqual({ total: 169, caption: 'This week' });
+    expect(chartReadout(week, '2026-11-23')).toEqual({ total: 52, caption: 'Monday' });
+    expect(chartReadout(week, '2026-11-24')).toEqual({ total: 61, caption: 'Tuesday' });
+    expect(chartReadout(week, '2026-11-26')).toEqual({ total: 0, caption: 'Thursday' });
+  });
+  it('names month bars by date and year bars by month', () => {
+    const month = rangeChart(sets, 'month', now, zone);
+    expect(chartReadout(month, '2026-11-24')).toEqual({ total: 61, caption: 'Nov 24' });
+    expect(chartReadout(rangeChart(sets, 'year', now, zone), '2026-11')).toEqual({ total: 169, caption: 'November' });
+  });
+  it('falls back to the range when the selected bar is not in this range', () => {
+    expect(chartReadout(week, '2026-11')).toEqual({ total: 169, caption: 'This week' });
+  });
+  it('maps a touch to the bar under it, none outside the chart', () => {
+    expect(barIndexAt(0, 300, 30)).toBe(0);
+    expect(barIndexAt(299, 300, 30)).toBe(29);
+    expect(barIndexAt(300, 300, 30)).toBe(29);
+    expect(barIndexAt(15, 300, 30)).toBe(1);
+    expect(barIndexAt(-1, 300, 30)).toBeNull();
+    expect(barIndexAt(301, 300, 30)).toBeNull();
+    expect(barIndexAt(10, 0, 30)).toBeNull();
+  });
+  it('labels every seventh day of a month so each label has room to be shown in full', () => {
+    const month = rangeChart(sets, 'month', now, zone);
+    expect(month.bars.filter((b) => b.label).map((b) => b.label)).toEqual(['1', '8', '15', '22', '29']);
   });
 });

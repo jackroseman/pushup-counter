@@ -7,7 +7,8 @@
  *
  * An OTA can change the links the app writes (invite URLs, Privacy Policy, Support).
  * Opening a new host as a universal link still needs a native build that lists it in
- * associatedDomains, and an apple-app-site-association file served on that host.
+ * associatedDomains (current host plus previous hosts in LEGACY_ASSOCIATED_HOSTS),
+ * and an apple-app-site-association file served on that host without a redirect.
  *
  * The in-app Contact support address comes from app_settings.report_settings.support_email,
  * loaded at runtime. It is not bundled here, so it can change without a release.

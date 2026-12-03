@@ -17,10 +17,11 @@ import site from './src/config/site.json';
  *                  bump, so the runtime follows the native fingerprint and an old dev build
  *                  never receives an update it cannot run.
  *
- * Universal links: both variants claim https://<site host>/i/* (friend invite links).
- * The host comes from src/config/site.json, or EXPO_PUBLIC_SITE_URL when that is set at
- * build time. The web/ apple-app-site-association lists both app ids and must be served
- * on any new host. Changing the domain needs a new native build; an OTA alone cannot
+ * Universal links: both variants claim https://<host>/i/* (friend invite links) on the
+ * current site host (from src/config/site.json, or EXPO_PUBLIC_SITE_URL at build time)
+ * and on previous public hosts in LEGACY_ASSOCIATED_HOSTS. The web/
+ * apple-app-site-association lists both app ids and must be served on every claimed
+ * host without a redirect. Adding a host needs a new native build; an OTA alone cannot
  * update Associated Domains. The Associated Domains capability must be enabled on both
  * App IDs in the Apple Developer portal (EAS can't sync capabilities in a
  * non-interactive build); build-dev.yml refreshes the ad hoc profile so it picks it up.
@@ -39,6 +40,14 @@ function publicContactEmail(): string {
   return EMAIL_RE.test(raw) ? raw : site.contactEmail;
 }
 
+/** Previous public hosts the app still claims, so existing invite links keep working. */
+const LEGACY_ASSOCIATED_HOSTS = ['reproyale.vercel.app'];
+
+function associatedDomainsFor(siteUrl: string): string[] {
+  const hosts = [new URL(siteUrl).host, ...LEGACY_ASSOCIATED_HOSTS];
+  return [...new Set(hosts)].map((host) => `applinks:${host}`);
+}
+
 const IS_DEV = process.env.APP_VARIANT === 'development';
 
 export default ({ config }: ConfigContext): ExpoConfig => {
@@ -46,7 +55,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const contactEmail = publicContactEmail();
   const base: ExpoConfig = {
     ...(config as ExpoConfig),
-    ios: { ...config.ios, associatedDomains: [`applinks:${new URL(siteUrl).host}`] },
+    ios: { ...config.ios, associatedDomains: associatedDomainsFor(siteUrl) },
     extra: { ...config.extra, siteUrl, contactEmail },
   };
   if (!IS_DEV) return base;

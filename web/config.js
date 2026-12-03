@@ -1,8 +1,8 @@
 // Everything the invite page links to, in one place. Change a default here, not in the HTML.
 // SITE_URL and CONTACT_EMAIL override the defaults at build and render time (set them on the
 // Vercel project when the public host or contact address changes).
-const DEFAULT_ORIGIN = 'https://reproyale.vercel.app';
-const DEFAULT_CONTACT_EMAIL = 'jackroseman33@yahoo.com';
+const DEFAULT_ORIGIN = 'https://reproyale.app';
+const DEFAULT_CONTACT_EMAIL = 'help@reproyale.app';
 
 function trimSlash(url) {
   return url.replace(/\/+$/, '');

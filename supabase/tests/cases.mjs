@@ -2999,7 +2999,7 @@ steps.push(
   ['pa: a pending set older than the backfill window counts in records but not in the streak or lifetime', call(U1, `
       select my_progress_v2(${pend([{ id: 'late-old', at: noonUtc(70), reps: 40 }, { id: 'late-ok', at: noonUtc(3), reps: 10 }])}) as doc;
       select my_progress_v2(${pend([{ id: 'late-old', at: noonUtc(70), reps: 40 }])}) as late_only;`)],
-  ['pa: a pending set dated in the future counts today but not in the streak or lifetime', call(U1, `select my_progress_v2(${pend([{ id: 'future-1', at: `(now() + interval '3 hours')`, reps: 10 }])}) as doc;`)],
+  ['pa: a pending set dated in the future counts today but not in the streak or lifetime', call(U1, `select my_progress_v2(${pend([{ id: 'future-1', at: `least(now() + interval '3 hours', date_trunc('day', now()) + interval '1 day' - interval '1 second')`, reps: 10 }])}) as doc;`)],
 
   // Time zones.
   ['pa: each pending set lands on its own local date', call(U2, `

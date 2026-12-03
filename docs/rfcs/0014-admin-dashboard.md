@@ -13,7 +13,7 @@ owner: "Jack Roseman"
 
 ## In plain words
 
-Jack gets a private admin site with two versions, like the app. A staging dashboard updates when work merges to `dev`, and talks only to the staging database. A production dashboard updates when a release merges to `main`, and talks only to the production database. Both work well on an iPhone in Safari, and on a desktop. Each page shows a clear STAGING or PRODUCTION badge so you always know which one you are on. The two dashboards will live on custom subdomains, once Jack picks the names and the domain.
+Jack gets a private admin site with two versions, like the app. A staging dashboard updates when work merges to `dev`, and talks only to the staging database. A production dashboard updates when a release merges to `main`, and talks only to the production database. Both work well on an iPhone in Safari, and on a desktop. Each page shows a clear STAGING or PRODUCTION badge so you always know which one you are on. The two dashboards live at `admin-staging.<domain>` and `admin.<domain>`. `<domain>` is a placeholder until Jack names it. Nothing is registered or attached until he says to.
 
 The site shows how the platform is doing: how many people use the app, how many are active each day, how many sets and reps they log, how friend challenges are going, whether sets are reaching the server (including how many are still waiting or failed), and how close the free services are to their limits, including services whose APIs need a secret key. Those keys stay on the server. The page never sees them.
 
@@ -154,10 +154,10 @@ The admin site follows the same dev/prod split as the iPhone app and as today's 
 
 | Dashboard | Git branch | Supabase project | Environment badge | Host |
 | --- | --- | --- | --- | --- |
-| Staging | `dev` | staging | STAGING (amber) | A custom subdomain (question 2) |
-| Production | `main` | production | PRODUCTION | A custom subdomain (question 2) |
+| Staging | `dev` | staging | STAGING (amber) | `admin-staging.<domain>` |
+| Production | `main` | production | PRODUCTION | `admin.<domain>` |
 
-The existing Vercel project `reproyale` currently serves only `https://reproyale.vercel.app`. The Vercel team has no custom domain registered. Jack asked for custom subdomains, so a domain has to be added to the project first, then a staging name and a production name on that domain (question 2). Hobby supports custom domains. Pull request previews can keep the ordinary Vercel preview URL and still read staging.
+`<domain>` is a placeholder for a domain Jack will name later. The existing Vercel project `reproyale` currently serves only `https://reproyale.vercel.app`, and the Vercel team has no custom domain registered yet. When Jack names the domain, `admin.<domain>` and `admin-staging.<domain>` are attached to the project. Nothing is registered or attached until he says to. The public invite site can stay on `reproyale.vercel.app` until he decides otherwise. Hobby supports custom domains. Pull request previews can keep the ordinary Vercel preview URL and still read staging.
 
 Both deployments hold only the anon key for their own project. The page itself never talks to both databases.
 
@@ -206,11 +206,12 @@ Options, weighed against the requirement "only Jack can open it":
 - After sign-in, a Custom Access Token hook looks up `private.admins`. If the user is on the list, the hook sets the JWT `role` claim to `admin`. If not, the role stays `authenticated`.
 - The page then calls `admin` schema functions with that session. The database still checks `private.is_admin()` on every function.
 - A user who is signed in but not an admin sees "No access". The API roles used by the app cannot call the functions anyway.
+- There is no separate authenticator app code. Sign in with Apple already uses the Apple ID's own two-factor authentication.
 
 **Apple web sign-in setup** (no secrets, key IDs, or file paths in this RFC or in the repo):
 
 - A Services ID in the Apple Developer account, with Sign in with Apple enabled for the web.
-- The website domains for each dashboard host (staging and production subdomains, once question 2 is answered).
+- The website domains for each dashboard host: `admin-staging.<domain>` and `admin.<domain>`. `<domain>` is Jack's to name later.
 - A return URL for each environment. Each Supabase project has its own Auth callback URL, and each project's Auth settings also need the matching dashboard origin as an allowed redirect URL.
 - The Apple provider turned on in Supabase Auth on staging and on production, using the Services ID and the Apple private key. That key is stored only in the Supabase Auth settings for each project. It never goes in the repo, in the browser bundle, or in Vercel.
 
@@ -332,7 +333,7 @@ Manual check on the staging dashboard: sign in with an admin Apple ID, sign in w
 - No iPhone build and no OTA. The only app-facing change is an additive grant on existing functions, which does not change the native fingerprint.
 - The migration and the Edge Function land on staging when the work merges to `dev` and on production when the release merges to `main`. The migration only adds objects, plus that additive grant.
 - One-time API setting, on staging first and then production: add `admin` to Exposed schemas in the Data API settings. Without this, `supabase.schema('admin')` fails with PGRST106. Local development gets the same list in `supabase/config.toml`. This setting does not grant permissions. Grants still come only from the migration.
-- One-time Apple and domain setup, after question 2 is answered: attach the custom subdomains on the Vercel project, add the Services ID and return URLs, and turn on the Apple provider in Supabase Auth on staging and then production. The Apple private key stays in Supabase Auth settings only.
+- One-time Apple and domain setup, after Jack names `<domain>`: attach `admin-staging.<domain>` and `admin.<domain>` on the Vercel project, add the Services ID and return URLs, and turn on the Apple provider in Supabase Auth on staging and then production. The Apple private key stays in Supabase Auth settings only. Nothing is registered or attached until he says to.
 - The staging dashboard deploys when the work merges to `dev`. The production dashboard deploys when the release merges to `main`.
 - One-time admin setup, by Jack: add his Auth user id to `private.admins` on staging first, then on production. Prod data is not touched by any other step.
 - One-time secret setup, with Jack's OK because it writes hosted secrets: set the four named Edge Function secrets on staging, then on production. Values never go in the repo or in chat.
@@ -353,15 +354,11 @@ Manual check on the staging dashboard: sign in with an admin Apple ID, sign in w
 - **A "before user created" hook that blocks unknown Apple sign-ins:** rejected. It is project-wide and would block new app users.
 - **A GitHub Action that deploys with a Vercel token:** unnecessary, and that token must never be available to pull-request workflows. Vercel's Git integration already deploys `web/` from `dev` and `main`.
 - **Community challenge authoring in this RFC:** deferred. Jack paused it and will design how challenges are made in the challenges work (#92, #93).
+- **A separate authenticator app code (TOTP) after Sign in with Apple:** not chosen. The Apple ID's own 2FA is enough.
 
 ## Open questions
 
-1. **Require a separate authenticator app code (TOTP) in addition to Sign in with Apple?** Sign in with Apple already requires the Apple ID's own two-factor authentication.
-   - Options: no separate TOTP; add a TOTP step after Apple sign-in
-   - Recommended: no separate TOTP. The Apple ID already has 2FA, and a second code would not add much once the account is gated by `private.admins`.
-2. **Which custom subdomains should the staging and production dashboards use, and on which domain?** The existing Vercel project `reproyale` currently serves only `https://reproyale.vercel.app`, and the Vercel team has no custom domain registered yet. A domain has to be added to the project before subdomains can be attached. Apple return URLs also depend on these hosts.
-   - Options: you name a domain you already own, or a domain you want to register, plus a staging subdomain and a production subdomain (for example `admin-staging` and `admin` on that domain)
-   - Recommended: pick one domain you are happy to keep, put production at `admin.<domain>`, and put staging at `admin-staging.<domain>`, so the two are obvious and the public invite site can stay on `reproyale.vercel.app` until you decide otherwise. Tell me the domain and I will not register or attach anything until you say to.
+None. All questions are answered. The decisions are in the Decision log. The production host is `admin.<domain>` and the staging host is `admin-staging.<domain>`. `<domain>` is a placeholder until Jack names it, and is not an open question. Nothing will be registered or attached until he says to.
 
 ## Decision log
 
@@ -381,3 +378,5 @@ Manual check on the staging dashboard: sign in with an admin Apple ID, sign in w
 | 2026-12-03 | The reports queue ships as its own pull request after RFC 0010 | Jack |
 | 2026-12-03 | The staging and production dashboards use custom subdomains | Jack |
 | 2026-12-03 | Community challenge authoring (#92, #93), including drafts, promote, sync conflicts, live edits, and sponsored rewards, is out of scope and will be designed with the challenges work | Jack |
+| 2026-12-03 | No separate authenticator app code. Sign in with Apple already uses the Apple ID's own 2FA | Jack |
+| 2026-12-03 | Production dashboard at `admin.<domain>`, staging dashboard at `admin-staging.<domain>`. Jack will name the domain later. Nothing is registered or attached until he says to | Jack |

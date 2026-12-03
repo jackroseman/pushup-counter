@@ -47,7 +47,7 @@ export function YouScreen({
   /** Opens All sets on a range. */
   onSeeAllSets?: (range: SetRange) => void;
   /** The Week / Month / Year chart; null while sets load or when there are none. */
-  rangeChart?: { range: SetRange; chart: RangeChart; onRange: (r: SetRange) => void } | null;
+  rangeChart?: { range: SetRange; chart: RangeChart | null; state: 'ready' | 'loading' | 'error'; onRetry?: () => void; onRange: (r: SetRange) => void } | null;
   segment?: 'sets' | 'challenges';
   onSegment?: (key: 'sets' | 'challenges') => void;
   challengeRecord?: MyChallengeRecord | null;
@@ -119,11 +119,25 @@ export function YouScreen({
   );
 }
 
-function YouChart({ range, chart, onRange, onSeeAll }: { range: SetRange; chart: RangeChart; onRange: (r: SetRange) => void; onSeeAll?: (r: SetRange) => void }) {
+function YouChart({
+  range,
+  chart,
+  state,
+  onRetry,
+  onRange,
+  onSeeAll,
+}: {
+  range: SetRange;
+  chart: RangeChart | null;
+  state: 'ready' | 'loading' | 'error';
+  onRetry?: () => void;
+  onRange: (r: SetRange) => void;
+  onSeeAll?: (r: SetRange) => void;
+}) {
   const selection = useChartSelection(range);
   return (
     <View onTouchStart={selection.clearOnOutsideTouch}>
-      <RangeChartCard chart={chart} range={range} onRange={onRange} selection={selection} onSeeAll={onSeeAll} />
+      <RangeChartCard chart={chart} state={state} onRetry={onRetry} range={range} onRange={onRange} selection={selection} onSeeAll={onSeeAll} />
     </View>
   );
 }

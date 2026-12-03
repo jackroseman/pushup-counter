@@ -11,7 +11,7 @@ jest.mock('../src/ui', () => {
     Icon: () => null,
     Segmented: () => null,
     Text,
-    color: new Proxy({}, { get: () => '#000' }),
+    color: new Proxy({}, { get: (_t, k) => String(k) }),
     space: new Proxy({}, { get: () => 4 }),
     radius: new Proxy({}, { get: () => 2 }),
     type: new Proxy({}, { get: () => ({ fontSize: 15 }) }),
@@ -77,5 +77,52 @@ describe('RangeChartCard', () => {
     });
     act(() => r.root.findByProps({ accessibilityLabel: 'See all sets' }).props.onPress());
     expect(onSeeAll).toHaveBeenCalledWith('week');
+  });
+
+  const fills = (r: ReturnType<typeof create>) =>
+    r.root
+      .findAll((n) => typeof n.type === 'string' && n.props.pointerEvents === 'none')
+      .map((col) => {
+        const bar = col.findAll((n) => n.props.style && !Array.isArray(n.props.style) && n.props.style.backgroundColor)[0];
+        return { color: bar.props.style.backgroundColor, opacity: bar.props.style.opacity };
+      });
+
+  it('draws every bar alike when nothing is selected, including today, and lights only the picked one', () => {
+    let r!: ReturnType<typeof create>;
+    act(() => {
+      r = create(<Harness />);
+    });
+    expect(fills(r).every((f) => f.color !== 'label' && f.opacity === 1)).toBe(true);
+    const bars = r.root.findByProps({ accessibilityRole: 'adjustable' });
+    act(() => bars.props.onLayout({ nativeEvent: { layout: { width: 70 } } }));
+    act(() => {
+      bars.props.onResponderGrant(touch(5));
+      bars.props.onResponderRelease(touch(5));
+    });
+    const picked = fills(r);
+    expect(picked.filter((f) => f.color === 'label')).toHaveLength(1);
+    expect(picked.filter((f) => f.opacity < 1)).toHaveLength(6);
+  });
+
+  it('shows no number while loading, and the plain error with a retry when it failed', () => {
+    const retry = jest.fn();
+    const render = (state: 'loading' | 'error') => {
+      let r!: ReturnType<typeof create>;
+      function Card() {
+        const selection = useChartSelection('week');
+        return <RangeChartCard chart={null} state={state} onRetry={retry} range="week" onRange={() => {}} selection={selection} />;
+      }
+      act(() => {
+        r = create(<Card />);
+      });
+      return r;
+    };
+    const loading = JSON.stringify(render('loading').toJSON());
+    expect(loading).not.toMatch(/push-ups|"This week"/);
+    expect(loading).toContain('Loading');
+    const failed = render('error');
+    expect(JSON.stringify(failed.toJSON())).toContain("Couldn't load this. Try again.");
+    act(() => failed.root.findByProps({ accessibilityLabel: "Couldn't load this. Try again." }).props.onPress());
+    expect(retry).toHaveBeenCalled();
   });
 });

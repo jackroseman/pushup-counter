@@ -1,0 +1,89 @@
+# Checks the /admin dashboard (web/admin, RFC 0014): lint, types, unit tests, a production build,
+# a scan of the bundle for secrets, and Playwright layout tests with screenshots at 390x844 and
+# 1280x800. Runs on every PR, but does real work only when an admin-related file changed; otherwise
+# it exits green so it can be required later without blocking unrelated PRs. It gets no secrets and
+# no deploy permissions. The required "checks" job lives in ci.yml and is unaffected.
+name: Admin
+
+on:
+  pull_request:
+    branches: [main, dev]
+  workflow_dispatch:
+
+concurrency:
+  group: admin-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  admin-check:
+    name: admin-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Did anything admin-related change?
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed="$(git diff --name-only "$BASE_SHA" HEAD -- web/admin web/vercel.json web/scripts/check-admin.js .github/workflows/admin.yml)"
+          if [ -z "$changed" ]; then
+            echo "no admin changes"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "$changed"
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.changes.outputs.run == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/admin/package-lock.json
+
+      - if: steps.changes.outputs.run == 'true'
+        name: Install
+        working-directory: web/admin
+        run: npm ci --no-audit --no-fund
+
+      - if: steps.changes.outputs.run == 'true'
+        name: Lint, types, unit tests, build, bundle scan
+        working-directory: web/admin
+        run: npm run check
+
+      - if: steps.changes.outputs.run == 'true'
+        name: Hosting rules (headers, CSP, built page)
+        working-directory: web
+        run: npm ci --no-audit --no-fund && REQUIRE_ADMIN_BUILD=1 node scripts/check.js
+
+      - if: steps.changes.outputs.run == 'true'
+        name: Install Playwright browser
+        working-directory: web/admin
+        run: npx playwright install --with-deps chromium
+
+      - if: steps.changes.outputs.run == 'true'
+        name: Playwright layout tests and screenshots (390x844, 1280x800)
+        working-directory: web/admin
+        env:
+          CI: "1"
+          SCREENSHOT_DIR: ${{ github.workspace }}/admin-screenshots
+        run: npm run e2e
+
+      - if: always() && steps.changes.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: admin-screenshots
+          path: admin-screenshots/
+          if-no-files-found: warn

@@ -9,6 +9,7 @@ const config = require('../config');
 const { renderHome, renderInvitePage, renderPrivacy, renderSupport } = require('../lib/render');
 const { fetchPreview } = require('../lib/preview');
 const { renderAll, IPHONE } = require('./render');
+const { checkAdmin } = require('./check-admin');
 
 const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
@@ -171,6 +172,8 @@ const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
     visit(repoRoot);
     assert.deepEqual(leaks, [], `contact email / site host leaked outside config sources:\n${leaks.join('\n')}`);
   }
+
+  await checkAdmin();
 
   console.log('web checks passed');
 })().catch((e) => {

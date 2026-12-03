@@ -1,0 +1,130 @@
+/* Rep Royale dark style, from src/ui/tokens.ts and the public pages: black page, #111113 cards with a 10% white
+   border and 16px radius, system font, pill controls, amber for staging. Mobile first: one column on a phone,
+   a grid from tablet width up. Every control is at least 44px tall; safe areas are honored. */
+:root {
+  color-scheme: dark;
+  --bg: #000;
+  --surface: #111113;
+  --elevated: #1c1c1e;
+  --separator: rgba(255, 255, 255, 0.1);
+  --label: #fff;
+  --secondary: rgba(235, 235, 245, 0.6);
+  --amber: #ff9f0a;
+  --signal: #30d158;
+  --gutter: 16px;
+}
+
+* { box-sizing: border-box; }
+html { background: var(--bg); -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--label);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif;
+  font-size: 17px;
+  line-height: 22px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  padding-top: env(safe-area-inset-top);
+  background: rgba(0, 0, 0, 0.92);
+  border-bottom: 1px solid var(--separator);
+  backdrop-filter: blur(12px);
+}
+.topbar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 max(var(--gutter), env(safe-area-inset-right)) 0 max(var(--gutter), env(safe-area-inset-left));
+}
+.brand { display: inline-flex; align-items: center; gap: 10px; font-size: 15px; line-height: 20px; font-weight: 600; }
+.brand svg { display: block; flex: none; }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.badge-staging { background: var(--amber); color: #000; }
+.badge-production { background: var(--signal); color: #000; }
+
+.page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 16px max(var(--gutter), env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(var(--gutter), env(safe-area-inset-left));
+}
+
+.range { display: flex; gap: 8px; margin-bottom: 16px; }
+.pill {
+  flex: 0 1 auto;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--elevated);
+  color: var(--label);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.pill:focus-visible { outline: 2px solid var(--label); outline-offset: 2px; }
+.pill-on { background: var(--label); color: #000; }
+
+.grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@media (min-width: 720px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+}
+@media (min-width: 1080px) {
+  .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.card {
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--separator);
+  border-radius: 16px;
+  min-width: 0;
+}
+.card h2 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -0.02em; }
+
+.state { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 12px 0 0; font-size: 15px; line-height: 20px; color: var(--secondary); }
+.state p { margin: 0; }
+
+.spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--separator);
+  border-top-color: var(--label);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }

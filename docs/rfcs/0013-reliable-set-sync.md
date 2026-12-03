@@ -19,6 +19,51 @@ If the server refuses a set, it records why, and the app tells you in plain word
 
 Sets already stuck on a phone from before this change are not rescued. When the new outbox ships, the app clears the old local history. Few people are affected.
 
+## How it works
+
+```mermaid
+sequenceDiagram
+    participant U as You
+    participant O as Phone outbox
+    participant S as Server (submit_sets)
+    participant R as set_rejections
+    U->>O: Finish a set (saved to outbox first)
+    O->>S: Send set (client_set_id, queued_at, attempts)
+    alt Network down or session expired
+        S--xO: No answer
+        Note over O: Entry stays. Wait with backoff,<br/>or pause until sign-in refreshes
+        O->>S: Retry later (same client_set_id)
+    end
+    S->>S: Validate, then upsert by (user, client_set_id)
+    alt Accepted or already had it
+        S-->>O: accepted / duplicate
+        O->>O: Remove entry
+    else Refused
+        S->>R: Store reason (too_long, no_reps, ...)
+        S-->>O: rejected + reason
+        O->>O: Remove entry
+        O->>R: Read my_set_rejections()
+        O-->>U: Settings row: "1 failed" + reason
+    end
+```
+
+```mermaid
+stateDiagram-v2
+    [*] --> Queued: set finished
+    Queued --> Sending: wake-up or timer
+    Sending --> Waiting: network error, timeout, 5xx, expired session
+    Waiting --> Sending: backoff elapsed, or network back / token refreshed / manual tap
+    Sending --> Accepted: server stored it
+    Sending --> Duplicate: server already had it
+    Sending --> Deleted: user deleted this set
+    Sending --> Rejected: server refused, reason stored
+    Accepted --> [*]: removed from outbox
+    Duplicate --> [*]: removed from outbox
+    Deleted --> [*]: removed from outbox
+    Rejected --> Shown: removed from outbox, reason shown in Settings
+    Shown --> [*]: user dismisses
+```
+
 ## Summary
 
 The phone saves a set, then uploads it in a separate step with no durable queue behind it for solo sets, no backoff, and no memory of why a set failed. This RFC adds one durable on-device outbox for every set (solo and challenge), one idempotent server call that answers per set (`submit_sets`), and a server table of rejections with reasons that the app shows. The server owns all validation. The phone queues, sends, and removes an entry only when the server acknowledges it. It also adds the timing and rejection data needed to measure upload health.

@@ -4,6 +4,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import * as Notifications from 'expo-notifications';
 
 import { supabase } from '../../backend/supabase';
+import { useBackend } from '../../backend/BackendProvider';
 import { useIdentity, isReadyProfile } from '../../backend/IdentityProvider';
 import { api } from '../../battles/api';
 import { rememberBattles } from '../../battles/battleCache';
@@ -31,6 +32,7 @@ export function ChallengesView({
   hasGoal: boolean;
   onNeedGoal: () => void;
 }) {
+  const { sessionReady, authEpoch } = useBackend();
   const { profile } = useIdentity();
   const [battles, setBattles] = useState<Battle[] | null>(null);
   const [open, setOpen] = useState<OpenChallenge[] | null>(null);
@@ -42,7 +44,8 @@ export function ChallengesView({
   const hadList = useRef(false);
 
   const load = useCallback(async () => {
-    if (!supabase) return;
+    if (!supabase || !sessionReady) return;
+    void authEpoch; // rebuilds this callback after a restored or refreshed session
     flushBattleUploads().catch(() => {});
     const [r, o, f] = await Promise.all([api.myBattles(supabase), api.myOpenChallenges(supabase), api.friends(supabase)]);
     if (f.ok) setFriendCount((f.data ?? []).filter((x) => x.relation === 'friend').length);
@@ -54,7 +57,7 @@ export function ChallengesView({
       setBattles(rows);
       setError(null);
     } else setError(hadList.current ? REFRESH_FAILED : friendlyError(r.message));
-  }, []);
+  }, [sessionReady, authEpoch]);
 
   useFocusEffect(
     useCallback(() => {

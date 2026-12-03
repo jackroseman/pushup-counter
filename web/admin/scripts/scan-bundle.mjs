@@ -6,7 +6,6 @@ import { fileURLToPath } from 'node:url';
 
 const BANNED = [
   'service_role',
-  'sb_secret_',
   'SUPABASE_SERVICE_ROLE_KEY',
   'SUPABASE_MANAGEMENT_TOKEN',
   'SUPABASE_ACCESS_TOKEN',
@@ -15,6 +14,9 @@ const BANNED = [
   'VERCEL_TOKEN',
   'PRIVATE KEY',
 ];
+// supabase-js itself mentions the bare prefix (it warns when a secret key is used in a browser), so only a
+// full key shape counts.
+const SECRET_KEY = /sb_secret_[\w-]{16,}/;
 const JWT = /eyJ[\w-]{8,}\.(eyJ[\w-]{8,})\.[\w-]{8,}/g;
 
 /** @param {string} dir @returns {string[]} */
@@ -47,6 +49,7 @@ export function scanBundle(dir) {
     for (const marker of BANNED) {
       if (text.includes(marker)) problems.push(`${file}: contains "${marker}"`);
     }
+    if (SECRET_KEY.test(text)) problems.push(`${file}: contains a Supabase secret key`);
     for (const match of text.matchAll(JWT)) {
       if (nonAnonJwt(match[1] ?? '')) problems.push(`${file}: contains a token that is not the public anon key`);
     }

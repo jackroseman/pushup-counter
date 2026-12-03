@@ -33,9 +33,11 @@ async function checkAdmin() {
   assert.match(csp, /(^|; )default-src 'none'(;|$)/);
   assert.match(csp, /(^|; )script-src 'self'(;|$)/);
   assert.match(csp, /(^|; )frame-ancestors 'none'(;|$)/);
-  // Until sign-in lands, the page talks to nothing but itself. The change that adds sign-in must name
-  // exactly one Supabase project here, per environment.
-  assert.match(csp, /(^|; )connect-src 'self'(;|$)/);
+  // The page may talk to itself and to the two Supabase projects, nothing else. (Which one a given build
+  // uses is pinned in vite.config.ts: production builds read production, every other build reads staging.)
+  const projects = JSON.parse(fs.readFileSync(path.join(root, 'admin', 'projects.json'), 'utf8'));
+  const connect = /(?:^|; )connect-src ([^;]*)(?:;|$)/.exec(csp)?.[1].split(' ').sort();
+  assert.deepEqual(connect, ["'self'", projects.production, projects.staging].sort(), 'admin connect-src must be exactly self and the two Supabase projects');
 
   const dist = path.join(root, 'public', 'admin');
   if (!fs.existsSync(dist)) {

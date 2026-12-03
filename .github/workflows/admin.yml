@@ -61,6 +61,10 @@ jobs:
       - if: steps.changes.outputs.run == 'true'
         name: Lint, types, unit tests, build, bundle scan
         working-directory: web/admin
+        env:
+          # Public, non-secret values so the bundle has a backend to mock in Playwright. Not a real key.
+          SUPABASE_URL: https://qkfdkeoijboazztnliob.supabase.co
+          SUPABASE_ANON_KEY: ci-placeholder-not-a-key
         run: npm run check
 
       - if: steps.changes.outputs.run == 'true'

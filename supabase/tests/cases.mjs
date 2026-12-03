@@ -2577,6 +2577,8 @@ Object.assign(checks, {
 const RA = '51515151-5151-4515-8515-515151515151', RB = '52525252-5252-4525-8525-525252525252', RC = '53535353-5353-4535-8535-535353535353';
 const RD = '54545454-5454-4545-8545-545454545454', RE = '55555555-5555-4555-8555-555555555555', RZ = '56565656-5656-4565-8565-565656565656';
 const RF = '57575757-5757-4575-8575-575757575757', RG = '58585858-5858-4585-8585-585858585858';
+// The in-app support address must match the contact address the site and the app config use.
+const siteContactEmail = JSON.parse(fs.readFileSync(new URL('../../src/config/site.json', import.meta.url), 'utf8')).contactEmail;
 const rs = (r, key) => r.find((x) => x[0] && key in x[0]) ?? [];
 const reportsOf = (where) => `select id, status, action, reporter_id, reported_id, reported_username, reported_display_name, reason, context, challenge_id, resolution_note from private.user_reports where ${where} order by id;`;
 steps.push(
@@ -2705,9 +2707,9 @@ Object.assign(checks, {
     ok(src.includes(`reviewHours: ${v.review_hours},`), 'src/backend/appSettings.ts reviewHours differs from report_settings.review_hours. Change both together.');
     ok(v.reasons.length === 4 && v.per_day === 20, JSON.stringify(v));
   },
-  'support email: the seeded address was moved onto the site domain': (r) => ok(r[r.length - 1][0].support_email === 'help@reproyale.app', JSON.stringify(r)),
+  'support email: the seeded address was moved onto the site domain': (r) => ok(r[r.length - 1][0].support_email === siteContactEmail, JSON.stringify(r)),
   'support email: an address someone set by hand is left alone, and running the migration twice changes nothing': (r) => ok(r[r.length - 1][0].support_email === 'owner@example.com', JSON.stringify(r)),
-  'support email: an address still on the old personal mailbox domain is replaced': (r) => ok(r[r.length - 1][0].support_email === 'help@reproyale.app' && Number(r[r.length - 1][0].per_day) === 20, JSON.stringify(r)),
+  'support email: an address still on the old personal mailbox domain is replaced': (r) => ok(r[r.length - 1][0].support_email === siteContactEmail && Number(r[r.length - 1][0].per_day) === 20, JSON.stringify(r)),
   'report: setup users': (r) => ok(r[0][0].n === 5, JSON.stringify(r)),
   'report: a person with a profile can report someone and the row keeps the name as it was': (r) => {
     const x = r[r.length - 1];

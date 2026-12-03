@@ -10,6 +10,7 @@ import { historyStore } from '../../session/useSession';
 import { deviceTimeZone } from '../../backend/profile';
 import { REFRESH_FAILED, buildProgress, goalForDate, localDate, mergeWorkouts, serverCounts, setCount, signedInViews, workoutFromRecord } from '../../progress';
 import { formatSinceMonth } from '../../progress/format';
+import { rangeChart as buildRangeChart, type SetRange } from '../../progress/allSets';
 import { buildYou } from '../../progress/you';
 import type { SessionRecord } from '../../storage/history';
 import { useAppState } from '../appState';
@@ -23,6 +24,7 @@ export function YouRoute({ navigation, route }: TabProps<'You'>) {
   const { profile } = useIdentity();
   const [records, setRecords] = useState<SessionRecord[]>([]);
   const [challengeRecord, setChallengeRecord] = useState<MyChallengeRecord | null>(null);
+  const [range, setRange] = useState<SetRange>('week');
   const [recordPeriods, setRecordPeriods] = useState<ChallengeRecordPeriod[]>([]);
   const [recordPeriod, setRecordPeriod] = useState<ChallengeRecordPeriod | null>(null);
   const segment = route.params?.segment === 'challenges' ? 'challenges' : 'sets';
@@ -62,6 +64,7 @@ export function YouRoute({ navigation, route }: TabProps<'You'>) {
   const merged = doc ? mergeWorkouts(doc.sets, workouts).workouts : workouts;
   const server = doc ? serverCounts(doc.sets) : null;
   const lifetimeReps = merged.reduce((sum, w) => sum + w.countedReps, 0);
+  const chart = records.length > 0 ? buildRangeChart(records, range, nowMs, zone, server) : null;
   const model = buildYou({
     view,
     lifetimeReps,
@@ -87,6 +90,8 @@ export function YouRoute({ navigation, route }: TabProps<'You'>) {
         onSetGoal={() => navigation.navigate('GoalSetup')}
         onStartSet={() => navigation.navigate('Session')}
         onAllSets={() => navigation.navigate('AllSets')}
+        onOpenRange={(r) => navigation.navigate('AllSets', { range: r })}
+        rangeChart={chart ? { range, chart, onRange: setRange } : null}
         segment={segment}
         onSegment={(key) => navigation.setParams({ segment: key })}
         challengeRecord={challengeRecord}

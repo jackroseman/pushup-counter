@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
@@ -29,9 +29,6 @@ import {
   streaks,
   workoutFromRecord,
 } from '../../progress';
-import { rangeChart as buildRangeChart, type SetRange } from '../../progress/allSets';
-import { serverCounts } from '../../progress/counted';
-import type { SessionRecord } from '../../storage/history';
 import { buildTodayView } from '../../ui/models/today';
 import { useAppState } from '../appState';
 import { useOnboardingGate } from './OnboardingRoutes';
@@ -46,8 +43,6 @@ export function TodayRoute({ navigation }: TabProps<'Today'>) {
   const userId = session?.user.id ?? null;
   const askedFor = useRef<string | null>(null);
   const [workouts, setWorkouts] = useState<ReturnType<typeof workoutFromRecord>[]>([]);
-  const [records, setRecords] = useState<SessionRecord[]>([]);
-  const [range, setRange] = useState<SetRange>('week');
   // Keyed by account: a reply that lands after a sign-out or account switch is never shown.
   const [boardFor, setBoardFor] = useState<{ userId: string; board: LeagueBoard } | null>(null);
   const [battlesFor, setBattlesFor] = useState<{ userId: string; battles: Battle[] } | null>(null);
@@ -87,13 +82,7 @@ export function TodayRoute({ navigation }: TabProps<'Today'>) {
     useCallback(() => {
       setNow(Date.now());
       refreshRemote();
-      historyStore
-        .load()
-        .then((rows) => {
-          setRecords(rows);
-          setWorkouts(rows.map(workoutFromRecord));
-        })
-        .catch(() => {});
+      historyStore.load().then((rows) => setWorkouts(rows.map(workoutFromRecord))).catch(() => {});
     }, [refreshRemote]),
   );
   useFocusEffect(reloadCompete);
@@ -139,10 +128,6 @@ export function TodayRoute({ navigation }: TabProps<'Today'>) {
     battles,
     now,
   });
-  const chart = useMemo(
-    () => (records.length > 0 ? buildRangeChart(records, range, now, zone, doc ? serverCounts(doc.sets) : null) : null),
-    [records, range, now, zone, doc],
-  );
   const banner = session && remote.status === 'error' ? REFRESH_FAILED : null;
 
   // Blank (black) for the moment the first-run check takes, so Today doesn't flash before Welcome.
@@ -164,8 +149,6 @@ export function TodayRoute({ navigation }: TabProps<'Today'>) {
         onInvite={() => navigation.navigate('Friends')}
         onHowItWorks={() => navigation.navigate('HowItWorks')}
         onSeeAll={() => navigation.navigate('Compete', { segment: 'challenges' })}
-        rangeChart={chart ? { range, chart, onRange: setRange } : null}
-        onOpenRange={(r) => navigation.navigate('AllSets', { range: r })}
         openRows={progress.empty && day.reps === 0 ? null : openRows}
         optInBanner={<NotificationOptInBanner />}
       />

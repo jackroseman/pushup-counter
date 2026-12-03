@@ -2,6 +2,8 @@ import React from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Avatar, Button, Card, Icon, IconButton, ListGroup, ListRow, Pill, ProgressBar, SectionHeader, Segmented, StatTile, TabHeader, Text, color, gutter, radius, space, type } from '../ui';
+import { RangeChartCard, useChartSelection } from '../components/RangeChartCard';
+import type { RangeChart, SetRange } from '../progress/allSets';
 import { formatCount } from '../progress';
 import { formatSetDateTime } from '../progress/format';
 import type { YouModel, YouRecentRow } from '../progress/you';
@@ -24,6 +26,8 @@ export function YouScreen({
   onSetGoal,
   onStartSet,
   onAllSets,
+  onOpenRange,
+  rangeChart,
   onOpenSet,
   segment = 'sets',
   onSegment,
@@ -44,6 +48,10 @@ export function YouScreen({
   onSetGoal: () => void;
   onStartSet: () => void;
   onAllSets: () => void;
+  /** Opens All sets on a range. */
+  onOpenRange?: (range: SetRange) => void;
+  /** The Week / Month / Year chart; null while sets load or when there are none. */
+  rangeChart?: { range: SetRange; chart: RangeChart; onRange: (r: SetRange) => void } | null;
   onOpenSet: (id: string) => void;
   segment?: 'sets' | 'challenges';
   onSegment?: (key: 'sets' | 'challenges') => void;
@@ -141,6 +149,8 @@ export function YouScreen({
         </Card>
       ) : null}
 
+      {segment === 'sets' && !model.empty && rangeChart ? <YouChart {...rangeChart} onOpen={onOpenRange} /> : null}
+
       {segment === 'sets' && model.recent.length ? (
         <>
           <SectionHeader title="Recent sets" action="See all" onAction={onAllSets} />
@@ -152,6 +162,15 @@ export function YouScreen({
         </>
       ) : null}
     </ScrollView>
+  );
+}
+
+function YouChart({ range, chart, onRange, onOpen }: { range: SetRange; chart: RangeChart; onRange: (r: SetRange) => void; onOpen?: (r: SetRange) => void }) {
+  const selection = useChartSelection(range);
+  return (
+    <View onTouchStart={selection.clearOnOutsideTouch}>
+      <RangeChartCard chart={chart} range={range} onRange={onRange} selection={selection} onOpen={onOpen ? () => onOpen(range) : undefined} />
+    </View>
   );
 }
 

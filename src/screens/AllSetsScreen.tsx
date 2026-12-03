@@ -1,39 +1,13 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { DayGroup, RangeChart, SetRange, groupByDay, rangeChart } from '../progress/allSets';
+import { RangeChartCard, useChartSelection } from '../components/RangeChartCard';
+
+import type { RepTotalsByRange } from '../backend/repTotalsClient';
+import { DayGroup, SetRange, chartFromTotals, groupByDay, rangeChart } from '../progress/allSets';
 import type { ServerCounts } from '../progress/counted';
 import { SessionRecord } from '../storage/history';
-import { Card, EmptyState, Icon, ListGroup, Pill, SectionHeader, Segmented, Text, color, gutter, space, radius } from '../ui';
-
-const RANGES = [
-  { key: 'week', label: 'Week' },
-  { key: 'month', label: 'Month' },
-  { key: 'year', label: 'Year' },
-] as const;
-
-const BAR_H = 70;
-
-function Bars({ chart }: { chart: RangeChart }) {
-  const max = Math.max(1, ...chart.bars.map((b) => b.value));
-  const dense = chart.bars.length > 12;
-  return (
-    <View style={[styles.bars, { gap: dense ? 3 : 10 }]}>
-      {chart.bars.map((b) => {
-        const h = b.value > 0 ? Math.max(4, (b.value / max) * BAR_H) : 3;
-        const fill = b.value === 0 ? color.graphite : b.state === 'current' ? color.label : color.tertiary;
-        return (
-          <View key={b.key} style={styles.barCol}>
-            <View style={{ height: h, alignSelf: 'stretch', borderRadius: radius.grabber, backgroundColor: fill }} />
-            <Text variant="caption" style={styles.barLabel} numberOfLines={1}>
-              {b.label || ' '}
-            </Text>
-          </View>
-        );
-      })}
-    </View>
-  );
-}
+import { EmptyState, Icon, ListGroup, Pill, SectionHeader, Text, color, gutter, space } from '../ui';
 
 function Day({ group, onOpen }: { group: DayGroup<SessionRecord>; onOpen: (r: SessionRecord) => void }) {
   return (
@@ -70,6 +44,8 @@ export function AllSetsScreen({
   server = null,
   onOpen,
   onStart,
+  initialRange = 'week',
+  totals = null,
 }: {
   records: SessionRecord[] | null;
   now: number;
@@ -77,8 +53,12 @@ export function AllSetsScreen({
   server?: ServerCounts | null;
   onOpen: (r: SessionRecord) => void;
   onStart: () => void;
+  initialRange?: SetRange;
+  /** The database's chart totals; without them the chart is drawn from the sets saved on this phone. */
+  totals?: RepTotalsByRange | null;
 }) {
-  const [range, setRange] = useState<SetRange>('week');
+  const [range, setRange] = useState<SetRange>(initialRange);
+  const selection = useChartSelection(range);
   if (records === null) return <View style={styles.container} />;
   if (records.length === 0) {
     return (
@@ -95,23 +75,16 @@ export function AllSetsScreen({
       </View>
     );
   }
-  const chart = rangeChart(records, range, now, timeZone, server);
+  const chart = totals ? chartFromTotals(totals[range], now, timeZone) : rangeChart(records, range, now, timeZone, server);
   const days = groupByDay(records, now, timeZone, server);
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-      <Segmented options={RANGES} value={range} onChange={setRange} style={styles.segmented} />
-      <Card style={styles.chartCard}>
-        <View style={styles.chartHead}>
-          <Text variant="hero" size={30}>
-            {String(chart.total)}
-          </Text>
-          <Text variant="footnote">{chart.label}</Text>
-        </View>
-        <Bars chart={chart} />
-      </Card>
-      {days.map((g) => (
-        <Day key={g.date} group={g} onOpen={onOpen} />
-      ))}
+      <View onTouchStart={selection.clearOnOutsideTouch}>
+        <RangeChartCard chart={chart} range={range} onRange={setRange} selection={selection} />
+        {days.map((g) => (
+          <Day key={g.date} group={g} onOpen={onOpen} />
+        ))}
+      </View>
     </ScrollView>
   );
 }
@@ -119,13 +92,13 @@ export function AllSetsScreen({
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: color.bg, paddingHorizontal: gutter },
   scroll: { paddingBottom: space.xxl },
-  segmented: { marginTop: space.compact },
-  chartCard: { marginTop: space.sm },
-  chartHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  bars: { flexDirection: 'row', alignItems: 'flex-end', height: BAR_H + 20, marginTop: space.sm },
-  barCol: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: space.tight },
-  barLabel: { height: 16 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48, paddingHorizontal: space.md },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    minHeight: 48,
+    paddingHorizontal: space.md,
+  },
   pressed: { backgroundColor: color.fill.pressed },
   reps: { width: 40 },
   time: { flex: 1 },

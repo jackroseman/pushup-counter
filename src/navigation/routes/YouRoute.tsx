@@ -8,10 +8,12 @@ import { useBackend } from '../../backend/BackendProvider';
 import { useIdentity, isReadyProfile } from '../../backend/IdentityProvider';
 import { historyStore } from '../../session/useSession';
 import { deviceTimeZone } from '../../backend/profile';
-import { REFRESH_FAILED, buildProgress, goalForDate, localDate, mergeWorkouts, serverCounts, setCount, signedInViews, workoutFromRecord } from '../../progress';
+import { REFRESH_FAILED, buildProgress, goalForDate, localDate, mergeWorkouts, serverCounts, signedInViews, workoutFromRecord } from '../../progress';
 import { formatSinceMonth } from '../../progress/format';
+import { chartFromTotals, rangeChart as phoneRangeChart, type SetRange } from '../../progress/allSets';
 import { buildYou } from '../../progress/you';
 import type { SessionRecord } from '../../storage/history';
+import { useRepTotals } from '../../progress/useRepTotals';
 import { useAppState } from '../appState';
 import { Frame } from '../frame';
 import type { TabProps } from '../types';
@@ -23,6 +25,7 @@ export function YouRoute({ navigation, route }: TabProps<'You'>) {
   const { profile } = useIdentity();
   const [records, setRecords] = useState<SessionRecord[]>([]);
   const [challengeRecord, setChallengeRecord] = useState<MyChallengeRecord | null>(null);
+  const [range, setRange] = useState<SetRange>('week');
   const [recordPeriods, setRecordPeriods] = useState<ChallengeRecordPeriod[]>([]);
   const [recordPeriod, setRecordPeriod] = useState<ChallengeRecordPeriod | null>(null);
   const segment = route.params?.segment === 'challenges' ? 'challenges' : 'sets';
@@ -58,16 +61,18 @@ export function YouRoute({ navigation, route }: TabProps<'You'>) {
   const today = localDate(nowMs, zone);
   const workouts = records.map(workoutFromRecord);
   const doc = session && remote.doc && remote.status === 'ready' ? remote.doc : null;
+  const { totals } = useRepTotals(session?.user.id ?? null, doc);
   const view = doc ? signedInViews(doc, workouts).progress : buildProgress({ workouts, enrollments, today, timeZone: zone, storedCount: records.length });
   const merged = doc ? mergeWorkouts(doc.sets, workouts).workouts : workouts;
   const server = doc ? serverCounts(doc.sets) : null;
   const lifetimeReps = merged.reduce((sum, w) => sum + w.countedReps, 0);
+  // Signed in: the database's totals. Signed out or unreachable: the sets saved on this phone.
+  const chart = totals ? chartFromTotals(totals[range], nowMs, zone) : records.length > 0 ? phoneRangeChart(records, range, nowMs, zone, server) : null;
   const model = buildYou({
     view,
     lifetimeReps,
     setCount: merged.length,
     hasGoal: goalForDate(enrollments, today) != null,
-    recent: records.map((r) => ({ id: r.id, startedAt: r.startedAt, reps: setCount(r, server) })),
     nowMs,
     timeZone: zone,
   });
@@ -86,7 +91,8 @@ export function YouRoute({ navigation, route }: TabProps<'You'>) {
         onSettings={() => navigation.navigate('Settings')}
         onSetGoal={() => navigation.navigate('GoalSetup')}
         onStartSet={() => navigation.navigate('Session')}
-        onAllSets={() => navigation.navigate('AllSets')}
+        onSeeAllSets={(r) => navigation.navigate('AllSets', { range: r })}
+        rangeChart={chart ? { range, chart, onRange: setRange } : null}
         segment={segment}
         onSegment={(key) => navigation.setParams({ segment: key })}
         challengeRecord={challengeRecord}
@@ -97,10 +103,6 @@ export function YouRoute({ navigation, route }: TabProps<'You'>) {
         recordPeriods={recordPeriods}
         recordPeriod={recordPeriod}
         onRecordPeriod={setRecordPeriod}
-        onOpenSet={(id) => {
-          const record = records.find((r) => r.id === id);
-          if (record) navigation.navigate('Summary', { record, from: 'history' });
-        }}
       />
     </Frame>
   );

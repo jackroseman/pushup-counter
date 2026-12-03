@@ -1,10 +1,11 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Avatar, Button, Card, Icon, IconButton, ListGroup, ListRow, Pill, ProgressBar, SectionHeader, Segmented, StatTile, TabHeader, Text, color, gutter, radius, space, type } from '../ui';
+import { Avatar, Button, Card, Icon, IconButton, ListGroup, ListRow, ProgressBar, SectionHeader, Segmented, TabHeader, Text, color, gutter, radius, space, type } from '../ui';
+import { RangeChartCard, useChartSelection } from '../components/RangeChartCard';
+import type { RangeChart, SetRange } from '../progress/allSets';
 import { formatCount } from '../progress';
-import { formatSetDateTime } from '../progress/format';
-import type { YouModel, YouRecentRow } from '../progress/you';
+import type { YouModel } from '../progress/you';
 import { recordIsEmpty, type ChallengeFriendRow, type ChallengeRecordPeriod, type MyChallengeRecord } from '../battles/openChallenges';
 import { PeriodPicker } from './PeriodPicker';
 
@@ -23,8 +24,8 @@ export function YouScreen({
   onSettings,
   onSetGoal,
   onStartSet,
-  onAllSets,
-  onOpenSet,
+  onSeeAllSets,
+  rangeChart,
   segment = 'sets',
   onSegment,
   challengeRecord,
@@ -43,8 +44,10 @@ export function YouScreen({
   onSettings: () => void;
   onSetGoal: () => void;
   onStartSet: () => void;
-  onAllSets: () => void;
-  onOpenSet: (id: string) => void;
+  /** Opens All sets on a range. */
+  onSeeAllSets?: (range: SetRange) => void;
+  /** The Week / Month / Year chart; null while sets load or when there are none. */
+  rangeChart?: { range: SetRange; chart: RangeChart; onRange: (r: SetRange) => void } | null;
   segment?: 'sets' | 'challenges';
   onSegment?: (key: 'sets' | 'challenges') => void;
   challengeRecord?: MyChallengeRecord | null;
@@ -106,70 +109,64 @@ export function YouScreen({
           <Button title="Start a set" icon="play" onPress={onStartSet} style={styles.emptyButton} />
         </Card>
       ) : (
-        <View style={styles.grid}>
-          <View style={styles.gridRow}>
-            <StatTile {...model.tiles[0]} />
-            <StatTile {...model.tiles[1]} />
-          </View>
-          <View style={styles.gridRow}>
-            <StatTile {...model.tiles[2]} />
-            <StatTile {...model.tiles[3]} />
-          </View>
-        </View>
-      )}
-
-      {segment === 'sets' && model.showGoalRow ? <PromptCard icon="target" title="Set a daily goal" subtitle="Track streaks and a daily target" onPress={onSetGoal} /> : null}
-
-      {segment === 'sets' && model.milestone ? (
-        <Card padding={space.md} style={styles.milestone}>
-          <View
-            style={styles.milestoneHead}
-            accessible
-            accessibilityLabel={`${model.milestone.label}: ${formatCount(model.milestone.current)} of ${formatCount(model.milestone.target)}`}
-          >
-            <Text variant="headline" style={styles.milestoneLabel}>
-              {model.milestone.label}
-            </Text>
-            <Text variant="footnote">
-              <Text variant="footnote" tone="label" weight="700">
-                {formatCount(model.milestone.current)}
-              </Text>
-              {` / ${formatCount(model.milestone.target)}`}
-            </Text>
-          </View>
-          <ProgressBar progress={model.milestone.progress} style={styles.bar} />
-        </Card>
-      ) : null}
-
-      {segment === 'sets' && model.recent.length ? (
         <>
-          <SectionHeader title="Recent sets" action="See all" onAction={onAllSets} />
-          <ListGroup>
-            {model.recent.map((row) => (
-              <RecentRow key={row.id} row={row} timeZone={timeZone} nowMs={nowMs} onPress={() => onOpenSet(row.id)} />
-            ))}
-          </ListGroup>
+          {rangeChart ? <YouChart {...rangeChart} onSeeAll={onSeeAllSets} /> : null}
+          <RecordsCard tiles={model.tiles} milestone={model.milestone} />
+          {model.showGoalRow ? <PromptCard icon="target" title="Set a daily goal" subtitle="Track streaks and a daily target" onPress={onSetGoal} /> : null}
         </>
-      ) : null}
+      )}
     </ScrollView>
   );
 }
 
-function RecentRow({ row, timeZone, nowMs, onPress }: { row: YouRecentRow; timeZone: string; nowMs: number; onPress: () => void }) {
-  const when = formatSetDateTime(row.startedAt, nowMs, timeZone);
+function YouChart({ range, chart, onRange, onSeeAll }: { range: SetRange; chart: RangeChart; onRange: (r: SetRange) => void; onSeeAll?: (r: SetRange) => void }) {
+  const selection = useChartSelection(range);
   return (
-    <ListRow
-      title={when}
-      leading={
-        <Text variant="hero" size={22} style={styles.recentReps}>
-          {formatCount(row.reps)}
-        </Text>
-      }
-      trailing={row.best ? <Pill label="Best" size="small" /> : undefined}
-      chevron
-      onPress={onPress}
-      accessibilityLabel={`${row.reps} reps, ${when}${row.best ? ', best set' : ''}`}
-    />
+    <View onTouchStart={selection.clearOnOutsideTouch}>
+      <RangeChartCard chart={chart} range={range} onRange={onRange} selection={selection} onSeeAll={onSeeAll} />
+    </View>
+  );
+}
+
+/** Lifetime, best set, best day and streak in one row, with the next milestone underneath. */
+function RecordsCard({ tiles, milestone }: { tiles: YouModel['tiles']; milestone: YouModel['milestone'] }) {
+  return (
+    <Card padding={space.md} style={styles.records}>
+      <View style={styles.recordsRow}>
+        {tiles.map((t, i) => (
+          <React.Fragment key={t.label}>
+            {i > 0 ? <View style={styles.recordRule} /> : null}
+            <View style={styles.record} accessible accessibilityLabel={`${t.label}: ${t.value}${t.caption ? ` ${t.caption}` : ''}`}>
+              <Text variant="footnote" weight="500" numberOfLines={1}>
+                {t.label}
+              </Text>
+              <Text variant="hero" size={24} style={styles.recordValue} numberOfLines={1} adjustsFontSizeToFit>
+                {t.value}
+              </Text>
+              <Text variant="caption" numberOfLines={1}>
+                {t.caption || ' '}
+              </Text>
+            </View>
+          </React.Fragment>
+        ))}
+      </View>
+      {milestone ? (
+        <View style={styles.milestone} accessible accessibilityLabel={`${milestone.label}: ${formatCount(milestone.current)} of ${formatCount(milestone.target)}`}>
+          <View style={styles.milestoneHead}>
+            <Text variant="subhead" tone="label" weight="600">
+              {milestone.label}
+            </Text>
+            <Text variant="footnote">
+              <Text variant="footnote" tone="label" weight="700">
+                {formatCount(milestone.current)}
+              </Text>
+              {` / ${formatCount(milestone.target)}`}
+            </Text>
+          </View>
+          <ProgressBar progress={milestone.progress} style={styles.bar} />
+        </View>
+      ) : null}
+    </Card>
   );
 }
 
@@ -318,13 +315,15 @@ const styles = StyleSheet.create({
   banner: { marginTop: space.tight },
   profile: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.inset },
   grow: { flex: 1, minWidth: 0 },
-  grid: { gap: space.xs, marginTop: space.loose },
-  gridRow: { flexDirection: 'row', gap: space.xs },
-  milestone: { paddingTop: space.inset, paddingBottom: space.inset, marginTop: space.compact },
+  records: { marginTop: space.sm },
+  recordsRow: { flexDirection: 'row', alignItems: 'center' },
+  record: { flex: 1, alignItems: 'center' },
+  recordValue: { marginTop: space.tight },
+  recordRule: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', backgroundColor: color.separator },
+  milestone: { marginTop: space.md, paddingTop: space.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.separator },
   milestoneHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   milestoneLabel: { fontSize: type.subhead.fontSize },
-  bar: { marginTop: space.compact },
-  recentReps: { width: 44 },
+  bar: { marginTop: space.xs },
   prompt: {
     flexDirection: 'row',
     alignItems: 'center',

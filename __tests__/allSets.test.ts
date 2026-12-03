@@ -1,4 +1,4 @@
-import { bestSetId, groupByDay, rangeChart } from '../src/progress/allSets';
+import { barIndexAt, bestSetId, chartReadout, groupByDay, rangeChart, chartFromTotals, parseRepTotals } from '../src/progress/allSets';
 import { repNumber } from '../src/core';
 
 const zone = 'America/New_York';
@@ -73,5 +73,64 @@ describe('all sets', () => {
     expect(groupByDay(mixed, now, zone, server)[0].total).toBe(14);
     expect(rangeChart(mixed, 'week', now, zone, server).total).toBe(14);
     expect(bestSetId(mixed, new Map([['m', 5]]))).toBe('n');
+  });
+});
+
+describe('chart selection', () => {
+  const week = rangeChart(sets, 'week', now, zone);
+  it('reads the whole range until a bar is selected, then that bar', () => {
+    expect(chartReadout(week, null)).toEqual({ total: 169, caption: 'This week' });
+    expect(chartReadout(week, '2026-11-23')).toEqual({ total: 52, caption: 'Monday' });
+    expect(chartReadout(week, '2026-11-24')).toEqual({ total: 61, caption: 'Tuesday' });
+    expect(chartReadout(week, '2026-11-26')).toEqual({ total: 0, caption: 'Thursday' });
+  });
+  it('names month bars by date and year bars by month', () => {
+    const month = rangeChart(sets, 'month', now, zone);
+    expect(chartReadout(month, '2026-11-24')).toEqual({ total: 61, caption: 'Nov 24' });
+    expect(chartReadout(rangeChart(sets, 'year', now, zone), '2026-11')).toEqual({ total: 169, caption: 'November' });
+  });
+  it('falls back to the range when the selected bar is not in this range', () => {
+    expect(chartReadout(week, '2026-11')).toEqual({ total: 169, caption: 'This week' });
+  });
+  it('maps a touch to the bar under it, none outside the chart', () => {
+    expect(barIndexAt(0, 300, 30)).toBe(0);
+    expect(barIndexAt(299, 300, 30)).toBe(29);
+    expect(barIndexAt(300, 300, 30)).toBe(29);
+    expect(barIndexAt(15, 300, 30)).toBe(1);
+    expect(barIndexAt(-1, 300, 30)).toBeNull();
+    expect(barIndexAt(301, 300, 30)).toBeNull();
+    expect(barIndexAt(10, 0, 30)).toBeNull();
+  });
+  it('labels every seventh day of a month so each label has room to be shown in full', () => {
+    const month = rangeChart(sets, 'month', now, zone);
+    expect(month.bars.filter((b) => b.label).map((b) => b.label)).toEqual(['1', '8', '15', '22', '29']);
+  });
+});
+
+describe('chart from the database totals', () => {
+  const dec = Date.parse('2026-12-02T20:00:00-05:00');
+  const year = { range: 'year' as const, today: '2026-12-02', total: 737, buckets: Array.from({ length: 12 }, (_, i) => ({ key: `2026-${String(i + 1).padStart(2, '0')}`, reps: i === 10 ? 700 : i === 11 ? 37 : 0 })) };
+
+  it('draws the database buckets and shows its total, not a sum of what is on the phone', () => {
+    const chart = chartFromTotals(year, dec, zone);
+    expect(chart.total).toBe(737);
+    expect(chart.label).toBe('This year');
+    expect(chart.bars.filter((b) => b.value).map((b) => [b.name, b.value, b.state])).toEqual([
+      ['November', 700, 'past'],
+      ['December', 37, 'current'],
+    ]);
+  });
+  it('shows a day with no bucket value as 0 and names month days by date', () => {
+    const month = { range: 'month' as const, today: '2026-12-02', total: 5, buckets: [{ key: '2026-12-02', reps: 5 }] };
+    const chart = chartFromTotals(month, dec, zone);
+    expect(chart.bars).toHaveLength(31);
+    expect(chartReadout(chart, '2026-12-01')).toEqual({ total: 0, caption: 'Dec 1' });
+    expect(chartReadout(chart, '2026-12-02')).toEqual({ total: 5, caption: 'Dec 2' });
+  });
+  it('accepts the database shape and rejects anything else', () => {
+    expect(parseRepTotals({ range: 'week', today: '2026-12-02', total: 3, buckets: [{ key: '2026-11-30', reps: 3 }] })).toEqual({ range: 'week', today: '2026-12-02', total: 3, buckets: [{ key: '2026-11-30', reps: 3 }] });
+    expect(parseRepTotals({ range: 'decade', today: 'x', total: 1, buckets: [] })).toBeNull();
+    expect(parseRepTotals({ range: 'week', today: 'x', total: 1, buckets: [{ key: 1 }] })).toBeNull();
+    expect(parseRepTotals(null)).toBeNull();
   });
 });

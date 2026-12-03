@@ -34,7 +34,44 @@ const logSet = (user, id, started, reps) =>
    insert into public.reps (set_id, rep_index, completed_ms, legacy_quality)
    select s.id, i, i * 1000, 'good' from s, generate_series(1, ${reps}) i;`;
 
-let before = null; // overview numbers before the scenario's sets exist; checks compare against it
+
+// More people for the metric functions. Every group below is seeded after a baseline read, and checked as the
+// change from that baseline, because the app scenarios that ran earlier left their own rows behind.
+const D1 = 'a0a0a0a0-0000-4000-8000-0000000000d1';
+const D2 = 'a0a0a0a0-0000-4000-8000-0000000000d2';
+const DS = 'a0a0a0a0-0000-4000-8000-0000000000d3'; // daylight saving
+const R = [1, 2, 3, 4, 5, 6].map((i) => `a0a0a0a0-0000-4000-8000-0000000000e${i}`); // retention
+const CR = 'a0a0a0a0-0000-4000-8000-0000000000c0'; // challenge creator
+const P = [1, 2, 3, 4, 5].map((i) => `a0a0a0a0-0000-4000-8000-0000000000c${i}`); // challenge participants
+const N = [1, 2, 3, 4, 5].map((i) => `a0a0a0a0-0000-4000-8000-0000000000f${i}`); // notifications
+const SY = 'a0a0a0a0-0000-4000-8000-0000000000b1'; // sync health
+const uuids = (list) => list.map((u) => `('${u}')`).join(', ');
+const profiles = (list, prefix) => list.map((u, i) => `('${u}', '${prefix}${i + 1}')`).join(', ');
+
+// A New York wall-clock time on an absolute date, for the daylight saving checks.
+const nyStamp = (local) => `(timestamp '${local}' at time zone '${NY}')`;
+
+// A set that arrived at `received`, for the sync health numbers.
+const syncSet = (id, received, { attempts = 'null', queued = 'null', wait = 600 } = {}) =>
+  `insert into public.sets (user_id, client_set_id, data_version, app_version, started_at, ended_at, received_at, queued_at, upload_attempts, recorded_time_zone)
+   values ('${SY}', '${id}', 1, 'adm-1', ${received} - interval '${wait + 60} seconds', ${received} - interval '${wait} seconds', ${received}, ${queued}, ${attempts}, '${NY}');`;
+const reject = (id, reason, created, dismissed = 'null') =>
+  `insert into public.set_rejections (user_id, client_set_id, reason_code, message, app_version, created_at, dismissed_at)
+   values ('${SY}', '${id}', '${reason}', 'x', 'adm-1', ${created}, ${dismissed});`;
+
+// Challenges and who was invited. The creator joins by a trigger; invite times are set to the moments under test.
+const makeChallenge = (id, created, status, finished) =>
+  `insert into public.challenges (id, created_by, mode, kind, max_participants, invite_expires_at, ends_at, created_at, status, finished_at)
+   values ('${id}', '${CR}', 'async', 'best_set', 6, ${created} + interval '1 day', ${created} + interval '3 days', ${created}, '${status}', ${finished});`;
+const invite = (challenge, user, status, invited) =>
+  `insert into public.challenge_participants (challenge_id, user_id, status, invited_by, invited_at, responded_at)
+   values ('${challenge}', '${user}', '${status}', '${CR}', ${invited}, ${status === 'invited' ? 'null' : invited});`;
+const CH_A = 'a0a0a0a0-0000-4000-8000-00000000ca01';
+const CH_B = 'a0a0a0a0-0000-4000-8000-00000000ca02';
+const CH_C = 'a0a0a0a0-0000-4000-8000-00000000ca03';
+
+let before = null;
+let dailyBefore, retentionBefore, challengesBefore, notificationsBefore, syncBefore; // overview numbers before the scenario's sets exist; checks compare against it
 
 export const adminSteps = [
   ['admin: setup the allowlist', `
@@ -78,6 +115,99 @@ export const adminSteps = [
     select private.custom_access_token_hook(jsonb_build_object('user_id', '${U1}', 'claims', jsonb_build_object('role', 'authenticated'))); reset role;`],
   ['admin: anon cannot run the token hook (expect ERR)', `set role anon;
     select private.custom_access_token_hook(jsonb_build_object('user_id', '${U1}', 'claims', jsonb_build_object('role', 'authenticated'))); reset role;`],
+  // ---- admin.daily: activity per New York day ----
+  ['admin: daily before', `${asAdmin(ADM)} select admin.daily(14) as r; reset role;`],
+  ['admin: daily seed sets at the edges of New York days', `
+    insert into auth.users values ${uuids([D1, D2])};
+    insert into public.profiles (id, username, created_at) values ('${D1}', 'adm_d1', ${at(2, '12:00')}), ('${D2}', 'adm_d2', now());
+    ${logSet(D1, 'adm-d1-after-midnight', at(2, '00:01'), 2)}
+    ${logSet(D1, 'adm-d1-before-midnight', at(2, '23:59'), 3)}
+    ${logSet(D1, 'adm-d1-at-midnight', at(1, '00:00'), 4)}
+    ${logSet(D2, 'adm-d2-midday', at(2, '12:00'), 5)}
+    ${logSet(D2, 'adm-d2-at-midnight-today', at(0, '00:00'), 1)}`],
+  ['admin: daily after', `${asAdmin(ADM)} select admin.daily(14) as r, admin.daily(0) as one, admin.daily(-3) as neg, admin.daily(null) as dflt, admin.daily(99999) as huge; reset role;`],
+  ['admin: a set lands on its New York day across both daylight saving changes', `
+    insert into auth.users values ('${DS}');
+    insert into public.profiles (id, username) values ('${DS}', 'adm_dst');
+    ${[
+      ['dst-edt-late', '2026-10-31 23:30'], ['dst-fall-back-day-start', '2026-11-01 00:30'], ['dst-fall-back-day-end', '2026-11-01 23:30'],
+      ['dst-est-next', '2026-11-02 00:30'], ['dst-spring-eve', '2027-03-13 23:30'], ['dst-spring-day-start', '2027-03-14 00:30'],
+      ['dst-spring-day-end', '2027-03-14 23:30'], ['dst-spring-next', '2027-03-15 00:30'],
+    ].map(([id, local]) => logSet(DS, id, nyStamp(local), 1)).join('\n')}
+    select day::text as day, count(*)::int as sets from private.admin_set_days() where user_id = '${DS}' group by day order by day;`],
+
+  // ---- admin.retention ----
+  ['admin: retention before', `${asAdmin(ADM)} select admin.retention() as r; reset role;`],
+  ['admin: retention seed cohorts', `
+    insert into auth.users values ${uuids(R)};
+    insert into public.profiles (id, username, created_at) values
+      ('${R[0]}', 'adm_r1', ${at(40, '12:00')}), ('${R[1]}', 'adm_r2', ${at(40, '12:00')}), ('${R[2]}', 'adm_r3', ${at(40, '12:00')}),
+      ('${R[3]}', 'adm_r4', ${at(7, '12:00')}), ('${R[4]}', 'adm_r5', ${at(7, '12:00')}),
+      ('${R[5]}', 'adm_r6', ${at(1, '12:00')});
+    -- R1 comes back on day 1, day 7 and day 30. R2 comes back on day 1 twice, then on day 2.
+    -- R3 logs on day 6, day 8 and day 30, so the 7 day mark is missed by a day either side.
+    ${logSet(R[0], 'adm-r1-d1', at(39, '09:00'), 1)} ${logSet(R[0], 'adm-r1-d7', at(33, '09:00'), 1)} ${logSet(R[0], 'adm-r1-d30', at(10, '09:00'), 1)}
+    ${logSet(R[1], 'adm-r2-d1a', at(39, '00:01'), 1)} ${logSet(R[1], 'adm-r2-d1b', at(39, '23:59'), 1)} ${logSet(R[1], 'adm-r2-d2', at(38, '09:00'), 1)}
+    ${logSet(R[2], 'adm-r3-d0', at(40, '09:00'), 1)} ${logSet(R[2], 'adm-r3-d6', at(34, '09:00'), 1)} ${logSet(R[2], 'adm-r3-d8', at(32, '09:00'), 1)} ${logSet(R[2], 'adm-r3-d30', at(10, '23:59'), 1)}
+    -- R4 comes back the day after. R5 logs late on signup day and then on day 2: the late set is not day 1.
+    -- R6 signed up yesterday and logs today, but day 1 is not over yet.
+    ${logSet(R[3], 'adm-r4-d1', at(6, '00:01'), 1)}
+    ${logSet(R[4], 'adm-r5-d0-late', at(7, '23:59'), 1)} ${logSet(R[4], 'adm-r5-d2', at(5, '00:01'), 1)}
+    ${logSet(R[5], 'adm-r6-today', at(0, '00:01'), 1)}`],
+  ['admin: retention after', `${asAdmin(ADM)} select admin.retention() as r,
+      ${[40, 7, 1].map((d) => `((now() at time zone '${NY}')::date - ${d})::text as d${d}`).join(', ')}; reset role;`],
+
+  // ---- admin.challenges ----
+  ['admin: challenges before', `${asAdmin(ADM)} select admin.challenges(30) as r; reset role;`],
+  ['admin: challenges seed', `
+    insert into auth.users values ('${CR}'), ${uuids(P)};
+    insert into public.profiles (id, username) values ('${CR}', 'adm_cr'), ${P.map((u, i) => `('${u}', 'adm_p${i + 1}')`).join(', ')};
+    ${makeChallenge(CH_A, at(2, '23:59'), 'completed', at(1, '00:01'))}
+    ${makeChallenge(CH_B, at(0, '00:01'), 'pending', 'null')}
+    ${makeChallenge(CH_C, at(45, '12:00'), 'cancelled', at(44, '12:00'))}
+    ${invite(CH_A, P[0], 'accepted', at(2, '23:59'))} ${invite(CH_A, P[1], 'declined', at(2, '23:59'))} ${invite(CH_A, P[2], 'invited', at(2, '23:59'))}
+    ${invite(CH_B, P[3], 'accepted', at(0, '00:01'))} ${invite(CH_B, P[4], 'forfeited', at(0, '00:01'))}
+    ${invite(CH_C, P[0], 'accepted', at(45, '12:00'))} ${invite(CH_C, P[1], 'accepted', at(45, '12:00'))}`],
+  ['admin: challenges after', `${asAdmin(ADM)} select admin.challenges(30) as r, admin.challenges(365) as year, admin.challenges(0) as one, admin.challenges(null) as dflt; reset role;
+    select round(avg(x.people), 1)::float8 as oracle_avg from (
+      select (select count(*) from public.challenge_participants p where p.challenge_id = c.id and p.status in ('accepted', 'forfeited')) as people
+        from public.challenges c where c.created_at >= ${at(29, '00:00')}) x;`],
+
+  // ---- admin.notifications ----
+  ['admin: notifications before', `${asAdmin(ADM)} select admin.notifications() as r; reset role;`],
+  ['admin: notifications seed', `
+    insert into auth.users values ${uuids(N)};
+    insert into public.profiles (id, username) values ${profiles(N, 'adm_n')};
+    insert into public.devices (id, user_id, installation_id) values
+      ('a0a0a0a0-0000-4000-8000-0000000000f1', '${N[0]}', 'n1'), ('a0a0a0a0-0000-4000-8000-0000000000f2', '${N[1]}', 'n2'),
+      ('a0a0a0a0-0000-4000-8000-0000000000f3', '${N[2]}', 'n3a'), ('a0a0a0a0-0000-4000-8000-0000000000f4', '${N[2]}', 'n3b'),
+      ('a0a0a0a0-0000-4000-8000-0000000000f5', '${N[3]}', 'n4');
+    insert into public.push_tokens (device_id, expo_push_token, disabled_at) values
+      ('a0a0a0a0-0000-4000-8000-0000000000f1', 'ExponentPushToken[adm-secret-1]', null),
+      ('a0a0a0a0-0000-4000-8000-0000000000f2', 'ExponentPushToken[adm-secret-2]', now()),
+      ('a0a0a0a0-0000-4000-8000-0000000000f3', 'ExponentPushToken[adm-secret-3]', now()),
+      ('a0a0a0a0-0000-4000-8000-0000000000f4', 'ExponentPushToken[adm-secret-4]', null);`],
+  ['admin: notifications after', `${asAdmin(ADM)} select admin.notifications()::text as raw, admin.notifications() as r; reset role;`],
+
+  // ---- admin.sync_health ----
+  ['admin: sync health before', `${asAdmin(ADM)} select admin.sync_health(30) as r; reset role;`],
+  ['admin: sync health seed', `
+    insert into auth.users values ('${SY}');
+    insert into public.profiles (id, username) values ('${SY}', 'adm_sync');
+    ${syncSet('adm-s1', at(1, '23:59'), { attempts: 1, queued: `${at(1, '23:59')} - interval '30 seconds'`, wait: 30 })}
+    ${syncSet('adm-s2', at(0, '00:01'), { attempts: 3, queued: `${at(0, '00:01')} - interval '2 hours'`, wait: 7200 })}
+    ${syncSet('adm-s3', at(0, '00:02'), { wait: 540 })}
+    ${syncSet('adm-s4', at(0, '00:03'), { attempts: 2, queued: `${at(0, '00:03')} + interval '1 hour'`, wait: 0 })}
+    ${syncSet('adm-s5', at(40, '12:00'), { attempts: 1 })}
+    ${reject('adm-x1', 'too_long', at(1, '12:00'))}
+    ${reject('adm-x2', 'bad_times', at(0, '01:00'), at(0, '02:00'))}
+    ${reject('adm-x3', 'too_long', at(45, '12:00'))}`],
+  ['admin: sync health after', `${asAdmin(ADM)} select admin.sync_health(30) as r, admin.sync_health(365) as year, admin.sync_health(0) as one, admin.sync_health(null) as dflt; reset role;
+    select round((percentile_cont(0.5) within group (order by greatest(extract(epoch from s.received_at - coalesce(s.queued_at, s.ended_at)), 0)))::numeric, 0)::float8 as oracle_median,
+           round(max(greatest(extract(epoch from s.received_at - coalesce(s.queued_at, s.ended_at)), 0))::numeric, 0)::float8 as oracle_slowest,
+           round(avg(s.upload_attempts), 1)::float8 as oracle_attempts
+      from public.sets s where s.received_at >= ${at(29, '00:00')};`],
+
   ['admin: removing someone from the list ends access on the next call, even with an old admin token', `
     delete from private.admins where user_id = '${ADM}';
     select private.is_admin() as still_admin_for_nobody;`],
@@ -129,6 +259,122 @@ export const adminChecks = {
     ok(row.regular.claims.role === 'authenticated', 'a regular user keeps role authenticated');
     ok(row.nobody.claims.role === 'authenticated', 'no user id leaves the token alone');
     ok(!('claims' in row.no_claims), 'an event without claims comes back unchanged');
+  },
+  // ---- daily ----
+  'admin: daily before': (r) => { dailyBefore = first(r, 'r'); },
+  'admin: daily after': (r) => {
+    const row = r.find((rows) => rows[0] && 'one' in rows[0])[0];
+    const rows = (x) => Object.fromEntries(x.rows.map((d) => [d.day, d]));
+    ok(row.r.rows.length === 14 && row.r.days === 14 && row.r.rows[0].day < row.r.rows[13].day, 'fourteen days, oldest first, including today');
+    const was = rows(dailyBefore);
+    const nowRows = rows(row.r);
+    const dayN = (n) => Object.keys(nowRows).sort()[13 - n];
+    const delta = (n, k) => Number(nowRows[dayN(n)][k]) - Number(was[dayN(n)][k]);
+    // Two days ago: D1 at 00:01 and 23:59, D2 at midday: two people, three sets, ten reps; D1 signed up that day.
+    ok(delta(2, 'active_users') === 2 && delta(2, 'sets') === 3 && delta(2, 'reps') === 10 && delta(2, 'new_users') === 1,
+      `two days ago: ${JSON.stringify(['active_users', 'sets', 'reps', 'new_users'].map((k) => delta(2, k)))}`);
+    // Yesterday: only D1's set at exactly midnight, which belongs to the new day.
+    ok(delta(1, 'active_users') === 1 && delta(1, 'sets') === 1 && delta(1, 'reps') === 4 && delta(1, 'new_users') === 0,
+      `yesterday: ${JSON.stringify(['active_users', 'sets', 'reps', 'new_users'].map((k) => delta(1, k)))}`);
+    // Today: D2's set at exactly midnight; D2 signed up today.
+    ok(delta(0, 'active_users') === 1 && delta(0, 'sets') === 1 && delta(0, 'reps') === 1 && delta(0, 'new_users') === 1,
+      `today: ${JSON.stringify(['active_users', 'sets', 'reps', 'new_users'].map((k) => delta(0, k)))}`);
+    for (let n = 3; n < 14; n++) ok(['active_users', 'sets', 'reps', 'new_users'].every((k) => delta(n, k) === 0), `day ${n} ago should not change`);
+    ok(row.one.days === 1 && row.one.rows.length === 1 && row.neg.days === 1 && row.dflt.days === 30 && row.dflt.rows.length === 30, 'p_days default and floor');
+    ok(row.huge.days === 365 && row.huge.rows.length === 365, 'p_days is clamped to 365');
+    ok(row.one.rows[0].day === row.r.rows[13].day, 'one day is today');
+  },
+  'admin: a set lands on its New York day across both daylight saving changes': (r) => {
+    const got = r.find((rows) => rows[0] && 'day' in rows[0] && 'sets' in rows[0]).map((x) => `${x.day}:${x.sets}`).join();
+    ok(got === '2026-10-31:1,2026-11-01:2,2026-11-02:1,2027-03-13:1,2027-03-14:2,2027-03-15:1', got);
+  },
+
+  // ---- retention ----
+  'admin: retention before': (r) => { retentionBefore = first(r, 'r'); },
+  'admin: retention after': (r) => {
+    const row = r.find((rows) => rows[0] && 'r' in rows[0])[0];
+    const a = row.r;
+    const gained = (k, f) => Number(a[k][f]) - Number(retentionBefore[k][f]);
+    // Day 1 is measurable for the 40 day and 7 day cohorts (R1-R5): R1, R2 and R4 came back the very next day.
+    // R5 logged late on signup day and on day 2, which is not day 1. R6 signed up yesterday: day 1 is today, not over.
+    ok(gained('day1', 'eligible') === 5 && gained('day1', 'retained') === 3, `day 1: +${gained('day1', 'eligible')} eligible, +${gained('day1', 'retained')} retained`);
+    // Day 7 is measurable only for the 40 day cohort (the 7 day cohort reaches it today). Only R1 logged exactly 7 days later.
+    ok(gained('day7', 'eligible') === 3 && gained('day7', 'retained') === 1, `day 7: +${gained('day7', 'eligible')}, +${gained('day7', 'retained')}`);
+    // Day 30: R1 and R3 logged exactly 30 days later. R3's set was at 23:59 that day.
+    ok(gained('day30', 'eligible') === 3 && gained('day30', 'retained') === 2, `day 30: +${gained('day30', 'eligible')}, +${gained('day30', 'retained')}`);
+    for (const k of ['day1', 'day7', 'day30']) {
+      const x = a[k];
+      ok(x.percent === (x.eligible > 0 ? Math.round((1000 * x.retained) / x.eligible) / 10 : null), `${k} percent matches its counts: ${JSON.stringify(x)}`);
+    }
+    const cohort = (day) => a.cohorts.find((c) => c.signup_day === row[`d${day}`]);
+    const c40 = cohort(40), c7 = cohort(7), c1 = cohort(1);
+    // R1-R3 plus U4 from the first scenario, who signed up the same day and never logged a set.
+    ok(c40.size === 4 && c40.day1 === 2 && c40.day7 === 1 && c40.day30 === 2, JSON.stringify(c40));
+    ok(c7.size === 2 && c7.day1 === 1 && c7.day7 === null && c7.day30 === null, `not yet measurable shows null: ${JSON.stringify(c7)}`);
+    ok(c1.size === 1 && c1.day1 === null, `yesterday's cohort has no day 1 yet even though R6 logged today: ${JSON.stringify(c1)}`);
+  },
+
+  // ---- challenges ----
+  'admin: challenges before': (r) => { challengesBefore = first(r, 'r'); },
+  'admin: challenges after': (r) => {
+    const row = r.find((rows) => rows[0] && 'year' in rows[0])[0];
+    const a = row.r;
+    const gained = (k) => Number(a[k]) - Number(challengesBefore[k]);
+    // In the 30 day range: A (created 23:59 two days ago, completed 00:01 yesterday) and B (created 00:01 today). C is 45 days old.
+    ok(gained('created') === 2 && gained('completed') === 1, `+${gained('created')} created, +${gained('completed')} completed`);
+    // Invited: A has three (accepted, declined, still waiting), B has two (accepted, forfeited after accepting). Creators are not invites.
+    ok(gained('invites_sent') === 5 && gained('invites_accepted') === 3, `+${gained('invites_sent')} sent, +${gained('invites_accepted')} accepted`);
+    ok(a.acceptance_percent === Math.round((1000 * a.invites_accepted) / a.invites_sent) / 10, `acceptance rate matches its counts: ${JSON.stringify([a.acceptance_percent, a.invites_accepted, a.invites_sent])}`);
+    const oracle = r.find((rows) => rows[0] && 'oracle_avg' in rows[0])[0].oracle_avg;
+    ok(Number(a.average_participants) === oracle, `average participants ${a.average_participants} vs ${oracle}`);
+    const byDay = (x) => Object.fromEntries(x.rows.map((d) => [d.day, d]));
+    const was = byDay(challengesBefore), now = byDay(a);
+    const days = Object.keys(now).sort();
+    const d = (n, k) => Number(now[days[29 - n]][k]) - Number(was[days[29 - n]][k]);
+    ok(d(2, 'created') === 1 && d(2, 'completed') === 0, `two days ago: ${d(2, 'created')} created`);
+    ok(d(1, 'created') === 0 && d(1, 'completed') === 1, `yesterday: completed ${d(1, 'completed')}`);
+    ok(d(0, 'created') === 1 && d(0, 'completed') === 0, `today: created ${d(0, 'created')}`);
+    ok(a.rows.length === 30 && row.one.rows.length === 1 && row.dflt.days === 30, 'range shape');
+    // A year reaches C (created 45 days ago) as well.
+    ok(Number(row.year.created) - Number(a.created) >= 1 && Number(row.year.invites_sent) - Number(a.invites_sent) >= 2, 'a year reaches the 45 day old challenge and its invites');
+  },
+
+  // ---- notifications ----
+  'admin: notifications before': (r) => { notificationsBefore = first(r, 'r'); },
+  'admin: notifications after': (r) => {
+    const row = r.find((rows) => rows[0] && 'raw' in rows[0])[0];
+    const a = row.r;
+    const gained = (k) => Number(a[k]) - Number(notificationsBefore[k]);
+    // N1 one live token: on. N2 only a disabled token: off. N3 one disabled and one live device: on. N4 a device with no token: off. N5 none: off.
+    ok(gained('total_users') === 5 && gained('push_on') === 2 && gained('push_off') === 3, `+${gained('total_users')} users, +${gained('push_on')} on, +${gained('push_off')} off`);
+    ok(a.push_on + a.push_off === a.total_users, 'on and off add up to everyone');
+    ok(a.percent_on === Math.round((1000 * a.push_on) / a.total_users) / 10, 'percent matches its counts');
+    ok(!/ExponentPushToken|adm-secret/.test(row.raw), 'no token is ever returned');
+  },
+
+  // ---- sync health ----
+  'admin: sync health before': (r) => { syncBefore = first(r, 'r'); },
+  'admin: sync health after': (r) => {
+    const row = r.find((rows) => rows[0] && 'year' in rows[0])[0];
+    const a = row.r;
+    const gained = (k) => Number(a[k]) - Number(syncBefore[k]);
+    // In range: s1 (first try, 30 s), s2 (third try, 2 h), s3 (older build, no attempts, 9 min), s4 (second try, queued "after" it arrived: wait floors at 0).
+    ok(gained('accepted') === 4 && gained('first_try') === 1 && gained('reported_attempts') === 3, `+${gained('accepted')} accepted, +${gained('first_try')} first try, +${gained('reported_attempts')} reporting`);
+    ok(gained('arrived_over_1h') === 1, `+${gained('arrived_over_1h')} arrived over an hour late`);
+    // Refused: x1 yesterday (open), x2 today (dismissed). x3 is 45 days old.
+    ok(gained('rejected') === 2 && gained('rejected_open') === 1, `+${gained('rejected')} refused, +${gained('rejected_open')} open`);
+    const reasons = (x) => Object.fromEntries(x.rejected_by_reason.map((q) => [q.reason, q.sets]));
+    const dr = (k) => (reasons(a)[k] || 0) - (reasons(syncBefore)[k] || 0);
+    ok(dr('too_long') === 1 && dr('bad_times') === 1, `reasons: too_long +${dr('too_long')}, bad_times +${dr('bad_times')}`);
+    const mine = a.by_app_version.find((v) => v.app_version === 'adm-1');
+    ok(mine && mine.accepted === 4 && mine.first_try === 1 && mine.reported_attempts === 3 && mine.rejected === 2, JSON.stringify(mine));
+    ok(a.first_try_percent === Math.round((1000 * a.first_try) / a.reported_attempts) / 10, 'first try percent matches its counts');
+    const oracle = r.find((rows) => rows[0] && 'oracle_median' in rows[0])[0];
+    ok(a.wait_median_s === oracle.oracle_median && a.wait_slowest_s === oracle.oracle_slowest && a.average_attempts === oracle.oracle_attempts,
+      `${JSON.stringify([a.wait_median_s, a.wait_slowest_s, a.average_attempts])} vs ${JSON.stringify(oracle)}`);
+    ok(a.wait_slowest_s >= 7200, 'the two hour wait shows as the slowest');
+    ok(Number(row.year.rejected) - Number(a.rejected) >= 1 && Number(row.year.accepted) - Number(a.accepted) >= 1, 'a year reaches the 40 and 45 day old rows');
+    ok(row.one.days === 1 && row.dflt.days === 30, 'range shape');
   },
   'admin: Auth can run the token hook': (r) => ok(r[0][0].hook.claims.role === 'admin', JSON.stringify(r)),
   'admin: removing someone from the list ends access on the next call, even with an old admin token': (r) => {
@@ -287,6 +533,13 @@ export async function assertAdminGuard(db, { steps, checks, assert }) {
         from unnest(array['anon', 'authenticated', 'admin']) r`)
   ).rows;
   assert.deepEqual(closed.filter((x) => x.table_open || x.gate_open || x.lookup_open || x.hook_open), [], 'private.admins and the gate functions must be closed to anon, authenticated and admin');
+  const helpers = (await db.query(`select p.oid, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'private' and p.proname like 'admin\\_%'`)).rows;
+  assert.ok(helpers.length >= 3, 'expected the shared admin helpers in schema private');
+  for (const h of helpers) {
+    for (const role of ['anon', 'authenticated', 'admin']) {
+      assert.equal((await db.query(`select has_function_privilege($1, $2::oid, 'EXECUTE') as x`, [role, h.oid])).rows[0].x, false, `${role} must not execute private.${h.proname}`);
+    }
+  }
   const hookOnlyAuth = (await db.query(`select has_function_privilege('supabase_auth_admin', 'private.custom_access_token_hook(jsonb)', 'EXECUTE') as x`)).rows[0].x;
   assert.equal(hookOnlyAuth, true, 'the Auth service role must be able to run the token hook');
 

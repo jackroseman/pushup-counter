@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 
 import { Button, Card, IconButton, ListGroup, ListRow, Text, space } from '../ui';
@@ -22,7 +22,7 @@ export function GoalSheet({
 }: {
   enrollments: readonly GoalEnrollment[];
   today: string;
-  onSave: (choice: GoalChoice) => Promise<void>;
+  onSave: (choice: GoalChoice) => Promise<boolean>;
   onClose: () => void;
 }) {
   const summary = goalSummary(enrollments, today);
@@ -37,7 +37,14 @@ export function GoalSheet({
   const leave = useDiscardGuard(useNavigation(), mode !== 'summary' && goalEdited(open, gd, DEFAULT_PROGRAM));
   const save = () => {
     setSaving(true);
-    void onSave(draft).finally(leave);
+    void onSave(draft).then((saved) => {
+      if (saved) {
+        leave();
+        return;
+      }
+      setSaving(false);
+      Alert.alert("Couldn't save your goal", 'Check your connection and try again.');
+    });
   };
   const toSummary = () => {
     setProgramId(open?.programId ?? DEFAULT_PROGRAM);

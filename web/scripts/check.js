@@ -9,6 +9,7 @@ const config = require('../config');
 const { renderHome, renderInvitePage, renderPrivacy, renderSupport } = require('../lib/render');
 const { fetchPreview } = require('../lib/preview');
 const { renderAll, IPHONE } = require('./render');
+const { checkAdmin } = require('./check-admin');
 
 const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
@@ -65,6 +66,10 @@ const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
     const site = JSON.parse(fs.readFileSync(appSite, 'utf8'));
     assert.equal(config.DEFAULT_ORIGIN, site.siteUrl, 'web default origin matches src/config/site.json');
     assert.equal(config.DEFAULT_CONTACT_EMAIL, site.contactEmail, 'web default contact email matches src/config/site.json');
+    const appConfig = fs.readFileSync(path.join(root, '..', 'app.config.ts'), 'utf8');
+    assert.ok(appConfig.includes('LEGACY_ASSOCIATED_HOSTS'), 'app.config.ts keeps previous associated hosts');
+    assert.ok(appConfig.includes('new URL(siteUrl).host'), 'app.config.ts claims the current site host');
+    assert.ok(appConfig.includes('reproyale.vercel.app'), 'previous vercel.app host stays claimed');
   }
   const appLegal = path.join(root, '..', 'src', 'invites', 'links.ts');
   if (fs.existsSync(appLegal)) {
@@ -167,6 +172,8 @@ const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
     visit(repoRoot);
     assert.deepEqual(leaks, [], `contact email / site host leaked outside config sources:\n${leaks.join('\n')}`);
   }
+
+  await checkAdmin();
 
   console.log('web checks passed');
 })().catch((e) => {

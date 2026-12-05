@@ -10,6 +10,7 @@
   },
   "exclude": [
     "node_modules",
+    "web",
     "supabase/functions/**/index.ts"
   ]
 }

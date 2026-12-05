@@ -129,6 +129,14 @@ Validate an EAS workflow: `eas workflow:validate .eas/workflows/build-dev.yml`.
   `npx supabase migration new <name>`.
 * Test them: add steps to `supabase/tests/cases.mjs` and run `npm run test:db`. Migrations
   ending in `_cron.sql` need pg_cron and are skipped by the tests.
+* Admin dashboard functions (RFC 0014) go in schema `admin` only, never in `public`. Start each one with
+  `if not private.is_admin() then raise exception 'not allowed' using errcode = '42501'; end if;`, make it
+  `security definer` with `set search_path = ''`, revoke it from `public, anon, authenticated`, and grant
+  execute to `admin`. Add a step in `supabase/tests/admin.mjs` that calls it as the admin role and asserts the
+  numbers. `npm run test:db` fails (guard in `supabase/tests/admin.mjs`) if a function lacks the gate or a test,
+  or if anyone but the admin role can reach the schema.
+* The admin web app lives in `web/admin/` (see `web/README.md`). It is checked by the separate `admin-check` job,
+  and it must never receive a secret: only the anon/publishable Supabase key may reach the browser.
 * `.github/workflows/supabase-deploy.yml` runs `supabase db push` **only on a push to `dev`
   (staging) or `main` (prod)** when `supabase/migrations/` or `supabase/functions/` changes, never on PRs. It also deploys
   every Edge Function in `supabase/functions/` (folders starting with `_` are shared code). The
@@ -248,7 +256,9 @@ live on EAS.
   `main` release PR, to fingerprint the production profile and list store builds.
 * **`supabase-deploy.yml`** uses GitHub secrets:
   * `SUPABASE_ACCESS_TOKEN` (repository secret): a personal access token from
-    supabase.com/dashboard/account/tokens. Without it the deploy job is skipped with a warning.
+    supabase.com/dashboard/account/tokens. Without it (or without `SUPABASE_PROJECT_REF`)
+    the deploy job fails on purpose instead of skipping, so a missing secret cannot hide a
+    release that never reached the database.
   * `SUPABASE_PROJECT_REF` (environment secret on `staging` and `production`).
   * `SUPABASE_DB_PASSWORD` (optional environment secret). Without it the CLI logs in
     with a short-lived role created from the access token.

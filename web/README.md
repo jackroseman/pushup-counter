@@ -47,7 +47,28 @@ npm --prefix tools/preview run capture:web   # screenshots into tools/preview/ou
 
 ## Vercel project
 
-Root Directory `web`, framework "Other". `vercel.json` sets the build (`node scripts/check.js`),
+Root Directory `web`, framework "Other". `vercel.json` sets the build (render, the admin app build, then `node scripts/check.js`),
 the `/i/:code` rewrite, the AASA headers and an `ignoreCommand` that skips deploys when
 nothing under `web/` changed. Pull requests get preview deployments; `main` deploys to
 production.
+
+## Admin dashboard (`/admin`)
+
+`web/admin/` is a React + Vite single-page app (RFC 0014). `npm --prefix web/admin run build` writes it to
+the git-ignored `web/public/admin/`, and the Vercel build runs that for you. `vercel.json` adds the `/admin`
+rewrite and the noindex, no-store and Content-Security-Policy headers; `scripts/check-admin.js` fails if they
+drift or if the built bundle carries a secret marker. The page shows STAGING unless Vercel says the deploy is
+production.
+
+```sh
+npm --prefix web/admin ci
+npm --prefix web/admin run dev      # local dev server at /admin/
+npm --prefix web/admin run check    # lint, types, unit tests, build, bundle scan
+# Playwright mocks the network, so it needs a build that has a backend to mock:
+SUPABASE_URL=<staging project url> SUPABASE_ANON_KEY=placeholder npm --prefix web/admin run build
+npx --prefix web/admin playwright install chromium   # once
+npm --prefix web/admin run e2e      # layout tests; screenshots land in web/admin/test-results/screenshots
+```
+
+The `admin-check` job (`.github/workflows/admin.yml`) runs all of this on pull requests that touch the admin
+app, with no secrets, and uploads the 390x844 and 1280x800 screenshots as an artifact.

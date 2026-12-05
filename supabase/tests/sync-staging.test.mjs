@@ -9,6 +9,7 @@ import {
   buildLoadSql,
   buildReadSql,
   buildVerifySql,
+  describeApiError,
   expectedTargetCount,
   BOT_COUNT_KEYS,
   TABLES,
@@ -193,4 +194,20 @@ test('fails when a production detector_config is missing after the load', () => 
   const data = sourceData({ users: 13, profiles: 13, notification_prefs: 13, detector_configs: [{ id: 1 }] });
   const got = gotCounts(data, { keptDetectorConfigs: 1, extras: { copied_detector_configs: '0', detector_configs: '1' } });
   assert.throws(() => assertLoadResult(got, data), /public\.detector_configs/);
+});
+
+test('empties private.user_reports together with the tables it references', () => {
+  const load = buildLoadSql(Object.fromEntries(TABLES.map((t) => [t.key, []])));
+  assert.match(load, /truncate [^;]*private\.user_reports/);
+  assert.ok(!TABLES.some((t) => t.table.includes('user_reports')), 'reports are never copied');
+});
+
+test('API errors name the step and the Postgres code, and never quote values', () => {
+  const body = JSON.stringify({
+    message: 'Failed to run sql query: ERROR:  23505: duplicate key value violates unique constraint "x_key"\nDETAIL:  Key (username)=(alice) already exists.\n',
+  });
+  const out = describeApiError('Load', 400, body);
+  assert.match(out, /Load failed: HTTP 400, Postgres 23505: duplicate key value violates unique constraint <value>/);
+  assert.doesNotMatch(out, /alice|x_key|DETAIL/);
+  assert.equal(describeApiError('Load', 500, 'not json'), 'Load failed: HTTP 500');
 });

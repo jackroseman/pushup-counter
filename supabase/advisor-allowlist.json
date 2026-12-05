@@ -44,7 +44,7 @@
       "name": "rls_enabled_no_policy",
       "level": "INFO",
       "schema": "private",
-      "entities": ["apple_token_revocations", "apple_tokens", "banned_identities", "friend_invite_redemptions", "notification_outbox", "profile_name_terms", "server_config", "user_reports"],
+      "entities": ["admins", "apple_token_revocations", "apple_tokens", "banned_identities", "friend_invite_redemptions", "notification_outbox", "profile_name_terms", "server_config", "user_reports"],
       "reason": "Internal tables: RLS on, no policies, privileges revoked from anon and authenticated. Documented, not a failure."
     },
     {
@@ -64,18 +64,27 @@
     "are_friends",
     "can_join_challenge_channel",
     "challenge_rows",
+    "clear_set_rejection",
     "challenge_title",
     "counted_reps",
+    "effective_sets",
+    "goal_on",
     "is_challenge_member",
     "me",
     "person_label",
+    "progress_doc",
     "queue_set_submitted",
+    "record_set_rejection",
+    "set_rejection_message",
+    "set_rejection_reason",
+    "stamp_set_upload",
     "standings_best_set",
     "standings_one",
     "standings_streak",
     "standings_team",
     "standings_total",
     "today_streak_reps",
-    "upload_grace_s"
+    "upload_grace_s",
+    "valid_zone"
   ]
 }

@@ -128,4 +128,45 @@ export async function assertPublicApiCoverage(db, { steps, checks, assert }) {
   }
 }
 
+/**
+ * Every public function the app calls must have a behavioral test, with no "intentionally untested"
+ * escape. A name counts as used when it appears as a quoted string in a non-test file under src/.
+ * An .rpc('name') that is not a public function at all is a failure too.
+ */
+export function appRpcNames(srcDir, fs, path) {
+  const quoted = new Set();
+  const rpc = new Set();
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (/\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)) {
+        const text = fs.readFileSync(full, 'utf8');
+        for (const m of text.matchAll(/'([a-z][a-z0-9_]*)'/g)) quoted.add(m[1]);
+        for (const m of text.matchAll(/\.rpc\(\s*'([a-z][a-z0-9_]*)'/g)) rpc.add(m[1]);
+      }
+    }
+  };
+  walk(srcDir);
+  return { quoted, rpc };
+}
+
+export async function assertAppRpcsTested(db, { steps, checks, assert, srcDir, fs, path }) {
+  const catalog = await loadPublicCatalog(db);
+  const report = evaluateCoverage({ ...catalog, steps, checks });
+  const { quoted, rpc } = appRpcNames(srcDir, fs, path);
+  const known = new Set(catalog.functions.map((f) => f.name));
+  const unknown = [...rpc].filter((n) => !known.has(n));
+  assert.deepEqual(unknown, [], `the app calls RPCs that do not exist in the public schema: ${unknown.join(', ')}`);
+  const used = catalog.functions.map((f) => f.name).filter((n) => quoted.has(n));
+  assert.ok(used.length >= 10, `expected to find the RPCs the app uses, found ${used.length}`);
+  const tested = new Set(report.covered.filter((c) => c.kind === 'function').map((c) => c.name));
+  const untested = [...new Set(used)].filter((n) => !tested.has(n));
+  assert.deepEqual(
+    untested,
+    [],
+    `the app uses these RPCs but they have no behavioral test (listing one as intentionally untested does not count): ${untested.join(', ')}`,
+  );
+}
+
 export { INTENTIONAL };

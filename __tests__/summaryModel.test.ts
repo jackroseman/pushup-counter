@@ -1,11 +1,15 @@
-import { depthCaption, formSplit, paceLine, paceSeries, paceText, setClock, setDetails, streakDays, summaryBadge, todayCard } from '../src/progress/summaryModel';
+import { depthCaption, formSplit, paceLine, paceSeries, paceText, setClock, setDetails, summaryBadge, todayCard } from '../src/progress/summaryModel';
 import { repNumber } from '../src/core';
-import { presentToday } from '../src/progress';
 import type { Rep } from '../src/core';
 import type { SessionRecord } from '../src/storage/history';
 
-const today = (reps: number, target: number | null, streak = 0, rest = false) =>
-  presentToday({ reps, target, rest, currentStreak: streak, travelLine: null });
+const today = (reps: number, target: number | null, streak = 0, rest = false, goalMet = target != null && !rest && reps >= target) => ({
+  todayReps: reps,
+  target,
+  rest,
+  goalMet,
+  currentStreak: streak,
+});
 
 function rep(index: number, t: number, quality: Rep['quality'], depthRatio: number): Rep {
   return { index: repNumber(index), timestamp: t, quality, bottomDistance: 0.12, topDistance: 0.42, rangeOfMotion: 0.3, depthRatio, faceLostAtBottom: false };
@@ -32,8 +36,7 @@ describe('summary model', () => {
     expect(todayCard(today(50, 50, 0)).line).toBe('Goal done');
     expect(todayCard(today(30, null))).toEqual({ reps: 30, target: null, progress: null, done: false, line: null });
     expect(todayCard(today(10, 0, 4, true)).line).toBe('Rest day');
-    expect(streakDays({ streakLine: '13 day streak' })).toBe(13);
-    expect(streakDays({ streakLine: 'Set a goal to start a streak' })).toBe(0);
+    expect(todayCard(today(60, 50, 0, false, false)).done).toBe(false);
   });
 
   it('splits reps by depth', () => {

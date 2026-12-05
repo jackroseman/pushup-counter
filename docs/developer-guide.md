@@ -238,11 +238,12 @@ not paste the new values into HTML, Settings copy, or tests.
 
 **Site domain**
 
-1. Set `ORIGIN` in `web/config.js` and `siteUrl` in `src/config/site.json` to the same `https://` origin, with no trailing slash.
-2. On the Vercel project, attach the new domain and, if you want a deploy to use it before the default is merged, set the `SITE_URL` environment variable. Run a production deploy so the new host serves the site, including `/.well-known/apple-app-site-association`.
-3. Optional: set `invite_links.web_base_url` in `app_settings` if challenge invite links should use the web host (`/b/<token>`) instead of the `pushupcounter://` scheme.
-4. Optionally set `EXPO_PUBLIC_SITE_URL` (and, if needed, `EXPO_PUBLIC_CONTACT_EMAIL`) in the EAS environment and publish an OTA. That updates the links the app writes (invite URLs, Privacy Policy, Support) without a native build.
-5. Universal links still need a **new native build**. `app.config.ts` copies the host into `ios.associatedDomains` at build time, and an already-installed app will not claim a new host until that build is installed. After the build, also update the privacy and support URLs on the App Store Connect listing.
+1. Set `DEFAULT_ORIGIN` in [`web/config.js`](../web/config.js) and `siteUrl` in [`src/config/site.json`](../src/config/site.json) to the same `https://` origin, with no trailing slash. CI checks that the two defaults match, and that the literal origin and contact email do not appear outside the config sources (historical RFCs, already-applied migrations, and generated HTML are excluded).
+2. On the Vercel project, attach the new domain and serve the site on it, including `/.well-known/apple-app-site-association`. Do not put a domain-level redirect on a host that already-installed apps still claim for universal links: Apple's AASA fetch must get the file from that host without a redirect. If you want a deploy to use the new origin before the default is merged, set the `SITE_URL` environment variable and redeploy.
+3. Add the previous public host to `LEGACY_ASSOCIATED_HOSTS` in `app.config.ts` so already-installed apps still open invite links that use it. `associatedDomains` always includes the current site host plus those previous hosts.
+4. Optional: set `invite_links.web_base_url` in `app_settings` if challenge invite links should use the web host (`/b/<token>`) instead of the `pushupcounter://` scheme.
+5. Optionally set `EXPO_PUBLIC_SITE_URL` (and, if needed, `EXPO_PUBLIC_CONTACT_EMAIL`) in the EAS environment and publish an OTA. That updates the links the app writes (invite URLs, Privacy Policy, Support) without a native build.
+6. Universal links still need a **new native build**. `app.config.ts` writes `ios.associatedDomains` at build time, and an already-installed app will not claim a new host until that build is installed. After the build, also update the privacy and support URLs on the App Store Connect listing.
 
 A domain change is not complete until the apple-app-site-association file is served on the new host and a build that lists that host is on testers' (and later, customers') phones.
 

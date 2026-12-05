@@ -16,6 +16,8 @@ export interface SettingsAccount {
   onProfile: () => void;
   onInviteLink?: () => void;
   backupValue: string;
+  /** The server refused a set: the value shows in amber. */
+  backupAttention: boolean;
   onBackup: () => void;
   onSignOut: () => void;
   onDelete: () => void;
@@ -121,7 +123,7 @@ export function SettingsScreen({
           <ListGroup inset={ICON_ROW_INSET}>
             <ListRow icon="person" title="Profile" value={account.profileValue} chevron onPress={account.onProfile} />
             {account.onInviteLink ? <ListRow icon="link" title="Invite link" chevron onPress={account.onInviteLink} /> : null}
-            <ListRow icon="check" title="Sets backed up" value={account.backupValue} chevron onPress={account.onBackup} />
+            <ListRow icon="check" title="Sets backed up" value={account.backupValue} valueTone={account.backupAttention ? color.amber : undefined} chevron onPress={account.onBackup} />
           </ListGroup>
         </>
       ) : null}

@@ -1,0 +1,21 @@
+/** Every line of copy on the page, plain and in one place. */
+export const COPY = {
+  brand: 'Rep Royale',
+  area: 'Admin',
+  pageTitle: 'Admin dashboard',
+  range: 'Range',
+  rangeUnit: 'days',
+  loading: 'Loading',
+  empty: 'No data yet',
+  error: "Couldn't load this. Try again.",
+  retry: 'Try again',
+  signIn: 'Sign in with Apple',
+  signInFailed: "Couldn't sign in. Try again.",
+  signOut: 'Sign out',
+  noAccess: 'No access',
+  noAccessBody: "This account isn't on the admin list.",
+  notConnected: "This page isn't connected to a backend yet.",
+  usageNotConnected: 'Not connected yet',
+  timeZoneNote: 'Days are New York days.',
+  badge: { staging: 'STAGING', production: 'PRODUCTION' },
+} as const;

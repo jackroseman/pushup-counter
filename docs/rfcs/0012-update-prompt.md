@@ -54,9 +54,13 @@ Add one database setting, the minimum app version, and one RPC that takes the ph
 
 ## User experience
 
-The alert uses the same `Alert.alert` system dialog the app already uses for confirms. It is not a custom screen. No mockup is included, because nothing new is drawn.
+All frames except the source capture are **MOCKUP**, drawn at 402 × 874 pt. The Today base is a capture of the real screen from the web preview (`tools/preview`) at commit `436e2ec`, traced from `src/navigation/routes/TodayRoute.tsx`, `src/screens/TodayScreen.tsx`, `src/screens/compete/YourTurnList.tsx`, and `src/ui/tokens.ts`. The preview has no status bar and draws the tab bar with the app's SVG fallback, so these frames match that, not a phone. The alert is drawn to match the iOS system alert, which the app gets from `Alert.alert`. The preview uses synthetic fixtures, including Jack and Brett. No real accounts are shown.
 
-**Today.** The app opens on Today and never asks for a store update.
+**Today, as it is now.** This is the real screen the alert appears over. When the check fails or the phone is offline, you see this same screen, with no alert.
+
+![Real preview capture of the Today screen, which is also what you see when the check fails.](assets/0012/current-today.png)
+
+What changed from today: nothing. This frame is the source, and it is also the offline case.
 
 **When the version is below the minimum.** After the check returns that an update is required, and the person is not in a set, in the countdown before a set, or on the set summary, the system alert appears:
 
@@ -64,11 +68,21 @@ The alert uses the same `Alert.alert` system dialog the app already uses for con
 - Message: **A new version is required to keep using the app.**
 - One button: **Update**. It opens TestFlight when this install is not an App Store release, and the App Store when it is. There is no Not now. The alert cannot be dismissed except by tapping Update.
 
+![MOCKUP: Alert titled Please update Rep Royale over the Today screen, with one Update button.](assets/0012/mockup-update-required.png)
+
+What changed from today: the system alert is new. Today underneath is unchanged.
+
 If **Update** cannot open the page, a follow-up alert says **Couldn't open the update page. Open TestFlight or the App Store and update Rep Royale there.** The required-update alert is then shown again.
 
 If a set is already in progress when the check returns, the set finishes and saves first. Saved sets stay on the phone and upload after the update.
 
-**When the check fails.** If there is no connection, or the RPC errors, the app shows nothing new and opens as usual. That fail-open behavior matches [RFC 0015](https://github.com/jackroseman/pushup-counter/pull/196). RFC 0015 lists this update check as a background check that already fails quietly, and leaves it as a non-goal.
+**After Update.** The button leaves the app and opens TestFlight or the App Store, depending on how the app was installed. These destination frames are simple MOCKUPs of those store pages, not screenshots of Apple's apps.
+
+![MOCKUP: A simple TestFlight page for Rep Royale, with one Update button.](assets/0012/mockup-opens-testflight.png)
+
+![MOCKUP: A simple App Store page for Rep Royale, with one Update button.](assets/0012/mockup-opens-app-store.png)
+
+**When the check fails.** If there is no connection, or the RPC errors, the app shows nothing new and opens as usual. That is the source frame above. That fail-open behavior matches [RFC 0015](https://github.com/jackroseman/pushup-counter/pull/196). RFC 0015 lists this update check as a background check that already fails quietly, and leaves it as a non-goal.
 
 **When the version is at or above the minimum.** Nothing is shown.
 

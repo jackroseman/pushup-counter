@@ -2927,6 +2927,9 @@ const U8 = '68686868-6868-4686-8686-686868686868'; // UTC, no goal, six stored s
 const U7 = '67676767-6767-4676-8676-676767676767'; // UTC, custom goal 10 since 6 days ago, no stored sets
 const noonUtc = (daysAgo) => `((date_trunc('day', now() at time zone 'UTC') - interval '${daysAgo} days' + interval '12 hours') at time zone 'UTC')`;
 const monthNoonUtc = (monthsAgo, day) => `((date_trunc('month', now() at time zone 'UTC') - interval '${monthsAgo} months' + interval '${day - 1} days' + interval '12 hours') at time zone 'UTC')`;
+// Monday of the current UTC ISO week, then `weeksAgo` weeks and `day` days (0=Monday) at noon UTC.
+const weekNoonUtc = (weeksAgo, day = 0) =>
+  `((date_trunc('week', now() at time zone 'UTC') - interval '${weeksAgo} weeks' + interval '${day} days' + interval '12 hours') at time zone 'UTC')`;
 const justNow = `(now() - interval '1 minute')`;
 const ms = (ts) => `(extract(epoch from ${ts}) * 1000)::bigint`;
 const pend = (rows) =>
@@ -3076,8 +3079,9 @@ steps.push(
   ['pa: celebration: a set that adds up to a best week', celebrate(U3, 'c-week', [
     // A big month far back keeps month totals from being the record, so the week is.
     { id: 'big-1', at: monthNoonUtc(9, 1), reps: 10 }, { id: 'big-2', at: monthNoonUtc(9, 8), reps: 10 }, { id: 'big-3', at: monthNoonUtc(9, 15), reps: 10 }, { id: 'big-4', at: monthNoonUtc(9, 22), reps: 10 }, { id: 'big-5', at: monthNoonUtc(9, 28), reps: 10 },
-    { id: 'w2-1', at: noonUtc(120), reps: 10 }, { id: 'w2-2', at: noonUtc(119), reps: 10 }, { id: 'w2-3', at: noonUtc(118), reps: 10 },
-    { id: 'w1-1', at: noonUtc(63), reps: 10 }, { id: 'w1-2', at: noonUtc(62), reps: 10 }, { id: 'w1-3', at: noonUtc(61), reps: 10 }, { id: 'c-week', at: noonUtc(60), reps: 10 },
+    // ISO weeks (Monday start), not "N days ago", so four consecutive days cannot split across a week boundary.
+    { id: 'w2-1', at: weekNoonUtc(17, 0), reps: 10 }, { id: 'w2-2', at: weekNoonUtc(17, 1), reps: 10 }, { id: 'w2-3', at: weekNoonUtc(17, 2), reps: 10 },
+    { id: 'w1-1', at: weekNoonUtc(9, 0), reps: 10 }, { id: 'w1-2', at: weekNoonUtc(9, 1), reps: 10 }, { id: 'w1-3', at: weekNoonUtc(9, 2), reps: 10 }, { id: 'c-week', at: weekNoonUtc(9, 3), reps: 10 },
   ])],
   ['pa: celebration: a set that adds up to a best month', celebrate(U3, 'c-month', [
     { id: 'm2-1', at: monthNoonUtc(3, 1), reps: 10 }, { id: 'm2-2', at: monthNoonUtc(3, 10), reps: 10 }, { id: 'm2-3', at: monthNoonUtc(3, 19), reps: 10 },
@@ -3087,8 +3091,13 @@ steps.push(
     { id: 's4', at: noonUtc(4), reps: 10 }, { id: 's3', at: noonUtc(3), reps: 10 }, { id: 's2', at: noonUtc(2), reps: 10 }, { id: 'c-streak', at: noonUtc(1), reps: 10 },
   ])}) as celebration;`)],
   ['pa: celebration: finishing today goal on a set that breaks no record', celebrate(U7, 'c-goal', [{ id: 'g-old', at: noonUtc(100), reps: 200 }, { id: 'g-6', at: noonUtc(6), reps: 10 }, { id: 'g-5', at: noonUtc(5), reps: 10 }, { id: 'g-4', at: noonUtc(4), reps: 10 }, { id: 'g-a', at: `(${justNow} - interval '2 minutes')`, reps: 4 }, { id: 'c-goal', at: justNow, reps: 6 }])],
-  ['pa: celebration: a set that reaches the program marker without finishing the goal', celebrate(U5, 'c-marker', [{ id: 'k-old', at: noonUtc(100), reps: 200 }, { id: 'c-marker', at: justNow, reps: 5 }])],
-  ['pa: celebration: a small set after a bigger day earns nothing', celebrate(U3, 'c-none', [{ id: 'n-old', at: noonUtc(5), reps: 30 }, { id: 'c-none', at: justNow, reps: 5 }])],
+  ['pa: celebration: a set that reaches the program marker without finishing the goal', call(U5, `select my_set_celebration('c-marker', ${pend([
+    { id: 'k-old', at: noonUtc(100), reps: 200 }, { id: 'c-marker', at: justNow, reps: 5 },
+  ])}) as celebration, g.rest, g.set_marker as marker from private.goal_on((now() at time zone 'UTC')::date) g;`)],
+  ['pa: celebration: a small set after a bigger day earns nothing', celebrate(U3, 'c-none', [
+    // Last month, not "5 days ago": 5 days ago falls in this ISO week from Saturday onward, and the two days would add up to a best week.
+    { id: 'n-old', at: monthNoonUtc(1, 15), reps: 30 }, { id: 'c-none', at: justNow, reps: 5 },
+  ])],
   ['pa: celebration: a set the server already stores', `${as(U6)} select submit_set(${q(rec('pa6-set', 12, 1500, [0.15]))}) is not null; select my_set_celebration('pa6-set', '[]'::jsonb) as celebration; reset role;`],
 );
 
@@ -3235,7 +3244,13 @@ Object.assign(checks, {
     ok(c.kind === 'longest_streak' && c.value === 4, JSON.stringify(c));
   },
   'pa: celebration: finishing today goal on a set that breaks no record': (r) => ok(canon(celebrationOf(r)) === canon({ kind: 'goal_met', value: 10 }), JSON.stringify(celebrationOf(r))),
-  'pa: celebration: a set that reaches the program marker without finishing the goal': (r) => ok(canon(celebrationOf(r)) === canon({ kind: 'set_marker', value: 5 }), JSON.stringify(celebrationOf(r))),
+  'pa: celebration: a set that reaches the program marker without finishing the goal': (r) => {
+    const row = rs(r, 'celebration')[0];
+    const c = typeof row.celebration === 'string' ? JSON.parse(row.celebration) : row.celebration;
+    // First 20 rests on Sunday, so there is no set marker that day.
+    if (row.rest === true) ok(c === null, JSON.stringify(row));
+    else ok(canon(c) === canon({ kind: 'set_marker', value: 5 }) && Number(row.marker) === 5, JSON.stringify(row));
+  },
   'pa: celebration: a small set after a bigger day earns nothing': (r) => ok(celebrationOf(r) === null, JSON.stringify(celebrationOf(r))),
   'pa: celebration: a set the server already stores': (r) => ok(canon(celebrationOf(r)) === canon({ kind: 'first_set' }), JSON.stringify(celebrationOf(r))),
 });

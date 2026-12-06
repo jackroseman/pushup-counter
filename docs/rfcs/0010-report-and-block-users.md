@@ -322,7 +322,7 @@ There is no `note` column. Question 1 was answered with two native sheets and no
   ],
   "per_day": 20,
   "review_hours": 24,
-  "support_email": "jackroseman33@yahoo.com"
+  "support_email": "help@reproyale.app"
 }
 ```
 
@@ -404,7 +404,7 @@ On the client, test that the menu for each entry point has the right items in th
    - Recommended: these four. Cheating is a scoring issue, not an offensive-content one. A photo reason arrives with #79.
 
 3. **How should a report reach you?**
-   - Options: a push notification on your phone; an email to jackroseman33@yahoo.com sent by an email service; both; neither, and the assistant checks the queue on a schedule.
+   - Options: a push notification on your phone; an email to help@reproyale.app sent by an email service; both; neither, and the assistant checks the queue on a schedule.
    - Decided: email. Jack does not want push notifications. The first draft recommended push; this RFC now describes email.
 
 4. **Who reviews, and what do we promise?**

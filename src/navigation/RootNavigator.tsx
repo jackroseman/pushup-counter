@@ -46,6 +46,7 @@ import { AccountGateHost, GoalPickRoute, HowItWorksRoute, WelcomeRoute } from '.
 import { BattleRoute, FriendRoute, FriendsRoute, InviteRoute, LeagueInfoRoute, NewBattleRoute } from './routes/ChallengeRoutes';
 import { FriendInviteRoute, InviteLinkRoute, InviteQrRoute } from './routes/InviteRoutes';
 import { pendingInvite } from '../invites/pending';
+import { useUpdateRequiredAlert } from '../updates/useUpdateRequiredAlert';
 
 export type { RootStackParamList, TabParamList } from './types';
 
@@ -95,6 +96,7 @@ const normalizeUrl = (url: string | null | undefined): string | null => {
 };
 
 const navigationRef = createNavigationContainerRef<RootStackParamList>();
+const focusedRouteName = () => (navigationRef.isReady() ? navigationRef.getCurrentRoute()?.name : undefined);
 
 const HOLD_INVITE_ON: ReadonlySet<string> = new Set(['FriendInvite', 'Welcome', 'GoalPick', 'HowItWorks', 'ProfileSetup', 'Session', 'GoalSetup']);
 const pushUrl = (r: Notifications.NotificationResponse | null | undefined) =>
@@ -151,6 +153,11 @@ export function RootNavigator() {
     navigationRef.navigate('FriendInvite', { code: invite.code });
   }, [hasProfile]);
   useEffect(resumeInvite, [resumeInvite]);
+  const presentUpdateAlert = useUpdateRequiredAlert(focusedRouteName);
+  const onNavigationChange = useCallback(() => {
+    resumeInvite();
+    presentUpdateAlert();
+  }, [resumeInvite, presentUpdateAlert]);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [nudges, setNudges] = useState<NudgePrefs>(DEFAULT_NUDGE_PREFS);
   const [nudgesReady, setNudgesReady] = useState(false);
@@ -311,7 +318,7 @@ export function RootNavigator() {
 
   return (
     <AppStateContext.Provider value={value}>
-      <NavigationContainer ref={navigationRef} linking={linking} theme={theme} onStateChange={resumeInvite}>
+      <NavigationContainer ref={navigationRef} linking={linking} theme={theme} onReady={presentUpdateAlert} onStateChange={onNavigationChange}>
         <AccountGateHost />
         <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.bg } }}>
           <Stack.Screen name="Main" component={MainTabs} />

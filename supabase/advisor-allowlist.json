@@ -9,13 +9,14 @@
     {
       "name": "anon_security_definer_function_executable",
       "schema": "public",
-      "entities": ["invite_preview", "friend_invite_preview"],
-      "reason": "Invite links show a preview before sign-in."
+      "entities": ["app_update_required", "invite_preview", "friend_invite_preview"],
+      "reason": "Invite links show a preview before sign-in, and the update alert must work before sign-in."
     },
     {
       "name": "authenticated_security_definer_function_executable",
       "schema": "public",
       "entities": [
+        "app_update_required",
         "block_user",
         "cancel_challenge",
         "delete_my_account",
@@ -51,8 +52,8 @@
       "name": "rls_enabled_no_policy",
       "level": "INFO",
       "schema": "public",
-      "entities": ["friend_invite_links"],
-      "reason": "Reached only through invite functions; table privileges are revoked from anon and authenticated."
+      "entities": ["app_minimum_version", "friend_invite_links"],
+      "reason": "Reached only through invite functions and app_update_required; table privileges are revoked from anon and authenticated."
     },
     {
       "name": "unused_index",

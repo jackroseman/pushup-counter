@@ -3418,3 +3418,53 @@ Object.assign(checks, {
     ok(rows === 'accepted:null:2:1:1:4,rejected:bad_times:1:0:0:0', rows);
   },
 });
+
+// RFC 0012: the database decides whether the app must update. The minimum is raised only by a migration,
+// so these steps set it directly as the table owner and put it back at the seeded 1.0.0 at the end.
+steps.push(
+  ['update check: the seeded minimum is 1.0.0, so no real version is blocked', `select minimum_version from app_minimum_version; select app_update_required('1.0.0') as at_min, app_update_required('1.3.3') as current, app_update_required('0.9.9') as below;`],
+  ['update check: below the minimum is required, at or above is not', `update app_minimum_version set minimum_version = '1.3.3';
+    select app_update_required('1.3.2') as below, app_update_required('1.3.3') as equal, app_update_required('1.3.4') as above_patch, app_update_required('1.4.0') as above_minor, app_update_required('2.0.0') as above_major, app_update_required('0.99.99') as lower_major;`],
+  ['update check: parts compare as numbers, not text', `update app_minimum_version set minimum_version = '1.3.10';
+    select app_update_required('1.3.9') as nine_below_ten, app_update_required('1.3.10') as ten_equal, app_update_required('1.3.11') as eleven_above, app_update_required('1.10.0') as minor_ten_above;
+    update app_minimum_version set minimum_version = '1.3.9';
+    select app_update_required('1.3.10') as ten_above_nine;`],
+  ['update check: a missing or malformed version never blocks', `update app_minimum_version set minimum_version = '9.9.9';
+    select app_update_required(null) as is_null, app_update_required('') as empty, app_update_required(' ') as blank, app_update_required('abc') as word, app_update_required('1.3') as two_parts, app_update_required('1.3.3.1') as four_parts, app_update_required('1.3.3-beta') as suffix, app_update_required('v1.3.3') as prefix, app_update_required('1.3.3 ') as trailing_space, app_update_required('1.-3.3') as negative, app_update_required('1.3.99999999999') as too_big, app_update_required('1.3.0') as real_below;`],
+  ['update check: anyone can ask, signed in or not', `set role anon; select app_update_required('0.1.0') as anon_old, app_update_required('99.0.0') as anon_new; reset role;
+    ${as(A)} select app_update_required('0.1.0') as user_old; reset role;`],
+  ['update check: nobody can read the minimum through the API (expect ERR)', `set role anon; select minimum_version from app_minimum_version; reset role;`],
+  ['update check: a signed-in person cannot read the minimum (expect ERR)', `${as(A)} select minimum_version from app_minimum_version; reset role;`],
+  ['update check: a signed-in person cannot raise the minimum (expect ERR)', `${as(A)} update app_minimum_version set minimum_version = '9.9.9'; reset role;`],
+  ['update check: a person cannot call the version parser directly (expect ERR)', `${as(A)} select private.parse_app_version('1.3.3'); reset role;`],
+  ['update check: the stored minimum must be three plain numbers (expect ERR)', `update app_minimum_version set minimum_version = '1.3';`],
+  ['update check: a second minimum row cannot be added (expect ERR)', `insert into app_minimum_version (id, minimum_version) values (false, '1.0.0');`],
+  ['update check: put the minimum back at 1.0.0', `update app_minimum_version set minimum_version = '1.0.0'; select minimum_version from app_minimum_version;`],
+);
+Object.assign(checks, {
+  'update check: the seeded minimum is 1.0.0, so no real version is blocked': (r) => {
+    ok(r[0][0].minimum_version === '1.0.0', JSON.stringify(r));
+    ok(r[1][0].at_min === false && r[1][0].current === false && r[1][0].below === true, JSON.stringify(r[1]));
+  },
+  'update check: below the minimum is required, at or above is not': (r) => {
+    const row = r[0][0];
+    ok(row.below === true && row.lower_major === true, JSON.stringify(row));
+    ok(row.equal === false && row.above_patch === false && row.above_minor === false && row.above_major === false, JSON.stringify(row));
+  },
+  'update check: parts compare as numbers, not text': (r) => {
+    const row = r[0][0];
+    ok(row.nine_below_ten === true && row.ten_equal === false && row.eleven_above === false && row.minor_ten_above === false, JSON.stringify(row));
+    ok(r[1][0].ten_above_nine === false, JSON.stringify(r[1]));
+  },
+  'update check: a missing or malformed version never blocks': (r) => {
+    const row = r[0][0];
+    const blocked = Object.entries(row).filter(([k, v]) => k !== 'real_below' && v !== false).map(([k]) => k);
+    ok(blocked.length === 0, `these blocked: ${blocked.join()}`);
+    ok(row.real_below === true, 'a well-formed version below the minimum still blocks');
+  },
+  'update check: anyone can ask, signed in or not': (r) => {
+    ok(r[0][0].anon_old === true && r[0][0].anon_new === false, JSON.stringify(r[0]));
+    ok(r[1][0].user_old === true, JSON.stringify(r[1]));
+  },
+  'update check: put the minimum back at 1.0.0': (r) => ok(r[0][0].minimum_version === '1.0.0', JSON.stringify(r)),
+});

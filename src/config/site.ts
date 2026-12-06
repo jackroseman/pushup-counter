@@ -58,5 +58,5 @@ export const CONTACT_EMAIL = resolveContactEmail();
 /** Where the update alert sends a TestFlight, review or development install. Same link as the website. */
 export const TESTFLIGHT_JOIN_URL: string = defaults.testflightJoinUrl;
 
-/** Where the update alert sends an App Store install. Null until the listing exists (launch checklist, #104). */
+/** Where the update alert sends an App Store install. The listing exists; the page 404s until the app is live. */
 export const APP_STORE_URL: string | null = defaults.appStoreUrl;

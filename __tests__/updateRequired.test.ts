@@ -58,13 +58,14 @@ describe('updateUrl', () => {
     }
   });
 
-  it('opens TestFlight until the App Store listing exists', () => {
+  it('opens TestFlight when no App Store link is set', () => {
     expect(updateUrl('production', { ...links, appStore: null })).toBe(links.testFlight);
   });
 
-  it('ships with the public TestFlight link and no App Store link yet', () => {
+  it('ships with the public TestFlight link and the App Store listing URL', () => {
     expect(site.testflightJoinUrl).toMatch(/^https:\/\/testflight\.apple\.com\/join\//);
-    expect(site.appStoreUrl).toBeNull();
+    expect(site.appStoreUrl).toBe('https://apps.apple.com/app/id6829467517');
+    expect(updateUrl('production', { testFlight: site.testflightJoinUrl, appStore: site.appStoreUrl })).toBe(site.appStoreUrl);
   });
 });
 

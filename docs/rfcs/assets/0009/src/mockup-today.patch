@@ -1,0 +1,138 @@
+diff --git a/src/navigation/routes/TodayRoute.tsx b/src/navigation/routes/TodayRoute.tsx
+index cc96509..c59bcc6 100644
+--- a/src/navigation/routes/TodayRoute.tsx
++++ b/src/navigation/routes/TodayRoute.tsx
+@@ -14,6 +14,7 @@ import { deviceTimeZone } from '../../backend/profile';
+ import { supabase } from '../../backend/supabase';
+ import { api } from '../../battles/api';
+ import type { OpenChallenge } from '../../battles/openChallenges';
++import type { Friend } from '../../battles/model';
+ import { rememberBattles } from '../../battles/battleCache';
+ import type { Battle } from '../../battles/model';
+ import {
+@@ -47,6 +48,8 @@ export function TodayRoute({ navigation }: TabProps<'Today'>) {
+   const [boardFor, setBoardFor] = useState<{ userId: string; board: LeagueBoard } | null>(null);
+   const [battlesFor, setBattlesFor] = useState<{ userId: string; battles: Battle[] } | null>(null);
+   const [openFor, setOpenFor] = useState<{ userId: string; rows: OpenChallenge[] } | null>(null);
++  const [incoming, setIncoming] = useState<Friend[]>([]);
++
+   const board = userId && boardFor?.userId === userId ? boardFor.board : null;
+   const battles = userId && battlesFor?.userId === userId ? battlesFor.battles : null;
+   const openRows = userId && openFor?.userId === userId ? openFor.rows : null;
+@@ -77,6 +80,10 @@ export function TodayRoute({ navigation }: TabProps<'Today'>) {
+       if (!r.ok) return;
+       setOpenFor({ userId, rows: r.data ?? [] });
+     });
++    api.friends(supabase).then((r) => {
++      if (!r.ok) return;
++      setIncoming((r.data ?? []).filter((f) => f.relation === 'incoming'));
++    });
+   }, [userId, profile]);
+   useFocusEffect(
+     useCallback(() => {
+@@ -150,6 +157,10 @@ export function TodayRoute({ navigation }: TabProps<'Today'>) {
+         onHowItWorks={() => navigation.navigate('HowItWorks')}
+         onSeeAll={() => navigation.navigate('Compete', { segment: 'challenges' })}
+         openRows={progress.empty && day.reps === 0 ? null : openRows}
++        incoming={incoming}
++        onAcceptIncoming={() => {}}
++        onIncomingMenu={() => {}}
++        onSeeAllRequests={() => navigation.navigate('Friends')}
+         optInBanner={<NotificationOptInBanner />}
+       />
+     </Frame>
+diff --git a/src/screens/TodayScreen.tsx b/src/screens/TodayScreen.tsx
+index 4e33be9..00bbfda 100644
+--- a/src/screens/TodayScreen.tsx
++++ b/src/screens/TodayScreen.tsx
+@@ -1,10 +1,12 @@
+ import React, { useState } from 'react';
+ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+ 
+-import { AvatarStack, Button, Card, Icon, Ring, RollingNumber, StreakChip, TabHeader, Text, WeekStrip, color, gutter, type, space, radius } from '../ui';
++import { Avatar, AvatarStack, Button, Card, Icon, ListGroup, ListRow, Ring, RollingNumber, SectionHeader, StreakChip, TabHeader, Text, WeekStrip, color, gutter, type, space, radius } from '../ui';
+ import { todayActionRows, todayVisibleRows, type OpenChallenge } from '../battles/openChallenges';
+ import { YourTurnList } from './compete/YourTurnList';
+ import { heroLabel, type TodayChallengeCard, type TodayHero, type TodayView } from '../ui/models/today';
++import type { Friend } from '../battles/model';
++import { personName } from '../battles/model';
+ 
+ const RING_START = 0.0001;
+ 
+@@ -23,6 +25,10 @@ export function TodayScreen({
+   onHowItWorks,
+   onSeeAll,
+   openRows,
++  incoming,
++  onAcceptIncoming,
++  onIncomingMenu,
++  onSeeAllRequests,
+   optInBanner,
+   active = true,
+ }: {
+@@ -42,6 +48,10 @@ export function TodayScreen({
+   onHowItWorks: () => void;
+   onSeeAll?: () => void;
+   openRows?: OpenChallenge[] | null;
++  incoming?: Friend[];
++  onAcceptIncoming?: (friend: Friend) => void;
++  onIncomingMenu?: (friend: Friend) => void;
++  onSeeAllRequests?: () => void;
+   optInBanner?: React.ReactNode;
+   active?: boolean;
+ }) {
+@@ -92,8 +102,34 @@ export function TodayScreen({
+ 
+       {optInBanner ? <View style={styles.optIn}>{optInBanner}</View> : null}
+ 
++      {incoming && incoming.length > 0 ? (
++        <>
++          <SectionHeader
++            title="Friend requests"
++            action={incoming.length > 3 && onSeeAllRequests ? 'See all' : undefined}
++            onAction={onSeeAllRequests}
++          />
++          <ListGroup>
++            {incoming.slice(0, 3).map((f) => (
++              <ListRow
++                key={f.userId}
++                title={personName(f)}
++                subtitle={`@${f.username}`}
++                leading={<Avatar name={personName(f)} size={36} />}
++                trailing={
++                  onAcceptIncoming ? (
++                    <Button title="Add" size="small" onPress={() => onAcceptIncoming(f)} />
++                  ) : undefined
++                }
++                onPress={onIncomingMenu ? () => onIncomingMenu(f) : undefined}
++              />
++            ))}
++          </ListGroup>
++        </>
++      ) : null}
++
+       {view.league ? (
+-        <Card padding={0} onPress={onLeague} style={styles.firstCard} accessibilityLabel={`${view.league.title}. ${view.league.detail}`}>
++        <Card padding={0} onPress={onLeague} style={incoming && incoming.length > 0 ? styles.card : styles.firstCard} accessibilityLabel={`${view.league.title}. ${view.league.detail}`}>
+           <View style={styles.row}>
+             <View style={styles.grow}>
+               <Text variant="footnote" weight="500">
+diff --git a/src/screens/compete/FriendsScreen.tsx b/src/screens/compete/FriendsScreen.tsx
+index 832df75..87c2709 100644
+--- a/src/screens/compete/FriendsScreen.tsx
++++ b/src/screens/compete/FriendsScreen.tsx
+@@ -182,11 +182,11 @@ export const FriendsScreen = forwardRef<FriendsScreenHandle, { onOpenFriend: (f:
+           />
+         ) : null}
+ 
+-        {g.incoming.length ? (
++        {(rows ?? []).some((row) => row.relation === 'incoming') ? (
+           <>
+-            <SectionHeader title="Requests" />
++            <SectionHeader title="Friend requests" />
+             <ListGroup>
+-              {g.incoming.map((f) => (
++              {(rows ?? []).filter((row) => row.relation === 'incoming').map((f) => (
+                 <ListRow
+                   key={f.userId}
+                   title={personName(f)}

@@ -1,0 +1,6 @@
+{
+  "source": "staging project qkfdkeoijboazztnliob, read-only, as user jack",
+  "queried_at": "2026-12-01T07:53:00-05:00",
+  "commit": "084f168ba1766e033def67762f3c6e43e1a08d67",
+  "notes": "Incoming request rows in incoming.json are proposed. Staging had no pending friend requests for jack at query time. The three people are real staging profiles who were not friends with jack. long-name.json uses a lengthened display name for the truncation frame only."
+}

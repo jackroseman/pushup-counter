@@ -28,7 +28,7 @@ insert into public.app_settings (key, value, description) values
     ],
     "per_day": 20,
     "review_hours": 24,
-    "support_email": "jackroseman33@yahoo.com"
+    "support_email": "help@reproyale.app"
   }$json$::jsonb,
    'Reporting people: the reason list (key and label), reports per person per 24 h, the review promise in hours, and the public support address.')
 on conflict (key) do nothing;

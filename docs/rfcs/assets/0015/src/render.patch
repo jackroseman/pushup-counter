@@ -1,0 +1,160 @@
+diff --git a/src/navigation/routes/OnboardingRoutes.tsx b/src/navigation/routes/OnboardingRoutes.tsx
+index 08855b2..fc49b5d 100644
+--- a/src/navigation/routes/OnboardingRoutes.tsx
++++ b/src/navigation/routes/OnboardingRoutes.tsx
+@@ -185,7 +185,7 @@ export function AccountGateHost() {
+ export function WelcomeRoute({ navigation, route }: Props<'Welcome'>) {
+   const invite = usePendingInvite();
+   const { session } = useBackend();
+-  const { profile } = useIdentity();
++  const { profile, profileError } = useIdentity();
+   const [signingIn, setSigningIn] = useState(false);
+   const [error, setError] = useState<string | null>(null);
+   const paramMode = route.params?.mode;
+@@ -221,7 +221,9 @@ export function WelcomeRoute({ navigation, route }: Props<'Welcome'>) {
+     <Frame kind="bare">
+       <WelcomeScreen
+         mode={mode}
+-        error={error}
++        error={session && profileError ? (((globalThis as { __rfcKind?: string }).__rfcKind === 'offline') ? "Can't connect. Check your connection and try again." : "Couldn't load your account. Try again in a moment.") : error}
++        busy={signingIn}
++        onRetry={session && profileError ? () => {} : undefined}
+         invitedBy={invite?.inviter ? personName(invite.inviter) : null}
+         onSignIn={async () => {
+           if (signingIn) return;
+@@ -230,7 +232,7 @@ export function WelcomeRoute({ navigation, route }: Props<'Welcome'>) {
+           const r = await signInWithApple();
+           setSigningIn(false);
+           if (r.ok) {
+-          } else if (!r.cancelled) setError(r.message ?? 'Sign-in failed.');
++          } else if (!r.cancelled) setError(((globalThis as { __rfcKind?: string }).__rfcKind === 'offline') ? "Can't connect. Check your connection and try again." : "Couldn't sign in. Try again in a moment.");
+         }}
+       />
+     </Frame>
+diff --git a/src/navigation/routes/TodayRoute.tsx b/src/navigation/routes/TodayRoute.tsx
+index 657d1fd..a0435b0 100644
+--- a/src/navigation/routes/TodayRoute.tsx
++++ b/src/navigation/routes/TodayRoute.tsx
+@@ -109,7 +109,8 @@ export function TodayRoute({ navigation }: TabProps<'Today'>) {
+         now,
+       })
+     : null;
+-  const banner = remote.status === 'error' ? REFRESH_FAILED : null;
++  const updated = (globalThis as { __rfcUpdated?: string }).__rfcUpdated ?? '';
++  const banner = remote.status === 'error' ? (((globalThis as { __rfcKind?: string }).__rfcKind === 'offline') ? `Can't connect · Updated ${updated}` : `Couldn't refresh · Updated ${updated}`) : REFRESH_FAILED && null;
+ 
+   // Blank only for the moment the first-run check takes, so Today doesn't flash before Welcome.
+   if (!gateReady) return <Frame kind="tab">{null}</Frame>;
+@@ -119,7 +120,8 @@ export function TodayRoute({ navigation }: TabProps<'Today'>) {
+         {remote.status === 'error' ? (
+           <EmptyState
+             icon="info"
+-            title="Couldn't load this"
++            title={((globalThis as { __rfcKind?: string }).__rfcKind === 'offline') ? "Can't connect" : "Couldn't load this"}
++            message={((globalThis as { __rfcKind?: string }).__rfcKind === 'offline') ? 'Check your connection and try again.' : 'Try again in a moment.'}
+             actionTitle="Try again"
+             onAction={() => void refreshRemote()}
+           />
+diff --git a/src/screens/compete/ChallengesView.tsx b/src/screens/compete/ChallengesView.tsx
+index bcf2d9f..2769d73 100644
+--- a/src/screens/compete/ChallengesView.tsx
++++ b/src/screens/compete/ChallengesView.tsx
+@@ -123,7 +123,16 @@ export function ChallengesView({
+       }
+     >
+       <ChallengeNotifications justActed={justActed} onConsumed={() => setJustActed(false)} />
+-      {error ? (
++      {error && battles === null ? (
++        <EmptyState
++          icon="info"
++          title={((globalThis as { __rfcKind?: string }).__rfcKind === 'offline') ? "Can't connect" : "Couldn't load this"}
++          message={((globalThis as { __rfcKind?: string }).__rfcKind === 'offline') ? 'Check your connection and try again.' : 'Try again in a moment.'}
++          actionTitle="Try again"
++          onAction={() => void load()}
++        />
++      ) : null}
++      {error && battles !== null ? (
+         <Text variant="footnote" style={styles.error}>
+           {error}
+         </Text>
+diff --git a/src/screens/onboarding/WelcomeScreen.tsx b/src/screens/onboarding/WelcomeScreen.tsx
+index c58437b..19ac628 100644
+--- a/src/screens/onboarding/WelcomeScreen.tsx
++++ b/src/screens/onboarding/WelcomeScreen.tsx
+@@ -1,8 +1,8 @@
+ import React from 'react';
+-import { StyleSheet, View } from 'react-native';
++import { ActivityIndicator, StyleSheet, View } from 'react-native';
+ 
+ import { AppleSignInButton } from '../../components/AppleSignInButton';
+-import { Avatar, Text, color, hit, type, space } from '../../ui';
++import { Avatar, Button, Text, color, hit, type, space } from '../../ui';
+ import { gutter, radius } from '../../ui/tokens';
+ import { BrandMark } from '../today/BrandMark';
+ 
+@@ -12,11 +12,15 @@ export function WelcomeScreen({
+   mode = 'firstRun',
+   onSignIn,
+   error,
++  busy = false,
++  onRetry,
+   invitedBy,
+ }: {
+   mode?: WelcomeMode;
+   onSignIn: () => void;
+   error?: string | null;
++  busy?: boolean;
++  onRetry?: () => void;
+   invitedBy?: string | null;
+ }) {
+   const firstRun = mode === 'firstRun';
+@@ -28,7 +32,7 @@ export function WelcomeScreen({
+           Rep Royale
+         </Text>
+         <Text variant="body" tone="secondary" align="center" style={styles.lead}>
+-          {firstRun ? 'Push-ups every day.\nYour phone counts every rep.' : 'Sign in to continue.'}
++          {firstRun || onRetry ? 'Push-ups every day.\nYour phone counts every rep.' : 'Sign in to continue.'}
+         </Text>
+         {invitedBy ? (
+           <View style={styles.invite}>
+@@ -41,17 +45,29 @@ export function WelcomeScreen({
+         ) : null}
+       </View>
+       <View style={styles.actions}>
+-        <Text variant="body" tone="secondary" align="center" style={styles.reason}>
++        {onRetry ? null : <Text variant="body" tone="secondary" align="center" style={styles.reason}>
+           {firstRun
+             ? 'Sign in to compete with friends, join challenges, and keep your history on every device.'
+             : 'Push-ups already on this phone will be saved to your account.'}
+-        </Text>
+-        {error ? (
++        </Text>}
++        {busy ? (
++          <View style={styles.busy}>
++            <ActivityIndicator color={color.secondary} />
++            <Text variant="footnote" tone="secondary">Signing in…</Text>
++          </View>
++        ) : null}
++        {!busy && error ? (
+           <Text variant="footnote" tone="destructive" align="center" style={styles.error}>
+             {error}
+           </Text>
+         ) : null}
+-        <AppleSignInButton onPress={onSignIn} style={styles.apple} />
++        {onRetry ? (
++          <Button title="Try again" onPress={onRetry} />
++        ) : (
++          <View style={busy ? styles.dim : null} pointerEvents={busy ? 'none' : 'auto'}>
++            <AppleSignInButton onPress={onSignIn} style={styles.apple} />
++          </View>
++        )}
+       </View>
+     </View>
+   );
+@@ -80,4 +96,6 @@ const styles = StyleSheet.create({
+   },
+   inviteText: { flex: 1 },
+   error: { marginBottom: space.sm },
++  busy: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: space.xs, marginBottom: space.sm },
++  dim: { opacity: 0.5 },
+ });

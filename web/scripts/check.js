@@ -66,6 +66,13 @@ const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
     const site = JSON.parse(fs.readFileSync(appSite, 'utf8'));
     assert.equal(config.DEFAULT_ORIGIN, site.siteUrl, 'web default origin matches src/config/site.json');
     assert.equal(config.DEFAULT_CONTACT_EMAIL, site.contactEmail, 'web default contact email matches src/config/site.json');
+    assert.equal(config.TESTFLIGHT_JOIN_URL, site.testflightJoinUrl, 'web TestFlight link matches src/config/site.json');
+    // The app already has the App Store listing URL. The website stays on TestFlight until launch,
+    // so a null website link is fine. Once the website uses the App Store link, the two must match.
+    if (config.APP_STORE_URL != null) {
+      assert.equal(config.APP_STORE_URL, site.appStoreUrl, 'web App Store link matches src/config/site.json');
+    }
+    assert.equal(site.appStoreUrl, 'https://apps.apple.com/app/id6829467517', 'app App Store link is the App Store Connect listing');
     const appConfig = fs.readFileSync(path.join(root, '..', 'app.config.ts'), 'utf8');
     assert.ok(appConfig.includes('LEGACY_ASSOCIATED_HOSTS'), 'app.config.ts keeps previous associated hosts');
     assert.ok(appConfig.includes('new URL(siteUrl).host'), 'app.config.ts claims the current site host');

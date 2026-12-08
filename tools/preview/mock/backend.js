@@ -72,7 +72,7 @@ function createBackend(options = {}) {
 
   const rpcDefaults = {
     my_progress: () => (empty ? F.emptyProgress : F.progress),
-    my_league: () => (empty ? { ...F.league, total: [], improvement: [] } : F.league),
+    my_league: () => (empty ? { ...F.league, total: [] } : F.league),
     my_challenges: (args) => (args && args.p_battle ? F.challenges.filter((c) => c.id === args.p_battle) : empty ? [] : F.challenges),
     my_open_challenges: () => (empty ? [] : F.openChallenges),
     challenge_record_periods: () => F.recordPeriods,

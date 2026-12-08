@@ -17,7 +17,6 @@ const board = (rows: LeagueTotalRow[]): LeagueBoard => ({
   weekEnd: '2026-11-30',
   timeZone: 'America/New_York',
   total: rows,
-  improvement: [],
 });
 
 // Frame 18.

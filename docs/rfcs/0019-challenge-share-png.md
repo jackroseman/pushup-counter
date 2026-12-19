@@ -13,9 +13,9 @@ owner: "Jack Roseman"
 
 ## In plain words
 
-From a challenge you are in, you can make a picture of the result or of where things stand right now, then send that picture to someone. You swipe between a few card styles, tap Share, and the iPhone share sheet opens with a PNG. The other person gets an image they can look at in Messages or anywhere else. They do not get a link, and they do not need the app.
+From a challenge you are in, you can make a picture of the result or of where things stand right now, then send that picture to someone. You swipe between a few card styles, tap Share, and the iPhone share sheet opens with a PNG. The other person gets an image they can look at in Messages or anywhere else, and they can open it without Rep Royale.
 
-The numbers on the card are the same numbers the challenge screen already shows. The app draws the card and exports the picture. It does not decide who is winning.
+The numbers on the card are the same numbers the challenge screen already shows. The app draws the card and exports the picture. Who is winning stays a fact the database already decided.
 
 ## Summary
 

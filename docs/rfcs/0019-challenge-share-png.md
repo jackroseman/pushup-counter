@@ -106,8 +106,8 @@ The database already chooses the detail layout: `detailLayout` is `head_to_head`
 
 | Challenge | In progress | Finished |
 | --- | --- | --- |
-| Head-to-head Best set or Most reps | You vs the other person, scores from the same rules as the detail card (`–` and **Not accepted** when they are still invited). Status line from `my_open_challenges` (`statusLabel` and time left). | `resultTitle` (for example **You won** or **Brett won**), `resultSubtitle`, both scores. Crown when `resultCrowned` is true. |
-| Group standings | Kind name, status line, top of the list with ranks from the payload. | `resultTitle`, `resultSubtitle`, ranked list. |
+| Head-to-head Best set or Most reps | You vs the other person, scores from the same rules as the detail card (`–` and **Not accepted** when they are still invited). Status line from `my_open_challenges` (`statusLabel` and time left). | `resultTitle` (for example **You won** or **Brett won**), the same subtitle as the result screen, both scores. Crown when `resultCrowned` is true. |
+| Group standings | Kind name, status line, top of the list with ranks from the payload. | `resultTitle`, the same subtitle as the result screen, ranked list. |
 | Team goal | Team total, and **of N together** when there is a target, with the same progress bar as the detail card. Status line underneath. | `resultTitle` (**Goal reached** or **Missed the goal**), team total, each person's part. |
 | Streak | Kind name, day of the streak from `my_open_challenges` (`streakDay` / `streakLength`), days survived per person. | `resultTitle`, days survived, **Out** where the payload says so. |
 
@@ -144,7 +144,7 @@ The database decides the facts. The phone draws them.
 | Fact | Source today |
 | --- | --- |
 | Status, kind, window, scores, ranks, winner, team total and target, streak days survived | `my_challenges(p_battle)` |
-| Outcome title, subtitle, crown, showcase person, detail layout | `resultTitle`, `resultSubtitle`, `resultCrowned`, `resultShowcaseUserId`, `detailLayout` on that same payload |
+| Outcome title, crown, showcase person, detail layout | `resultTitle`, `resultCrowned`, `resultShowcaseUserId`, `detailLayout` on that same payload. The subtitle is `resultSubtitle` when the server sent one; otherwise the result screen formats the ended date from `finishedAt`. |
 | Who has not accepted | `pendingAcceptance` and participant `status`, same fields as the **Not accepted** pill |
 | In-progress status line, time left, streak day, team progress | `my_open_challenges()`, the row for this challenge |
 | Whether you still need to respond | `needsResponse` |

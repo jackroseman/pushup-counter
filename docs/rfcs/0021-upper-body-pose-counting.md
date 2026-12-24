@@ -1,7 +1,7 @@
 ---
 rfc: 21
 title: "Count push-ups from upper-body pose, with a sound for each rep"
-status: Draft
+status: In review
 author: "Grok Bot"
 created: 2026-12-24
 updated: 2026-12-24
@@ -54,7 +54,8 @@ Today's set flow, read from `src/session/useSession.ts` and `src/screens/Session
 - Remove the spoken counter. Play one short sound for each counted rep.
 - Keep live counting on the phone and the same counted-rep rule on the server, checked by shared CI fixtures.
 - Upload only lightweight normalized pose and rep telemetry. Never upload video or photos.
-- Keep Full / Good / Shallow, the live count rule from RFC 0002, and the outbox from RFC 0013.
+- Keep Full / Good / Shallow on the pose drop ratio, the live depth chart, the live count rule from RFC 0002, and the outbox from RFC 0013.
+- Use the front camera only. Any iPhone on iOS 26 with a camera can start a set.
 
 **Non-goals**
 
@@ -74,14 +75,14 @@ Copy stays plain. Native controls stay native: the system camera permission aler
 2. **Setup.** After Start, the set screen says **Prop your phone up.** About 3 to 4 feet away. Face the screen, or stand at an angle. The lay-flat level goes away. The phone no longer has to lie on the floor.
 3. **Framing and calibration.** The same card used today for the face becomes a camera preview of the upper body. Pills read **Shoulders** and **Wrists**. The title is **Get into the top position.** The line is **Hold still with your arms straight.** The hold-still bar stays. Calibration records the top: shoulder-to-wrist vertical span, elbow angles, and head height.
 4. **Ready.** The 3-2-1 countdown stays. The line becomes **Hold the top position.** **Start over** stays.
-5. **Active set.** The large count, the quality pill, the live depth chart, **End set**, and idle auto-end stay. The chart status is **In frame** while the needed joints are visible. Each counted rep plays the sound and rolls the number. A Shallow rep does not play the counted-rep sound and does not raise the count, same as today's counted-rep rule. The speaker button mutes the sound. Settings **Count out loud** becomes **Rep sound**.
+5. **Active set.** The large count, the quality pill, the live depth chart, **End set**, and idle auto-end stay. The chart plots the normalized shoulder-to-wrist drop. The chart status is **In frame** while the needed joints are visible. Each counted rep plays the sound and rolls the number, including when the silent switch is on. A Shallow rep does not play the counted-rep sound and does not raise the count, same as today's counted-rep rule. The speaker button mutes the sound. Settings **Count out loud** becomes **Rep sound**.
 6. **Missing joints.** If the wrists or shoulders leave the frame, the chart caption says **Can't see your wrists** or **Can't see your shoulders**, with **Step back so your arms are in view.** Counting pauses for new reps until the joints return. Reps already counted stay.
 7. **Dim light.** If pose confidence stays low, framing says **Need more light.** **Turn on a light so the camera can see you.** The set does not start.
 8. **Camera denied.** The existing unavailable screen stays, with camera-permission copy.
-9. **Phone moved.** If the propped phone is picked up or knocked over, the set ends with **Your phone moved.**, same as today. The check uses a change from the pose recorded at setup, not "must stay flat".
+9. **Phone moved.** If the propped phone leaves the tilt recorded at setup, the set ends with **Your phone moved.**
 10. **End of set.** Summary, set details, and upload work as today. Nothing is spoken at the end.
 
-Today has no Start button on a phone without Face ID. After this change, Start depends on a camera and on pose being available, not on TrueDepth.
+Start is available on any iPhone on iOS 26 with a camera. Face ID hardware is not required.
 
 **Asset.** How it works and the setup screen ship a generated studio illustration of the phone propped in front of the person. The live set uses the camera preview. Hand-drawn SVG stick figures are not used.
 
@@ -147,7 +148,7 @@ Proposed summary. What changed from today: the summary layout stays. The spoken 
 
 **Native module.** Replace the ARKit face tracker in `modules/pushup-sensors` with one `AVCaptureSession` and `VNDetectHumanBodyPoseRequest`. For each frame, read nose (head), left and right shoulder, elbow, and wrist. Drop every other joint. Emit normalized points in 0...1 with Vision confidence, plus a timestamp, at the same order of rate the detector uses today (about 30 Hz). Do not emit images. `FaceSession.swift`, `FaceMeshView.swift`, `ARFaceTrackingConfiguration`, `isFaceTrackingSupported`, and the face-distance events go away. The Android stub can stay unused; the shipped app is iPhone.
 
-The camera is the front camera by default, so the person can see the count (question 1). Pose uses a regular camera. TrueDepth is not required.
+The camera is the front camera only. There is no camera switch. The person can see the count and the framing card. Pose uses a regular camera. TrueDepth is not required. Any iPhone on iOS 26 with a camera can count.
 
 **Joints required to count.** A sample is usable when both shoulders and both wrists meet the confidence floor, and the head is present. Elbows are used when their confidence is high enough. If elbows are weak, counting can continue from the shoulder-to-wrist drop alone on a front view. If wrists or shoulders drop out, the sample is a gap, the same way a lost face is a gap today.
 
@@ -158,16 +159,17 @@ The camera is the front camera by default, so the person can see the count (ques
 - Smooth the shoulder-to-wrist vertical span with the same short median window the detector uses today.
 - Depth ratio = (top span − current span) / top span. The span shrinks as the chest goes down, because the shoulders drop toward the wrists.
 - A rep starts when the ratio leaves the top zone, and it completes when the ratio returns to the top zone after reaching the count line. Debounce stays `minRepIntervalMs`.
-- Full / Good / Shallow use the same ratio idea as today, with thresholds stored on a new `detector_configs` row. Starting values stay close to today's 0.90 / 0.70 / 0.40 / 0.25 until Jack tests on a phone. They are config, not a new product rule.
+- Full / Good / Shallow stay, graded from the pose drop ratio, with thresholds stored on a new `detector_configs` row. Starting values stay close to today's 0.90 / 0.70 / 0.40 / 0.25 until Jack tests on a phone. They are config, not a new product rule.
+- The live depth chart stays. It plots the normalized shoulder-to-wrist drop. A missing-joint gap shows as a break in the line.
 - When the camera is at an angle, vertical drop is foreshortened. If both elbows are visible, the rep also needs elbow flexion past a configured angle at the bottom, then a return toward the calibrated top angle. If elbows are not visible, the drop rule stands alone.
 - Head-bob anti-cheat: a drop in head height without a matching shoulder drop and, when elbows are visible, without elbow flexion, does not count. The head may move with the torso. It may not nod a rep by itself.
 - The live count still rises only on a rep that `judgeSet` would count, as decided in RFC 0002.
 
 **Shared CI fixtures.** Check in JSON pose traces: a clean front set, a 45° set, a shallow dip, a head bob with no shoulder drop, wrists leaving the frame, dim-light low confidence, and a bounce faster than the debounce. Jest runs them through the phone judge. `supabase/tests` runs the same fixtures through `submit_set` and `rep_metrics`. A change to one copy without the other fails CI.
 
-**Sound, and removing speech.** Delete `expo-speech` use, `say()`, spoken calibration hints, spoken "Go", spoken lock distance, and spoken "Done. N pushups." Play one short bundled sound when a counted rep lands. Keep `enablePlaybackAudioSession`, and keep the `.playback` category so the sound is heard with the silent switch on, matching today's spoken count (question 4). Duck other audio. Do not use `.spokenAudio` once speech is gone. The session speaker button and the Settings switch mute this sound.
+**Sound, and removing speech.** Delete `expo-speech` use, `say()`, spoken calibration hints, spoken "Go", spoken lock distance, and spoken "Done. N pushups." Play one short bundled sound when a counted rep lands. Keep `enablePlaybackAudioSession`, and keep the `.playback` category so the sound is heard with the silent switch on, matching today's spoken count. Duck other audio. Do not use `.spokenAudio` once speech is gone. The session speaker button and the Settings switch mute this sound.
 
-**Phone-moved check.** Replace the "must stay flat" trip with a trip when gravity leaves the orientation recorded at setup by more than the current trip angle, held for the current trip time. Floor vibration still must not end a set.
+**Phone-moved check.** Auto-end the set when gravity leaves the orientation recorded at setup by more than the current trip angle, held for the current trip time. Floor vibration still must not end a set.
 
 **Copy and permission.** Update How it works, Today, session status strings, `NSCameraUsageDescription`, the privacy page, README, and App Store review notes so they describe the camera and upper-body pose, and still say that photos and video are not uploaded.
 
@@ -217,13 +219,14 @@ Behavioral tests, not coverage for its own sake.
 
 - How it works, setup, framing, Ready, counting, missing wrists, dim light, and Settings show the copy in this RFC.
 - The spoken counter does not run. A counted rep plays the sound unless Rep sound is off.
-- Face ID unsupported no longer hides Start by itself.
+- Start is shown on an iPhone on iOS 26 with a camera, including phones without Face ID.
+- The live depth chart plots the normalized shoulder-to-wrist drop.
 
 **On a phone, after a build Jack has approved**
 
 - Front view and 45° view, small room, 3 to 4 feet.
 - Count by hand against the app and against the server count after upload.
-- Silent switch on: the rep sound still plays, if question 4 is accepted as recommended.
+- Silent switch on: the rep sound still plays.
 
 ## Rollout and migration
 
@@ -231,8 +234,8 @@ Behavioral tests, not coverage for its own sake.
 - This is a native change. The fingerprint changes: ARKit and the face mesh leave, Vision and the capture session arrive, and the camera purpose string changes. It needs a new EAS build. Do not start that build unless Jack has agreed to one.
 - Over-the-air updates cannot ship this to current binaries.
 - Installed Face ID apps keep counting the old way and keep uploading face payloads. The server must keep scoring those sets until they are retired.
-- After the new build is in people's hands, raise `minimum_version` ([RFC 0012](0012-update-prompt.md)) in the same release that stops accepting new face-distance sets, or in the following release once old clients are gone. Raising it earlier would lock people out of counting.
-- [#104](https://github.com/jackroseman/pushup-counter/issues/104) App Store launch: listing copy, screenshots, privacy answers, and review notes currently describe a phone on the floor and TrueDepth. If launch has not been submitted, this counting change should land in the review build (question 8). If launch is already in review, this ships as the next native update, and `minimum_version` waits until that update is available.
+- Raise `minimum_version` ([RFC 0012](0012-update-prompt.md)) only after the pose build is available to install. Raising it earlier would lock people out of counting.
+- [#104](https://github.com/jackroseman/pushup-counter/issues/104) App Store launch includes pose counting in the review build. Listing copy, screenshots, privacy answers, and review notes describe the propped phone, the front camera, and upper-body pose.
 - Privacy policy, support page, and camera purpose string change with the app version that ships pose counting.
 - Past Face ID sets keep their stored grades. They are not re-scored onto the pose scale.
 
@@ -248,37 +251,7 @@ Behavioral tests, not coverage for its own sake.
 
 ## Open questions
 
-1. **Which camera?** The phone is propped facing the person. The front camera lets them see the count. The rear camera is sharper, and the screen then faces away unless the phone is turned around.
-   - Options: a) front camera; b) rear camera; c) a switch on the setup screen
-   - Recommended: a. Seeing the count and the framing card matters more than the sharper rear camera, and a switch is extra setup.
-
-2. **Keep the live depth chart?** Today's counting screen plots face distance. The same card can plot the normalized shoulder-to-wrist drop.
-   - Options: a) keep the chart, plotting drop; b) remove the chart
-   - Recommended: a. The set screen stays familiar, and a missing-joint gap still shows as a break in the line.
-
-3. **How should a propped phone end a set when it moves?** Today the set ends if the phone leaves flat.
-   - Options: a) end the set when gravity leaves the setup orientation; b) never auto-end on motion, only on End set
-   - Recommended: a. Picking the phone up still means the set is over, without requiring the phone to lie flat.
-
-4. **Should the rep sound play with the silent switch on?** Today's spoken count uses the playback audio session, so it is heard in silent mode.
-   - Options: a) play even in silent mode; b) respect the silent switch
-   - Recommended: a. The phone is a few feet away, and the sound is how you know a rep counted.
-
-5. **Should iPhones without Face ID be able to count?** Pose does not need TrueDepth. Today those phones cannot start a set.
-   - Options: a) any iPhone on iOS 26 with a camera; b) keep the Face ID device requirement
-   - Recommended: a. The new tracker does not use Face ID hardware.
-
-6. **Keep Full / Good / Shallow on the new drop scale?** Challenges and set details already use those grades.
-   - Options: a) keep the three grades on the pose depth ratio; b) count only, and drop the grades
-   - Recommended: a. The rest of the app already reads those grades.
-
-7. **When should `minimum_version` rise?** Old apps still count with Face ID.
-   - Options: a) raise it only after the pose build is available to install; b) raise it in the same release that first ships pose counting
-   - Recommended: a. People on the old build can still count until they can install the new one.
-
-8. **How does this sit with App Store launch (#104)?** Launch copy currently describes the floor phone and TrueDepth.
-   - Options: a) if launch is not yet submitted, put pose counting in the review build; b) launch with Face ID counting, then ship pose as the next update
-   - Recommended: a, if #104 has not been submitted. Launching a counter that misses reps at the bottom is the bug in #208. If launch is already in review, use b.
+None. Jack answered all eight questions on 2026-12-24. See the decision log.
 
 ## Decision log
 
@@ -289,3 +262,12 @@ Behavioral tests, not coverage for its own sake.
 | 2026-12-24 | Remove the spoken voice counter. Play an audible sound for each counted rep. | Jack |
 | 2026-12-24 | Live counting stays duplicated on phone and server, kept honest with shared CI fixtures. Upload normalized pose and rep telemetry only, never video. | Jack |
 | 2026-12-24 | Mockups use a studio setup illustration and a camera still. Stick-figure drawings are out. The shipped How it works and setup screens use a generated studio asset. | Jack |
+| 2026-12-24 | Question 1: front camera only. No camera switch. | Jack |
+| 2026-12-24 | Question 2: keep the live depth chart, plotting the normalized shoulder-to-wrist drop. | Jack |
+| 2026-12-24 | Question 3: auto-end the set if the propped phone leaves its setup tilt. | Jack |
+| 2026-12-24 | Question 4: play the rep sound even when the silent switch is on. | Jack |
+| 2026-12-24 | Question 5: any iPhone on iOS 26 with a camera can count. Drop the Face ID device requirement. | Jack |
+| 2026-12-24 | Question 6: keep Full / Good / Shallow on the pose drop ratio. | Jack |
+| 2026-12-24 | Question 7: raise `minimum_version` only after the pose build is available to install. | Jack |
+| 2026-12-24 | Question 8: include pose counting in the App Store review build for #104. | Jack |
+| 2026-12-24 | Status: In review. All eight open questions are answered. | Jack |

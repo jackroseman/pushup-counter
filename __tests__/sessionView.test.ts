@@ -1,4 +1,4 @@
-import { clockText, countdownProgress, countingTitle, framingView, missingJointStatus, nextSetNumber, toBeatLine, TOP_POSITION_LINE } from '../src/session/sessionView';
+import { clockText, countdownProgress, countingTitle, framingView, missingJointStatus, nextSetNumber, setElapsedMs, toBeatLine, TOP_POSITION_LINE } from '../src/session/sessionView';
 import type { Battle } from '../src/battles/model';
 import type { GuideSnapshot } from '../src/core';
 
@@ -18,6 +18,14 @@ describe('sessionView', () => {
     expect(countingTitle({ setNumber: null, elapsedMs: 5_000 })).toBe('0:05');
     expect(countingTitle({ setNumber: 2, elapsedMs: 5_000, isBattle: true, battleClock: '0:55' })).toBe('Challenge · 0:55');
     expect(countingTitle({ setNumber: 2, elapsedMs: 5_000, isBattle: true, battleClock: '' })).toBe('Challenge · 0:05');
+  });
+
+  it('starts the set clock at go, not from leftover setup time', () => {
+    const goAt = 1_000_000;
+    expect(setElapsedMs(null, goAt + 6_000)).toBe(0);
+    expect(setElapsedMs(goAt, goAt)).toBe(0);
+    expect(countingTitle({ setNumber: 1, elapsedMs: setElapsedMs(goAt, goAt) })).toBe('Set 1 · 0:00');
+    expect(countingTitle({ setNumber: 1, elapsedMs: setElapsedMs(goAt, goAt + 6_000) })).toBe('Set 1 · 0:06');
   });
 
   it("numbers today's sets in the phone's zone", () => {

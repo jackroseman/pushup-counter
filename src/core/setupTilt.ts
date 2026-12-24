@@ -6,6 +6,15 @@
 
 import { DEFAULT_TILT_OPTIONS, type GravitySample, type TiltOptions } from './tilt';
 
+/**
+ * Setup uses the same phone-moved trip as the set. The ready hold is longer so a brief
+ * pause while the phone is still in hand does not open the camera.
+ */
+export const SETUP_TILT_OPTIONS: TiltOptions = {
+  ...DEFAULT_TILT_OPTIONS,
+  readyHoldMs: 2000,
+};
+
 const DEG = 180 / Math.PI;
 
 export interface SetupTiltSnapshot {
@@ -35,7 +44,7 @@ export class SetupTiltMonitor {
   private tiltedSince: number | null = null;
   private snap: SetupTiltSnapshot = SetupTiltMonitor.empty();
 
-  constructor(private readonly o: TiltOptions = DEFAULT_TILT_OPTIONS) {}
+  constructor(private readonly o: TiltOptions = SETUP_TILT_OPTIONS) {}
 
   private static empty(): SetupTiltSnapshot {
     return { readyProgress: 0, ready: false, tripped: false, deltaDeg: null };

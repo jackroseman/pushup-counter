@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Image, StyleSheet, View } from 'react-native';
 import { LiveDistanceChart } from '../components/charts';
-import { FaceCentering } from '../session/FaceCentering';
-import { countdownProgress, countingTitle, missingJointStatus, toBeatLine } from '../session/sessionView';
+import { FaceCenteringCopy, FaceCenteringOverlay } from '../session/FaceCentering';
+import { countdownProgress, countingTitle, missingJointStatus, setElapsedMs, toBeatLine } from '../session/sessionView';
 import { DEFAULT_APP_SETTINGS } from '../backend/appSettings';
 import { BattleSessionOptions, COUNTDOWN_SECONDS, LIVE_WINDOW_MS, setSoundOn, useSession } from '../session/useSession';
 import { type IdleRule } from '../session/idleEnd';
@@ -71,7 +71,7 @@ export function SessionScreen({
 }) {
   const { state, finish, live, recalibrate } = useSession(settings, battle, idle);
   const [sound, setSound] = useState(true);
-  const [elapsedMs, setElapsedMs] = useState(0);
+  const [nowMs, setNowMs] = useState(0);
   const lastQuality = state.lastQuality;
   const done = useRef(false);
   const end = useCallback(async () => {
@@ -87,10 +87,10 @@ export function SessionScreen({
   const active = state.phase === 'active';
   useEffect(() => {
     if (!active) return;
-    const t0 = Date.now();
-    const id = setInterval(() => setElapsedMs(Date.now() - t0), 250);
+    const id = setInterval(() => setNowMs(Date.now()), 250);
     return () => clearInterval(id);
-  }, [active]);
+  }, [active, state.goAt]);
+  const elapsedMs = active ? setElapsedMs(state.goAt, nowMs) : 0;
 
   const infoButton = onHowItWorks ? <IconButton icon="info" onPress={onHowItWorks} accessibilityLabel="How it works" /> : undefined;
 
@@ -143,38 +143,40 @@ export function SessionScreen({
     );
   }
 
-  if (state.phase === 'calibrating') {
-    return (
-      <View style={styles.container}>
-        <SetBar title="Get set" onClose={onCancel} right={infoButton} />
-        <View style={styles.faceWrap}>
-          <FaceCentering guide={state.guide} />
-        </View>
-      </View>
-    );
-  }
-
-  if (state.phase === 'locked') {
+  if (state.phase === 'calibrating' || state.phase === 'locked') {
+    const locked = state.phase === 'locked';
     const n = state.countdown ?? COUNTDOWN_SECONDS;
     return (
       <View style={styles.container}>
-        <SetBar title="Get set" onClose={onCancel} />
-        <View style={styles.readyStage}>
-          <PosePreviewView style={StyleSheet.absoluteFill} />
-          <View style={styles.readyShade} />
-          <View style={styles.readyRing}>
-            <Countdown value={n} progress={countdownProgress(n, COUNTDOWN_SECONDS)} total={COUNTDOWN_SECONDS} />
+        <SetBar title="Get set" onClose={onCancel} right={locked ? undefined : infoButton} />
+        <View style={styles.faceWrap}>
+          <View style={[styles.faceCard, locked ? styles.readyCard : null]}>
+            <PosePreviewView style={StyleSheet.absoluteFill} />
+            {locked ? (
+              <>
+                <View style={styles.readyShade} />
+                <View style={styles.readyRing}>
+                  <Countdown value={n} progress={countdownProgress(n, COUNTDOWN_SECONDS)} total={COUNTDOWN_SECONDS} />
+                </View>
+              </>
+            ) : (
+              <FaceCenteringOverlay guide={state.guide} />
+            )}
           </View>
+          {locked ? (
+            <View style={styles.readyWrap}>
+              <Text variant="title2" align="center" style={styles.readyTitle}>
+                Ready
+              </Text>
+              <Text variant="subhead" align="center" style={styles.sub}>
+                Hold the top position.
+              </Text>
+            </View>
+          ) : (
+            <FaceCenteringCopy guide={state.guide} />
+          )}
         </View>
-        <View style={styles.readyWrap}>
-          <Text variant="title2" align="center" style={styles.readyTitle}>
-            Ready
-          </Text>
-          <Text variant="subhead" align="center" style={styles.sub}>
-            Hold the top position.
-          </Text>
-        </View>
-        <Button title="Start over" kind="plain" onPress={recalibrate} />
+        {locked ? <Button title="Start over" kind="plain" onPress={recalibrate} /> : null}
       </View>
     );
   }
@@ -276,7 +278,15 @@ const styles = StyleSheet.create({
   setupArt: { width: '100%', height: 220, borderRadius: radius.card, backgroundColor: color.surface },
   setupTitle: { marginTop: space.xl + space.sm },
   faceWrap: { flex: 1, paddingTop: space.loose },
-  readyStage: { height: 280, borderRadius: radius.card, overflow: 'hidden', marginTop: space.loose, backgroundColor: color.faceBg },
+  faceCard: {
+    height: 380,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: color.separator,
+    backgroundColor: color.faceBg,
+    overflow: 'hidden',
+  },
+  readyCard: { height: 280, borderWidth: 0 },
   readyShade: { ...StyleSheet.absoluteFill, backgroundColor: color.fill.scrim },
   readyRing: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   readyWrap: { flex: 1, alignItems: 'center', paddingTop: space.lg },

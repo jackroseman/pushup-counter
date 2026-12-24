@@ -8,6 +8,12 @@ export function clockText(ms: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
+/** Counting header elapsed time from the set's go timestamp. */
+export function setElapsedMs(goAt: number | null, now: number): number {
+  if (goAt == null || !Number.isFinite(goAt) || !Number.isFinite(now)) return 0;
+  return Math.max(0, now - goAt);
+}
+
 export function countingTitle({
   setNumber,
   elapsedMs,

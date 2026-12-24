@@ -28,6 +28,8 @@ export type GuidanceHint =
   | 'missing-shoulders'
   | 'missing-wrists'
   | 'straighten-arms'
+  | 'too-close'
+  | 'too-far'
   | null;
 
 export interface PoseGuidance {
@@ -48,6 +50,8 @@ export const HINT_MESSAGES: Record<Exclude<GuidanceHint, null>, string> = {
   'missing-shoulders': "Can't see your shoulders. Step back so your arms are in view.",
   'missing-wrists': "Can't see your wrists. Step back so your arms are in view.",
   'straighten-arms': 'Hold still with your arms straight.',
+  'too-close': 'Step back so your arms are in view.',
+  'too-far': 'Move closer so your arms are in view.',
 };
 
 const DIM_CONFIDENCE = 0.18;
@@ -247,7 +251,7 @@ export class CalibrationGuide {
   add(s: PoseSample): GuideSnapshot {
     if (this.result) return this.snapshot(1, false);
     this.lastJoints = s;
-    const pose = evaluatePose(s);
+    const pose = this.withDistance(evaluatePose(s));
     this.lastPose = pose;
     const tracked = poseUsable(s) && pose.span !== null;
     const u = this.hold.add(s.t, pose.span ?? 0, pose.ok, tracked);
@@ -271,6 +275,18 @@ export class CalibrationGuide {
       return this.snapshot(0, false);
     }
     return this.snapshot(u.progress, u.holding);
+  }
+
+  /** Hold only while the top span is inside the calibration range, so a close-up cannot fill and then reject. */
+  private withDistance(pose: PoseGuidance): PoseGuidance {
+    if (!pose.ok || pose.span === null) return pose;
+    if (pose.span > this.calibration.maxDistance) {
+      return { ...pose, ok: false, hint: 'too-close', message: HINT_MESSAGES['too-close'] };
+    }
+    if (pose.span < this.calibration.minDistance) {
+      return { ...pose, ok: false, hint: 'too-far', message: HINT_MESSAGES['too-far'] };
+    }
+    return pose;
   }
 
   private snapshot(progress: number, holding: boolean): GuideSnapshot {

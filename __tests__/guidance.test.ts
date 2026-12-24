@@ -49,6 +49,21 @@ describe('HoldTracker', () => {
   });
 });
 
+function closePose(t: number) {
+  const s = poseAt(t);
+  const joint = (x: number, y: number) => ({ x, y, confidence: 0.95 });
+  return {
+    ...s,
+    nose: joint(0.5, 0.98),
+    leftShoulder: joint(0.38, 0.94),
+    rightShoulder: joint(0.62, 0.94),
+    leftElbow: joint(0.36, 0.5),
+    rightElbow: joint(0.64, 0.5),
+    leftWrist: joint(0.34, 0.04),
+    rightWrist: joint(0.66, 0.04),
+  };
+}
+
 describe('CalibrationGuide', () => {
   it('locks after a steady top hold', () => {
     const g = new CalibrationGuide();
@@ -56,5 +71,16 @@ describe('CalibrationGuide', () => {
     for (let t = 33; t <= 2100; t += 33) snap = g.add(poseAt(t));
     expect(snap.result?.ok).toBe(true);
     expect(g.locked).toBe(true);
+  });
+
+  it('does not fill the hold when the camera is too close to calibrate', () => {
+    const g = new CalibrationGuide();
+    let snap = g.add(closePose(0));
+    for (let t = 33; t <= 2100; t += 33) snap = g.add(closePose(t));
+    expect(snap.pose.ok).toBe(false);
+    expect(snap.pose.hint).toBe('too-close');
+    expect(snap.progress).toBe(0);
+    expect(snap.result).toBeNull();
+    expect(g.locked).toBe(false);
   });
 });

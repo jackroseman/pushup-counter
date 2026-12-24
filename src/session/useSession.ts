@@ -14,6 +14,7 @@ import {
   RepNumber,
   RepQuality,
   GRAVITY_HZ,
+  SETUP_TILT_OPTIONS,
   SetupTiltMonitor,
   SetupTiltSnapshot,
   TraceRecorder,
@@ -61,6 +62,7 @@ export interface SessionState {
   tiltCheck: boolean;
   setup: SetupTiltSnapshot | null;
   endedByTilt: boolean;
+  goAt: number | null;
 }
 
 export interface BattleSessionOptions extends BattleRules {
@@ -142,7 +144,7 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions, id
   const cancelled = useRef(false);
   const active = useRef(false);
   const live = useRef<LiveData>({ samples: [], reps: [], top: null });
-  const tilt = useRef(new SetupTiltMonitor());
+  const tilt = useRef(new SetupTiltMonitor(SETUP_TILT_OPTIONS));
   const motionOn = useRef(false);
   const lastLevelPush = useRef(0);
   const phaseRef = useRef<SessionPhase>('starting');
@@ -165,6 +167,7 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions, id
     tiltCheck: false,
     setup: null,
     endedByTilt: false,
+    goAt: null,
   });
   const patch = useCallback((p: Partial<SessionState>) => setState((s) => ({ ...s, ...p })), []);
 
@@ -213,7 +216,7 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions, id
     lastCount.current = 0;
     active.current = true;
     phaseRef.current = 'active';
-    patch({ phase: 'active', countdown: null, idleCountdown: null, guide: null, status: 'Go!' });
+    patch({ phase: 'active', countdown: null, idleCountdown: null, guide: null, status: 'Go!', goAt: startedAt.current });
   }, [patch]);
 
   const onLocked = useCallback(
@@ -272,6 +275,7 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions, id
       guide: null,
       setup: tilt.current.snapshot,
       status: PROP_PHONE_MESSAGE,
+      goAt: null,
     });
   }, [patch]);
 
@@ -289,6 +293,7 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions, id
       setup: null,
       guide: guide.current.add({ t: Date.now() }),
       status: 'Get into the top position',
+      goAt: null,
     });
   }, [patch]);
 

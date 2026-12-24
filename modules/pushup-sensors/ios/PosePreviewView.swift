@@ -5,26 +5,19 @@ import UIKit
 /// Live front-camera preview with a pose skeleton overlay. Display only: counting uses the
 /// joint samples, and no image leaves the phone.
 final class PosePreviewView: ExpoView {
-  private let preview = AVCaptureVideoPreviewLayer()
+  private let previewHost = PreviewHost()
   private let overlay = PoseOverlayLayer()
   private let confidenceFloor: CGFloat = 0.3
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
     backgroundColor = UIColor(red: 10 / 255, green: 10 / 255, blue: 12 / 255, alpha: 1)
-    preview.videoGravity = .resizeAspectFill
-    preview.session = PoseSessionHub.shared.session
-    if let connection = preview.connection {
-      if connection.isVideoOrientationSupported {
-        connection.videoOrientation = .portrait
-      }
-      if connection.isVideoMirroringSupported {
-        connection.automaticallyAdjustsVideoMirroring = false
-        connection.isVideoMirrored = true
-      }
-    }
-    layer.addSublayer(preview)
+    clipsToBounds = true
+    previewHost.isUserInteractionEnabled = false
+    previewHost.previewLayer.videoGravity = .resizeAspectFill
+    addSubview(previewHost)
     layer.addSublayer(overlay)
+    attachPreview()
     PoseSessionHub.shared.onJoints = { [weak self] sample in
       self?.overlay.sample = sample
       self?.overlay.setNeedsDisplay()
@@ -33,11 +26,45 @@ final class PosePreviewView: ExpoView {
 
   override func layoutSubviews() {
     super.layoutSubviews()
-    preview.frame = bounds
+    previewHost.frame = bounds
     overlay.frame = bounds
-    overlay.preview = preview
+    overlay.preview = previewHost.previewLayer
     overlay.confidenceFloor = confidenceFloor
+    attachPreview()
   }
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    attachPreview()
+  }
+
+  /// Keep the preview layer tied to the shared session after layout, window, or banner changes.
+  private func attachPreview() {
+    let preview = previewHost.previewLayer
+    let session = PoseSessionHub.shared.session
+    if preview.session !== session {
+      preview.session = session
+    }
+    configure(connection: preview.connection)
+  }
+
+  private func configure(connection: AVCaptureConnection?) {
+    guard let connection else { return }
+    if connection.isVideoRotationAngleSupported(90) {
+      connection.videoRotationAngle = 90
+    }
+    if connection.isVideoMirroringSupported {
+      connection.automaticallyAdjustsVideoMirroring = false
+      connection.isVideoMirrored = true
+    }
+  }
+}
+
+/// Preview must be the view's backing layer. A sublayer can go black after a layout pass
+/// while Vision keeps receiving frames from the same capture session.
+private final class PreviewHost: UIView {
+  override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
+  var previewLayer: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
 }
 
 private final class PoseOverlayLayer: CALayer {

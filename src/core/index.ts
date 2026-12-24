@@ -7,4 +7,6 @@ export * from './trace';
 export * from './analysis';
 export * from './guidance';
 export * from './tilt';
+export * from './setupTilt';
+export * from './pose';
 export * from './counting';

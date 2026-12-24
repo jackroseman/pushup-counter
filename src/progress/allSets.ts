@@ -3,7 +3,21 @@ import { setCount, type ServerCounts } from './counted';
 import { addCalendarDays, addMonths, calendarDaysBetween, localDate, monthStart, weekStart, weekdayName } from './calendar';
 import { formatClockTime, formatFriendlyDay, formatShortDate } from './format';
 
-type SetRow = Pick<SessionRecord, 'id' | 'startedAt' | 'endedAt' | 'reps' | 'calibratedTopDistance' | 'version' | 'trace' | 'challengeId' | 'battleId'>;
+type SetRow = Pick<
+  SessionRecord,
+  | 'id'
+  | 'startedAt'
+  | 'endedAt'
+  | 'reps'
+  | 'calibratedTopDistance'
+  | 'calibratedTopSpan'
+  | 'calibratedElbowAngle'
+  | 'tracker'
+  | 'version'
+  | 'trace'
+  | 'challengeId'
+  | 'battleId'
+>;
 
 const repsOf = (r: SetRow, server?: ServerCounts | null) => setCount(r, server);
 

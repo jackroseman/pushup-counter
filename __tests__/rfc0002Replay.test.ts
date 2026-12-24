@@ -1,6 +1,7 @@
 import bottoms from './fixtures/rfc0002-rep-bottoms.json';
 import traces from './fixtures/rfc0002-traces.json';
-import { DEFAULT_CONFIG, Rep, RepDetector, RepQuality, depthRatio, qualityForRatio } from '../src/core';
+import { FACE_V4_CONFIG, Rep, RepQuality, depthRatio, qualityForRatio } from '../src/core';
+import { FaceRepDetector } from './helpers/faceRepDetector';
 
 // RFC 0002: scoring on the face anchor (shared 7.0 in bottom, Full 0.90 / Good 0.70 / count 0.40 /
 // top zone 0.25) and counting through tracking gaps, checked against stored staging data.
@@ -16,17 +17,17 @@ function mix(sets: { top: number; bottoms: number[] }[], cfg: { floorDistance: n
 
 describe('RFC 0002 scoring on recorded rep bottoms', () => {
   it('uses the shared anchor bottom and the new thresholds', () => {
-    expect(DEFAULT_CONFIG).toMatchObject({ floorDistance: 0.178, fullRatio: 0.9, goodRatio: 0.7, minCountRatio: 0.4, topZoneRatio: 0.25 });
+    expect(FACE_V4_CONFIG).toMatchObject({ floorDistance: 0.178, fullRatio: 0.9, goodRatio: 0.7, minCountRatio: 0.4, topZoneRatio: 0.25 });
   });
 
   it('grades the 845 staging reps 406 Full / 375 Good / 64 Shallow (previously 360 / 453 / 32)', () => {
     expect(bottoms.staging.reduce((n, s) => n + s.bottoms.length, 0)).toBe(845);
     expect(mix(bottoms.staging, PREVIOUS)).toEqual({ full: 360, good: 453, shallow: 32 });
-    expect(mix(bottoms.staging, DEFAULT_CONFIG)).toEqual({ full: 406, good: 375, shallow: 64 });
+    expect(mix(bottoms.staging, FACE_V4_CONFIG)).toEqual({ full: 406, good: 375, shallow: 64 });
   });
 
   it('matches the per-tester mix in the RFC', () => {
-    const by = (t: string) => mix(bottoms.staging.filter((s) => s.tester === t), DEFAULT_CONFIG);
+    const by = (t: string) => mix(bottoms.staging.filter((s) => s.tester === t), FACE_V4_CONFIG);
     expect(by('T1')).toEqual({ full: 34, good: 101, shallow: 15 });
     expect(by('T2')).toEqual({ full: 8, good: 2, shallow: 0 });
     expect(by('T3')).toEqual({ full: 75, good: 98, shallow: 29 });
@@ -36,7 +37,7 @@ describe('RFC 0002 scoring on recorded rep bottoms', () => {
   });
 
   it('keeps the production case studies: 11-rep set 5 Full / 6 Good, 25-rep set 15 Full / 10 Good', () => {
-    const study = (name: string) => mix(bottoms.caseStudies.filter((s) => s.name === name), DEFAULT_CONFIG);
+    const study = (name: string) => mix(bottoms.caseStudies.filter((s) => s.name === name), FACE_V4_CONFIG);
     expect(study('T7-11rep')).toEqual({ full: 5, good: 6, shallow: 0 });
     expect(study('T8-25rep')).toEqual({ full: 15, good: 10, shallow: 0 });
     expect(study('T8-5rep')).toEqual({ full: 3, good: 1, shallow: 1 });
@@ -48,7 +49,7 @@ describe('RFC 0002 scoring on recorded rep bottoms', () => {
  * start of a gap, then nothing until the face is back. An approximation of the live ~30 Hz stream.
  */
 function replay(set: { top: number; t: number[]; d: (number | null)[] }): Rep[] {
-  const det = new RepDetector({}, { topDistance: set.top });
+  const det = new FaceRepDetector({}, { topDistance: set.top });
   let prev: { t: number; d: number | null } | null = null;
   set.t.forEach((t, i) => {
     const d = set.d[i];

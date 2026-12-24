@@ -1,8 +1,8 @@
 Pod::Spec.new do |s|
   s.name           = 'PushupSensors'
   s.version        = '0.1.0'
-  s.summary        = 'Proximity sensor + TrueDepth (ARKit) face distance + live face mesh view + Core Motion gravity for PushupCounter'
-  s.description    = 'Local Expo module exposing UIDevice proximity events and ARFaceTrackingConfiguration face-to-camera distance.'
+  s.summary        = 'Front-camera Vision upper-body pose + preview overlay + Core Motion gravity for Rep Royale'
+  s.description    = 'Local Expo module exposing AVCaptureSession pose tracking, a live pose overlay, and gravity.'
   s.author         = ''
   s.homepage       = 'https://docs.expo.dev/modules/'
   s.platforms      = {
@@ -13,9 +13,9 @@ Pod::Spec.new do |s|
   s.static_framework = true
 
   s.dependency 'ExpoModulesCore'
-  s.frameworks = 'ARKit', 'AVFoundation', 'CoreMotion', 'UIKit', 'SceneKit'
+  s.frameworks = 'AVFoundation', 'CoreMotion', 'UIKit', 'Vision'
+  s.resources = ['rep.wav']
 
-  # Swift/Objective-C compatibility
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
   }

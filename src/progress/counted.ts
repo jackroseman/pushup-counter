@@ -5,7 +5,20 @@
 import { countOf, judgeRecord, type RepVerdict } from '../core';
 import type { SessionRecord } from '../storage/history';
 
-type JudgedRecord = Pick<SessionRecord, 'startedAt' | 'endedAt' | 'reps' | 'calibratedTopDistance' | 'version' | 'trace' | 'challengeId' | 'battleId'>;
+type JudgedRecord = Pick<
+  SessionRecord,
+  | 'startedAt'
+  | 'endedAt'
+  | 'reps'
+  | 'calibratedTopDistance'
+  | 'calibratedTopSpan'
+  | 'calibratedElbowAngle'
+  | 'tracker'
+  | 'version'
+  | 'trace'
+  | 'challengeId'
+  | 'battleId'
+>;
 
 export type ServerCounts = ReadonlyMap<string, number>;
 

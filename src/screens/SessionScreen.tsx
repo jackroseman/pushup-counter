@@ -1,16 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Alert, Image, StyleSheet, View } from 'react-native';
 import { LiveDistanceChart } from '../components/charts';
-import { LevelView } from '../components/level';
 import { FaceCentering } from '../session/FaceCentering';
-import { countdownProgress, countingTitle, toBeatLine } from '../session/sessionView';
+import { countdownProgress, countingTitle, missingJointStatus, toBeatLine } from '../session/sessionView';
 import { DEFAULT_APP_SETTINGS } from '../backend/appSettings';
-import { BattleSessionOptions, COUNTDOWN_SECONDS, LIVE_WINDOW_MS, setVoiceOn, useSession } from '../session/useSession';
+import { BattleSessionOptions, COUNTDOWN_SECONDS, LIVE_WINDOW_MS, setSoundOn, useSession } from '../session/useSession';
 import { type IdleRule } from '../session/idleEnd';
 import { rememberedBattle } from '../battles/battleCache';
 import { SessionRecord } from '../storage/history';
 import { Settings } from '../storage/settings';
-import { Button, Card, Countdown, IconButton, PendingNamesRow, QualityPill, RollingNumber, Text, color, gutter, heroLineHeight, heroTrim, type, hit, space } from '../ui';
+import { PosePreviewView } from '../../modules/pushup-sensors';
+import { Button, Card, Countdown, IconButton, PendingNamesRow, QualityPill, RollingNumber, Text, color, gutter, heroLineHeight, heroTrim, type, hit, space, radius } from '../ui';
 
 function SetBar({
   title,
@@ -69,8 +69,8 @@ export function SessionScreen({
   onHowItWorks?: () => void;
   idle?: IdleRule;
 }) {
-  const { state, finish, live, recalibrate, faceViewShown } = useSession(settings, battle, idle);
-  const [voice, setVoice] = useState(true);
+  const { state, finish, live, recalibrate } = useSession(settings, battle, idle);
+  const [sound, setSound] = useState(true);
   const [elapsedMs, setElapsedMs] = useState(0);
   const lastQuality = state.lastQuality;
   const done = useRef(false);
@@ -94,12 +94,11 @@ export function SessionScreen({
 
   const infoButton = onHowItWorks ? <IconButton icon="info" onPress={onHowItWorks} accessibilityLabel="How it works" /> : undefined;
 
-  const toggleVoice = () => {
-    setVoiceOn(!voice);
-    setVoice(!voice);
+  const toggleSound = () => {
+    setSoundOn(!sound);
+    setSound(!sound);
   };
 
-  /** Closing mid-set throws the set away, so ask once there are reps. */
   const close = () => {
     if (state.detected === 0) return onCancel();
     Alert.alert('Discard this set?', "These reps won't be saved.", [
@@ -130,8 +129,14 @@ export function SessionScreen({
       <View style={styles.container}>
         <SetBar title="Get set" onClose={onCancel} right={infoButton} />
         {state.phase === 'placing' ? (
-          <View style={styles.levelWrap}>
-            <LevelView level={state.level} />
+          <View style={styles.setupWrap}>
+            <Image source={require('../../assets/setup-illustration.jpg')} style={styles.setupArt} resizeMode="cover" accessibilityIgnoresInvertColors />
+            <Text variant="title2" align="center" style={styles.setupTitle}>
+              Prop your phone up
+            </Text>
+            <Text variant="subhead" align="center" style={styles.sub}>
+              About 3 to 4 feet away. Face the screen, or stand at an angle.
+            </Text>
           </View>
         ) : null}
       </View>
@@ -143,7 +148,7 @@ export function SessionScreen({
       <View style={styles.container}>
         <SetBar title="Get set" onClose={onCancel} right={infoButton} />
         <View style={styles.faceWrap}>
-          <FaceCentering guide={state.guide} flatCheck={state.flatCheck} onFaceViewShown={faceViewShown} />
+          <FaceCentering guide={state.guide} />
         </View>
       </View>
     );
@@ -154,13 +159,19 @@ export function SessionScreen({
     return (
       <View style={styles.container}>
         <SetBar title="Get set" onClose={onCancel} />
+        <View style={styles.readyStage}>
+          <PosePreviewView style={StyleSheet.absoluteFill} />
+          <View style={styles.readyShade} />
+          <View style={styles.readyRing}>
+            <Countdown value={n} progress={countdownProgress(n, COUNTDOWN_SECONDS)} total={COUNTDOWN_SECONDS} />
+          </View>
+        </View>
         <View style={styles.readyWrap}>
-          <Countdown value={n} progress={countdownProgress(n, COUNTDOWN_SECONDS)} total={COUNTDOWN_SECONDS} />
           <Text variant="title2" align="center" style={styles.readyTitle}>
             Ready
           </Text>
           <Text variant="subhead" align="center" style={styles.sub}>
-            Keep looking down at your phone.
+            Hold the top position.
           </Text>
         </View>
         <Button title="Start over" kind="plain" onPress={recalibrate} />
@@ -168,7 +179,6 @@ export function SessionScreen({
     );
   }
 
-  // Counting (frame 9).
   const toBeat = battle ? toBeatLine(rememberedBattle(battle.battleId), state.count) : null;
   const title = countingTitle({
     setNumber,
@@ -176,6 +186,7 @@ export function SessionScreen({
     battleClock: state.battleClock,
     isBattle: !!battle,
   });
+  const missing = missingJointStatus(state.missing);
   return (
     <View style={styles.container}>
       <SetBar
@@ -183,7 +194,7 @@ export function SessionScreen({
         onClose={close}
         opponentLine={battle?.opponentLine}
         pendingAcceptance={battle?.pendingAcceptance}
-        right={<IconButton icon="speaker" onPress={toggleVoice} accessibilityLabel={voice ? 'Mute voice' : 'Unmute voice'} style={!voice && styles.muted} />}
+        right={<IconButton icon="speaker" onPress={toggleSound} accessibilityLabel={sound ? 'Mute rep sound' : 'Unmute rep sound'} style={!sound && styles.muted} />}
       />
       <View style={styles.center}>
         {state.idleCountdown != null ? (
@@ -231,10 +242,15 @@ export function SessionScreen({
               <Text variant="footnote" weight="500">
                 Live depth
               </Text>
-              <Text variant="caption" tone={state.faceVisible ? 'signal' : 'secondary'}>
-                {state.faceVisible ? 'Face centered' : "Can't see your face"}
+              <Text variant="caption" tone={state.poseVisible ? 'signal' : 'secondary'}>
+                {state.poseVisible ? 'In frame' : missing ?? "Can't see your upper body"}
               </Text>
             </View>
+            {!state.poseVisible && missing ? (
+              <Text variant="caption" tone="secondary" style={styles.chartHint}>
+                Step back so your arms are in view.
+              </Text>
+            ) : null}
             <View style={styles.chart}>
               <LiveDistanceChart source={live} windowMs={LIVE_WINDOW_MS} fps={12} />
             </View>
@@ -256,11 +272,15 @@ const styles = StyleSheet.create({
   barSpacer: { width: 36 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   sub: { marginTop: space.xs, fontSize: type.body.fontSize, lineHeight: type.bodyTall.lineHeight, maxWidth: 300 },
-  levelWrap: { flex: 1, paddingTop: space[90] },
+  setupWrap: { flex: 1, paddingTop: space.block + space.xl, alignItems: 'center' },
+  setupArt: { width: '100%', height: 220, borderRadius: radius.card, backgroundColor: color.surface },
+  setupTitle: { marginTop: space.xl + space.sm },
   faceWrap: { flex: 1, paddingTop: space.loose },
-  readyWrap: { flex: 1, alignItems: 'center', paddingTop: space[120] },
+  readyStage: { height: 280, borderRadius: radius.card, overflow: 'hidden', marginTop: space.loose, backgroundColor: color.faceBg },
+  readyShade: { ...StyleSheet.absoluteFill, backgroundColor: color.fill.scrim },
+  readyRing: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  readyWrap: { flex: 1, alignItems: 'center', paddingTop: space.lg },
   readyTitle: { marginTop: hit },
-  // Full line height (a smaller lineHeight clips the top of the digits on iOS), tight box via margins.
   count: {
     ...type.counter,
     color: color.label,
@@ -270,6 +290,7 @@ const styles = StyleSheet.create({
   meta: { flexDirection: 'row', alignItems: 'center', gap: space.compact, marginTop: space.compact },
   chartCard: { alignSelf: 'stretch', marginTop: space.mid, paddingTop: space.inset, paddingBottom: space.inset },
   chartHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  chartHint: { marginTop: space.xs },
   chart: { marginTop: space.xs },
   muted: { opacity: 0.4 },
   idleTitle: { marginBottom: space.md },

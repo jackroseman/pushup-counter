@@ -1,19 +1,18 @@
-import React, { useRef } from 'react';
+import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { FaceMeshView } from '../../modules/pushup-sensors';
+import { PosePreviewView } from '../../modules/pushup-sensors';
 import type { GuideSnapshot } from '../core';
-import { faceMeshVariantSupported } from '../sensors';
 import { Pill, ProgressBar, Text, color, radius, type, space } from '../ui';
-import { faceCenteringView } from './sessionView';
+import { framingView } from './sessionView';
 
 function Brackets({ ok }: { ok: boolean }) {
   const stroke = ok ? color.signal : color.secondary;
   return (
-    <Svg width={124} height={152} viewBox="0 0 124 152" style={styles.brackets} pointerEvents="none">
+    <Svg width={220} height={250} viewBox="0 0 220 250" style={styles.brackets} pointerEvents="none">
       <Path
-        d="M2 20 V2 H20 M104 2 H122 V20 M2 132 V150 H20 M104 150 H122 V132"
+        d="M18 42 V18 H42 M178 18 H202 V42 M18 208 V232 H42 M178 232 H202 V208"
         fill="none"
         stroke={stroke}
         strokeWidth={2.5}
@@ -24,40 +23,24 @@ function Brackets({ ok }: { ok: boolean }) {
 }
 
 /**
- * "Center your face" (frame 7): the live face view in a card with Phone flat / Centered pills,
- * then the title, one plain line and the hold-still progress bar. Logic stays in CalibrationGuide.
+ * Framing card: live upper-body preview with the pose overlay, Shoulders / Wrists pills,
+ * title, one plain line, and the hold-still bar.
  */
-export function FaceCentering({
-  guide,
-  flatCheck,
-  onFaceViewShown,
-}: {
-  guide: GuideSnapshot | null;
-  flatCheck: boolean;
-  /** Called once each time the face view is laid out on screen (the mesh needs tracking to start over). */
-  onFaceViewShown?: () => void;
-}) {
-  const v = faceCenteringView(guide);
-  const minimal = faceMeshVariantSupported();
-  const shown = useRef(false);
-  const onFaceLayout = () => {
-    if (shown.current) return;
-    shown.current = true;
-    onFaceViewShown?.();
-  };
+export function FaceCentering({ guide }: { guide: GuideSnapshot | null }) {
+  const v = framingView(guide);
   return (
     <View>
       <View style={styles.card}>
-        <View style={StyleSheet.absoluteFill} onLayout={onFaceLayout} pointerEvents="none" testID="face-view">
-          <FaceMeshView style={StyleSheet.absoluteFill} showAngles={false} {...(minimal ? { variant: 'minimal' as const } : null)} />
+        <View style={StyleSheet.absoluteFill} pointerEvents="none" testID="pose-view">
+          <PosePreviewView style={StyleSheet.absoluteFill} />
         </View>
         <Brackets ok={v.ready} />
-        {flatCheck ? <Pill label="Phone flat" tone="signal" icon="check" style={styles.pillLeft} /> : null}
-        <Pill label={v.centered ? 'Centered' : 'Not centered'} tone={v.centered ? 'signal' : 'neutral'} style={styles.pillRight} />
+        <Pill label="Shoulders" tone={v.shoulders ? 'signal' : 'neutral'} icon={v.shoulders ? 'check' : undefined} style={styles.pillLeft} />
+        <Pill label="Wrists" tone={v.wrists ? 'signal' : 'neutral'} icon={v.wrists ? 'check' : undefined} style={styles.pillRight} />
       </View>
       <View style={styles.text}>
         <Text variant="title2" align="center">
-          Center your face
+          Get into the top position
         </Text>
         <Text variant="subhead" align="center" style={styles.line} accessibilityLiveRegion="polite" numberOfLines={2}>
           {v.line}

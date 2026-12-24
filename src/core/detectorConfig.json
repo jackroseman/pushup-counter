@@ -1,12 +1,15 @@
 {
-  "algorithmVersion": 4,
+  "algorithmVersion": 5,
   "minRepIntervalMs": 400,
-  "floorDistance": 0.178,
+  "floorDistance": 0,
   "fullRatio": 0.9,
   "goodRatio": 0.7,
   "minCountRatio": 0.4,
   "topZoneRatio": 0.25,
   "smoothingWindow": 3,
   "minGapMs": 200,
-  "maxGapMs": 2500
+  "maxGapMs": 2500,
+  "minElbowFlexDeg": 35,
+  "headBobDrop": 0.12,
+  "jointConfidence": 0.3
 }

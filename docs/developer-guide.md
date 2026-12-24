@@ -82,7 +82,7 @@ hard-coded app values. The app reads them at launch and falls back to
 ```
 iPhone app (Expo SDK 58, React Native 0.88)          Supabase (staging / production)
 ┌─────────────────────────────────────────┐         ┌──────────────────────────────────┐
-│ Counting: ARKit module + src/core       │  JWT    │ Auth: Sign in with Apple         │
+│ Counting: Vision pose + src/core        │  JWT    │ Auth: Sign in with Apple         │
 │ UI: Today / Compete / You               │────────▶│ Postgres: tables, RLS,           │
 │ supabase-js: RPCs, auth, sync           │ PostgREST│   security_invoker views, RPCs  │
 │ Local history (AsyncStorage)            │         │ Edge Functions: submit-set,      │
@@ -394,7 +394,7 @@ turn it off to write. It only runs from `dev` or `main`.
 Requirements, the Pushup Dev client, Metro / tunnel, and environment variable
 *names* are in the [README](../README.md#2-local-development-pushup-dev) and in
 [CONTRIBUTING.md](../CONTRIBUTING.md#7-local-development-dev-client--hot-reload).
-In short: Node 22, a Face ID iPhone on iOS 26, the Pushup Dev build (Expo Go will
+In short: Node 22, an iPhone on iOS 26 with a camera, the Pushup Dev build (Expo Go will
 not work), then `npm install` and `npm run dev` or `npm run dev:tunnel`.
 
 ```bash

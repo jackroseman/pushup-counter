@@ -1,7 +1,8 @@
 /**
- * A recorded face-distance trace: [msSinceSetStart, distanceMeters | null] pairs.
- * null = face not tracked during that bucket. Stored with each set (~10 Hz). Every bucket of a
- * tracking gap is written as null, so a gap's length is visible in the trace.
+ * A recorded depth trace: [msSinceSetStart, value | null] pairs.
+ * Face sets store meters. Pose sets store the shoulder-to-wrist drop ratio (0 at the top).
+ * null = the needed joints (or the face) were not tracked during that bucket. Stored with each
+ * set (~10 Hz). Every bucket of a tracking gap is written as null, so a gap's length is visible.
  */
 export type TracePoint = [number, number | null];
 
@@ -45,7 +46,7 @@ export class TraceRecorder {
       this.bucket = Math.floor(t / this.bucketMs);
     }
     this.samples += 1;
-    const tracked = distance !== null && Number.isFinite(distance) && distance > 0;
+    const tracked = distance !== null && Number.isFinite(distance) && distance >= 0;
     this.lost = !tracked;
     if (tracked) {
       this.sum += distance;

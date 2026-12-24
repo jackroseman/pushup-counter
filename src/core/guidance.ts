@@ -1,143 +1,134 @@
-import { CalibrationOptions, CalibrationResult, Calibrator, DEFAULT_CALIBRATION_OPTIONS } from './calibration';
+import {
+  CalibrationOptions,
+  DEFAULT_POSE_CALIBRATION_OPTIONS,
+  PoseCalibrationResult,
+  PoseCalibrator,
+} from './calibration';
+import {
+  DEFAULT_JOINT_CONFIDENCE,
+  elbowAngles,
+  missingJoints,
+  poseConfidence,
+  poseUsable,
+  shoulderWristSpan,
+  wristsVisible,
+  shouldersVisible,
+  type PoseSample,
+} from './pose';
 
 /**
- * Calibration guidance: turns live face-tracking samples (distance + pose) into
- * "is the user in a good top position?" checks, and a hold-still tracker that only
- * lets the existing median-over-2s calibration run while those checks pass.
- * Pure logic (no React / native), so it is unit tested.
+ * Calibration guidance for upper-body pose: shoulders and wrists in frame, arms straight,
+ * enough light, then a hold-still tracker that records the top span.
  */
-
-/** One face-tracking sample as delivered by the native module. */
-export interface PoseSample {
-  /** ms (Date.now() base) */
-  t: number;
-  tracked: boolean;
-  distance: number;
-  offsetX?: number;
-  offsetY?: number;
-  pitch?: number;
-  yaw?: number;
-  roll?: number;
-}
-
-export interface GuidanceOptions {
-  minTop: number;
-  maxTop: number;
-  maxOffsetDeg: number;
-  maxPitchDeg: number;
-  maxYawDeg: number;
-}
-
-export const DEFAULT_GUIDANCE_OPTIONS: GuidanceOptions = {
-  minTop: 0.25,
-  maxTop: 0.8,
-  maxOffsetDeg: 12,
-  maxPitchDeg: 25,
-  maxYawDeg: 20,
-};
 
 export type CheckState = 'ok' | 'bad' | 'unknown';
 export type GuidanceHint =
-  | 'find-face'
-  | 'too-close'
-  | 'too-far'
-  | 'shift-left'
-  | 'shift-right'
-  | 'shift-forward'
-  | 'shift-back'
-  | 'look-down'
-  | 'face-phone'
+  | 'find-pose'
+  | 'need-light'
+  | 'missing-shoulders'
+  | 'missing-wrists'
+  | 'straighten-arms'
   | null;
 
 export interface PoseGuidance {
-  face: CheckState;
-  distance: CheckState;
-  centered: CheckState;
-  angle: CheckState;
+  pose: CheckState;
+  shoulders: CheckState;
+  wrists: CheckState;
+  light: CheckState;
+  arms: CheckState;
   ok: boolean;
   hint: GuidanceHint;
   message: string;
-  distanceM: number | null;
-  offsetDeg: number | null;
+  span: number | null;
 }
-
-const DEG = 180 / Math.PI;
 
 export const HINT_MESSAGES: Record<Exclude<GuidanceHint, null>, string> = {
-  'find-face': 'Face not found. Put your face over the phone',
-  'too-close': 'Too close. Straighten your arms (top of a pushup)',
-  'too-far': 'Too far. Get into plank with your face over the phone',
-  'shift-left': 'Shift left a little to center over the camera',
-  'shift-right': 'Shift right a little to center over the camera',
-  'shift-forward': 'Move forward a little (toward the top of the phone)',
-  'shift-back': 'Move back a little (toward the bottom of the phone)',
-  'look-down': 'Look straight down at the phone',
-  'face-phone': "Turn your head so you're facing the phone",
+  'find-pose': 'Keep your head, shoulders, and arms in view',
+  'need-light': 'Need more light. Turn on a light so the camera can see you.',
+  'missing-shoulders': "Can't see your shoulders. Step back so your arms are in view.",
+  'missing-wrists': "Can't see your wrists. Step back so your arms are in view.",
+  'straighten-arms': 'Hold still with your arms straight.',
 };
 
-export function offsetAngles(s: PoseSample): { total: number; x: number; y: number } | null {
-  if (s.offsetX === undefined || s.offsetY === undefined || !(s.distance > 0)) return null;
-  const lateral2 = s.offsetX * s.offsetX + s.offsetY * s.offsetY;
-  const depth = Math.sqrt(Math.max(1e-6, s.distance * s.distance - lateral2));
-  return {
-    total: Math.atan2(Math.sqrt(lateral2), depth) * DEG,
-    x: Math.atan2(s.offsetX, depth) * DEG,
-    y: Math.atan2(s.offsetY, depth) * DEG,
-  };
-}
+const DIM_CONFIDENCE = 0.18;
+const STRAIGHT_ARM_DEG = 145;
 
-export function evaluatePose(s: PoseSample | null, o: GuidanceOptions = DEFAULT_GUIDANCE_OPTIONS): PoseGuidance {
-  const tracked = !!s && s.tracked && Number.isFinite(s.distance) && s.distance > 0;
-  if (!s || !tracked) {
+export function evaluatePose(s: PoseSample | null, floor = DEFAULT_JOINT_CONFIDENCE): PoseGuidance {
+  if (!s) {
     return {
-      face: 'bad',
-      distance: 'unknown',
-      centered: 'unknown',
-      angle: 'unknown',
+      pose: 'bad',
+      shoulders: 'unknown',
+      wrists: 'unknown',
+      light: 'unknown',
+      arms: 'unknown',
       ok: false,
-      hint: 'find-face',
-      message: HINT_MESSAGES['find-face'],
-      distanceM: null,
-      offsetDeg: null,
+      hint: 'find-pose',
+      message: HINT_MESSAGES['find-pose'],
+      span: null,
     };
   }
 
-  const distance: CheckState = s.distance < o.minTop || s.distance > o.maxTop ? 'bad' : 'ok';
-  const distanceHint: GuidanceHint = s.distance < o.minTop ? 'too-close' : s.distance > o.maxTop ? 'too-far' : null;
-
-  const off = offsetAngles(s);
-  let centered: CheckState = 'unknown';
-  let centerHint: GuidanceHint = null;
-  if (off) {
-    centered = off.total <= o.maxOffsetDeg ? 'ok' : 'bad';
-    if (centered === 'bad') {
-      // Fix the bigger axis first. Face toward the screen's right edge -> shift left, etc.
-      if (Math.abs(off.x) >= Math.abs(off.y)) centerHint = off.x > 0 ? 'shift-left' : 'shift-right';
-      else centerHint = off.y > 0 ? 'shift-back' : 'shift-forward';
-    }
+  const conf = poseConfidence(s);
+  const light: CheckState = conf < DIM_CONFIDENCE ? 'bad' : 'ok';
+  if (light === 'bad') {
+    return {
+      pose: 'bad',
+      shoulders: shouldersVisible(s, floor) ? 'ok' : 'bad',
+      wrists: wristsVisible(s, floor) ? 'ok' : 'bad',
+      light,
+      arms: 'unknown',
+      ok: false,
+      hint: 'need-light',
+      message: HINT_MESSAGES['need-light'],
+      span: null,
+    };
   }
 
-  let angle: CheckState = 'unknown';
-  let angleHint: GuidanceHint = null;
-  if (s.pitch !== undefined && s.yaw !== undefined) {
-    const pitchBad = Math.abs(s.pitch) > o.maxPitchDeg;
-    const yawBad = Math.abs(s.yaw) > o.maxYawDeg;
-    angle = pitchBad || yawBad ? 'bad' : 'ok';
-    // Pitch is the common mistake (looking ahead instead of down).
-    angleHint = pitchBad ? 'look-down' : yawBad ? 'face-phone' : null;
+  const missing = missingJoints(s, floor);
+  const shoulders: CheckState = shouldersVisible(s, floor) ? 'ok' : 'bad';
+  const wrists: CheckState = wristsVisible(s, floor) ? 'ok' : 'bad';
+  if (missing === 'shoulders' || missing === 'pose' || missing === 'head') {
+    const hint: GuidanceHint = missing === 'shoulders' ? 'missing-shoulders' : 'find-pose';
+    return {
+      pose: 'bad',
+      shoulders,
+      wrists,
+      light,
+      arms: 'unknown',
+      ok: false,
+      hint,
+      message: HINT_MESSAGES[hint],
+      span: null,
+    };
+  }
+  if (missing === 'wrists') {
+    return {
+      pose: 'ok',
+      shoulders,
+      wrists,
+      light,
+      arms: 'unknown',
+      ok: false,
+      hint: 'missing-wrists',
+      message: HINT_MESSAGES['missing-wrists'],
+      span: null,
+    };
   }
 
-  const hint = distanceHint ?? centerHint ?? angleHint;
+  const elbows = elbowAngles(s, floor);
+  const arms: CheckState = elbows.min === null || elbows.min >= STRAIGHT_ARM_DEG ? 'ok' : 'bad';
+  const span = shoulderWristSpan(s, floor);
+  const hint: GuidanceHint = arms === 'bad' ? 'straighten-arms' : span === null ? 'find-pose' : null;
   return {
-    face: 'ok',
-    distance,
-    centered,
-    angle,
+    pose: poseUsable(s, floor) ? 'ok' : 'bad',
+    shoulders,
+    wrists,
+    light,
+    arms,
     ok: hint === null,
     hint,
-    message: hint ? HINT_MESSAGES[hint] : 'Good. Hold still…',
-    distanceM: s.distance,
-    offsetDeg: off ? off.total : null,
+    message: hint ? HINT_MESSAGES[hint] : 'Hold still with your arms straight.',
+    span,
   };
 }
 
@@ -150,7 +141,7 @@ export interface StabilityOptions {
 
 export const DEFAULT_STABILITY_OPTIONS: StabilityOptions = {
   holdMs: 2000,
-  maxStdDev: 0.015,
+  maxStdDev: 0.02,
   maxGapMs: 400,
   minSamplesForStd: 5,
 };
@@ -222,13 +213,14 @@ export interface GuideSnapshot {
   holding: boolean;
   lastReset: HoldResetReason | 'rejected' | null;
   message: string;
-  result: Extract<CalibrationResult, { ok: true }> | null;
+  result: Extract<PoseCalibrationResult, { ok: true }> | null;
+  joints: PoseSample | null;
 }
 
 export const RESET_MESSAGES: Record<HoldResetReason | 'rejected', string> = {
   moved: 'You moved. Hold still, starting again',
   pose: 'Lost position. Get back to the top',
-  lost: 'Face lost. Keep your face over the phone',
+  lost: "Can't see your upper body. Step back so your arms are in view.",
   gap: 'Tracking hiccup. Hold still, starting again',
   rejected: 'Not steady enough. Hold still, starting again',
 };
@@ -238,11 +230,12 @@ export class CalibrationGuide {
   private lastReset: GuideSnapshot['lastReset'] = null;
   private result: GuideSnapshot['result'] = null;
   private lastPose: PoseGuidance = evaluatePose(null);
+  private lastJoints: PoseSample | null = null;
+  private held: PoseSample[] = [];
 
   constructor(
-    private readonly guidance: GuidanceOptions = DEFAULT_GUIDANCE_OPTIONS,
     stability: StabilityOptions = DEFAULT_STABILITY_OPTIONS,
-    private readonly calibration: CalibrationOptions = DEFAULT_CALIBRATION_OPTIONS
+    private readonly calibration: CalibrationOptions = DEFAULT_POSE_CALIBRATION_OPTIONS,
   ) {
     this.hold = new HoldTracker(stability);
   }
@@ -253,22 +246,27 @@ export class CalibrationGuide {
 
   add(s: PoseSample): GuideSnapshot {
     if (this.result) return this.snapshot(1, false);
-    const pose = evaluatePose(s, this.guidance);
+    this.lastJoints = s;
+    const pose = evaluatePose(s);
     this.lastPose = pose;
-    const tracked = s.tracked && s.distance > 0;
-    const u = this.hold.add(s.t, s.distance, pose.ok, tracked);
+    const tracked = poseUsable(s) && pose.span !== null;
+    const u = this.hold.add(s.t, pose.span ?? 0, pose.ok, tracked);
     if (u.reset) this.lastReset = u.reset;
     else if (u.progress >= 0.25) this.lastReset = null;
 
+    if (u.holding && tracked) this.held.push(s);
+    if (!u.holding) this.held = [];
+
     if (u.done) {
-      const cal = new Calibrator(this.calibration);
-      for (const d of this.hold.samples) cal.add(d, true);
+      const cal = new PoseCalibrator(this.calibration);
+      for (const sample of this.held) cal.add(sample);
       const r = cal.finish();
       if (r.ok) {
         this.result = r;
         return this.snapshot(1, false);
       }
       this.hold.reset();
+      this.held = [];
       this.lastReset = 'rejected';
       return this.snapshot(0, false);
     }
@@ -278,9 +276,9 @@ export class CalibrationGuide {
   private snapshot(progress: number, holding: boolean): GuideSnapshot {
     const pose = this.lastPose;
     let message = pose.message;
-    if (this.result) message = `Locked: top at ${(this.result.calibration.topDistance * 100).toFixed(0)} cm`;
+    if (this.result) message = 'Hold the top position.';
     else if (pose.ok && this.lastReset && progress < 0.25) message = RESET_MESSAGES[this.lastReset];
-    else if (pose.ok) message = 'Good. Hold still…';
-    return { pose, progress, holding, lastReset: this.lastReset, message, result: this.result };
+    else if (pose.ok) message = 'Hold still with your arms straight.';
+    return { pose, progress, holding, lastReset: this.lastReset, message, result: this.result, joints: this.lastJoints };
   }
 }

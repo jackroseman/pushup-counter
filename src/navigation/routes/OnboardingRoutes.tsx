@@ -10,7 +10,7 @@ import { useBackend } from '../../backend/BackendProvider';
 import { useIdentity, isReadyProfile } from '../../backend/IdentityProvider';
 import { signInWithApple } from '../../backend/auth';
 import { historyStore } from '../../session/useSession';
-import { faceTrackingSupported } from '../../sensors';
+import { poseTrackingSupported } from '../../sensors';
 import {
   loadAccountFlags,
   markGoalSeen,
@@ -266,7 +266,7 @@ export function HowItWorksRoute({ navigation, route }: Props<'HowItWorks'>) {
     <Frame kind="bare">
       <HowItWorksScreen
         step={onboarding ? 3 : null}
-        canTry={faceTrackingSupported()}
+        canTry={poseTrackingSupported()}
         onBack={() => navigation.goBack()}
         onTry={() => (onboarding ? finish(navigation, true) : navigation.replace('Session'))}
         onLater={() => (onboarding ? finish(navigation) : navigation.goBack())}

@@ -3,14 +3,15 @@ import { registerWebModule, NativeModule } from 'expo';
 import { PushupSensorsModuleEvents } from './PushupSensors.types';
 
 class PushupSensorsModule extends NativeModule<PushupSensorsModuleEvents> {
-  isFaceTrackingSupported(): boolean {
+  isPoseTrackingSupported(): boolean {
     return false;
   }
-  async startFaceDistance(_maxHz: number): Promise<boolean> {
+  async startPoseTracking(_maxHz: number): Promise<boolean> {
     return false;
   }
-  async stopFaceDistance(): Promise<void> {}
+  async stopPoseTracking(): Promise<void> {}
   async enablePlaybackAudioSession(): Promise<void> {}
+  async playRepSound(): Promise<void> {}
   isMotionSupported(): boolean {
     return false;
   }
@@ -18,9 +19,6 @@ class PushupSensorsModule extends NativeModule<PushupSensorsModuleEvents> {
     return false;
   }
   async stopGravity(): Promise<void> {}
-  isFaceMeshVariantSupported(): boolean {
-    return false;
-  }
 }
 
 export default registerWebModule(PushupSensorsModule, 'PushupSensorsModule');

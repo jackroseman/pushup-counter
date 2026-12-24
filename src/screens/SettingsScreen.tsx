@@ -30,8 +30,8 @@ export interface SettingsAccount {
 export function SettingsScreen({
   goalValue,
   onGoal,
-  countOutLoud,
-  onCountOutLoud,
+  repSound,
+  onRepSound,
   notificationsValue,
   onNotifications,
   reminderValue,
@@ -49,8 +49,8 @@ export function SettingsScreen({
   /** Null = no daily goal (E15). */
   goalValue: string | null;
   onGoal: () => void;
-  countOutLoud: boolean;
-  onCountOutLoud: (value: boolean) => void;
+  repSound: boolean;
+  onRepSound: (value: boolean) => void;
   notificationsValue: string;
   onNotifications: () => void;
   reminderValue: string;
@@ -75,7 +75,7 @@ export function SettingsScreen({
 
       <SectionHeader title="During a set" />
       <ListGroup inset={ICON_ROW_INSET}>
-        <ListRow icon="speaker" title="Count out loud" switchValue={countOutLoud} onSwitchChange={onCountOutLoud} />
+        <ListRow icon="speaker" title="Rep sound" switchValue={repSound} onSwitchChange={onRepSound} />
       </ListGroup>
 
       <SectionHeader title="Notifications" />

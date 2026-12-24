@@ -80,7 +80,7 @@ async function openApp(appUrl, opts = {}) {
             t: () => sim.tilt(),
             s: () => sim.stall(!s.stalled),
             r: () => (s.repsStartedAt === null ? sim.startReps() : sim.stopReps()),
-            x: () => (s.faceTracked ? sim.loseFace() : sim.findFace()),
+            x: () => (s.poseTracked ? sim.losePose() : sim.findPose()),
           };
           if (actions[e.key]) {
             actions[e.key]();

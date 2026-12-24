@@ -10,6 +10,10 @@ export interface SessionRecord {
   summary: SessionSummary;
   reps: Rep[];
   calibratedTopDistance: number | null;
+  /** Pose sets: calibrated shoulder-to-wrist span. Missing on Face ID sets. */
+  calibratedTopSpan?: number | null;
+  calibratedElbowAngle?: number | null;
+  tracker?: 'face_distance' | 'upper_body_pose';
   depthTracking: boolean;
   /** 2 = depth-only counting with timing + trace. Missing on sets saved by older versions. */
   version?: number;
@@ -24,6 +28,8 @@ export interface SessionRecord {
   endReason?: SessionEndReason;
   /** Face samples per second received while counting. Missing on older sets. */
   faceSampleHz?: number;
+  /** Pose samples per second received while counting. */
+  poseSampleHz?: number;
 }
 
 export interface KeyValueStore {

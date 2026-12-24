@@ -47,20 +47,29 @@ export function countdownProgress(value: number | null, total: number): number {
   return Math.max(0, Math.min(1, value / total));
 }
 
-export const CENTER_FACE_LINE = 'Get into top position and hold still.';
+export const TOP_POSITION_LINE = 'Hold still with your arms straight.';
 
-export function faceCenteringView(guide: GuideSnapshot | null): {
-  centered: boolean;
+export function framingView(guide: GuideSnapshot | null): {
+  shoulders: boolean;
+  wrists: boolean;
   ready: boolean;
   progress: number;
   line: string;
 } {
-  if (!guide) return { centered: false, ready: false, progress: 0, line: CENTER_FACE_LINE };
+  if (!guide) return { shoulders: false, wrists: false, ready: false, progress: 0, line: TOP_POSITION_LINE };
   const { pose } = guide;
   return {
-    centered: pose.centered === 'ok',
+    shoulders: pose.shoulders === 'ok',
+    wrists: pose.wrists === 'ok',
     ready: pose.ok,
     progress: Math.max(0, Math.min(1, guide.progress)),
-    line: pose.ok ? CENTER_FACE_LINE : guide.message,
+    line: pose.ok ? TOP_POSITION_LINE : guide.message,
   };
+}
+
+export function missingJointStatus(kind: 'wrists' | 'shoulders' | 'head' | 'pose' | null): string | null {
+  if (kind === 'wrists') return "Can't see your wrists";
+  if (kind === 'shoulders') return "Can't see your shoulders";
+  if (kind === 'head' || kind === 'pose') return "Can't see your upper body";
+  return null;
 }

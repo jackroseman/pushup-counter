@@ -11,14 +11,14 @@ import { registerWebModule, NativeModule } from 'expo';
 import type { PushupSensorsModuleEvents } from '../../../modules/pushup-sensors/src/PushupSensors.types';
 import {
   DEFAULT_SIM_STATE,
-  FACE_INTERVAL_MS,
+  POSE_INTERVAL_MS,
   SimPhone,
   SimState,
   completedReps,
   endOfCurrentRep,
-  faceDistanceAt,
   gravityFor,
   gravityIntervalMs,
+  poseSampleAt,
 } from '../simulator/signals';
 
 /** Marker the build script looks for, to prove the simulator made it into the preview bundle. */
@@ -34,6 +34,8 @@ export interface PreviewSim {
   lean(): void;
   tilt(): void;
   stall(on?: boolean): void;
+  losePose(): void;
+  findPose(): void;
   loseFace(): void;
   findFace(): void;
   /** Start push-ups: `count` of them then hold at the top, or keep going until stopReps() if omitted. */
@@ -54,11 +56,17 @@ const previewSim: PreviewSim = {
   stall: (on = true) => {
     state.stalled = on;
   },
+  losePose: () => {
+    state.poseTracked = false;
+  },
+  findPose: () => {
+    state.poseTracked = true;
+  },
   loseFace: () => {
-    state.faceTracked = false;
+    state.poseTracked = false;
   },
   findFace: () => {
-    state.faceTracked = true;
+    state.poseTracked = true;
   },
   startReps: (periodMs, count) => {
     if (periodMs) state.periodMs = periodMs;
@@ -78,30 +86,27 @@ function setPhone(phone: SimPhone) {
 (globalThis as unknown as { previewSim: PreviewSim }).previewSim = previewSim;
 
 class PushupSensorsModule extends NativeModule<PushupSensorsModuleEvents> {
-  private faceTimer: ReturnType<typeof setInterval> | null = null;
+  private poseTimer: ReturnType<typeof setInterval> | null = null;
   private gravTimer: ReturnType<typeof setTimeout> | null = null;
 
-  isFaceTrackingSupported(): boolean {
+  isPoseTrackingSupported(): boolean {
     return true;
   }
-  async startFaceDistance(_maxHz: number): Promise<boolean> {
-    if (this.faceTimer) clearInterval(this.faceTimer);
-    this.faceTimer = setInterval(() => {
+  async startPoseTracking(_maxHz: number): Promise<boolean> {
+    if (this.poseTimer) clearInterval(this.poseTimer);
+    this.poseTimer = setInterval(() => {
       const timestamp = Date.now();
-      if (!state.faceTracked) {
-        this.emit('onFaceDistance', { distance: 0, tracked: false, timestamp });
-        return;
-      }
-      const distance = faceDistanceAt(state, performance.now(), (Math.random() - 0.5) * 0.004);
-      this.emit('onFaceDistance', { distance, tracked: true, timestamp, offsetX: 0, offsetY: 0, pitch: 2, yaw: 1, roll: 0 });
-    }, FACE_INTERVAL_MS);
+      const sample = poseSampleAt(state, performance.now(), (Math.random() - 0.5) * 0.004);
+      this.emit('onPose', { ...sample, timestamp });
+    }, POSE_INTERVAL_MS);
     return true;
   }
-  async stopFaceDistance(): Promise<void> {
-    if (this.faceTimer) clearInterval(this.faceTimer);
-    this.faceTimer = null;
+  async stopPoseTracking(): Promise<void> {
+    if (this.poseTimer) clearInterval(this.poseTimer);
+    this.poseTimer = null;
   }
   async enablePlaybackAudioSession(): Promise<void> {}
+  async playRepSound(): Promise<void> {}
   isMotionSupported(): boolean {
     return true;
   }
@@ -117,9 +122,6 @@ class PushupSensorsModule extends NativeModule<PushupSensorsModuleEvents> {
   async stopGravity(): Promise<void> {
     if (this.gravTimer) clearTimeout(this.gravTimer);
     this.gravTimer = null;
-  }
-  isFaceMeshVariantSupported(): boolean {
-    return false;
   }
 }
 

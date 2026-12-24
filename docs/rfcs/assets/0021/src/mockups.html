@@ -49,8 +49,11 @@
     }
     .card:not(.compact) .preview { object-fit: contain; background: #0A0A0C; }
     .preview.show-wrists { object-position: 50% 88%; }
-    .preview.crop-wrists { object-position: 50% 18%; transform: scale(1.42); transform-origin: 50% 22%; }
+    .preview-stack { position: absolute; inset: 0; }
+    .preview-stack.crop-wrists { transform: scale(1.42); transform-origin: 50% 22%; }
+    .preview-stack.crop-wrists .preview { object-position: 50% 18%; }
     .preview.dim { filter: brightness(0.28) contrast(0.92) saturate(0.7); }
+    .pose-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; overflow: visible; }
     .pill {
       position: absolute; top: 14px; height: 26px; padding: 0 10px; border-radius: 999px;
       font-size: 13px; display: flex; align-items: center; gap: 4px; z-index: 2;
@@ -108,8 +111,9 @@
     .todaybar span { display: block; width: 58%; height: 100%; background: #fff; border-radius: 999px; }
     .ready-stage { position: relative; width: 100%; height: 280px; border-radius: 16px; overflow: hidden; margin-top: 18px; }
     .ready-stage .preview { object-position: 50% 58%; }
-    .ready-stage .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.18), rgba(0,0,0,.55)); }
-    .ready-stage .ring { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,.28); }
+    .ready-stage .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.18), rgba(0,0,0,.55)); z-index: 1; }
+    .ready-stage .pose-overlay { z-index: 2; }
+    .ready-stage .ring { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,.28); z-index: 3; }
   </style>
 </head>
 <body>
@@ -149,7 +153,10 @@
       <div class="iconbtn">i</div>
     </div>
     <div class="card">
-      <img class="preview" src="camera-preview.jpg" alt="" />
+      <div class="preview-stack">
+        <img class="preview" src="camera-preview.jpg" alt="" />
+        <svg class="pose-overlay" data-pose="full"></svg>
+      </div>
       <div class="pill left signal">✓ Shoulders</div>
       <div class="pill right signal">✓ Wrists</div>
       <div class="brackets">
@@ -172,8 +179,11 @@
       <div class="spacer"></div>
     </div>
     <div class="ready-stage">
-      <img class="preview" src="camera-preview.jpg" alt="" />
+      <div class="preview-stack">
+        <img class="preview" src="camera-preview.jpg" alt="" />
+      </div>
       <div class="shade"></div>
+      <svg class="pose-overlay" data-pose="full"></svg>
       <div class="ring sm">2</div>
     </div>
     <div class="grow" style="align-items:center; padding-top:28px;">
@@ -217,7 +227,10 @@
       <div class="iconbtn">♪</div>
     </div>
     <div class="card compact">
-      <img class="preview crop-wrists" src="camera-preview.jpg" alt="" />
+      <div class="preview-stack crop-wrists">
+        <img class="preview" src="camera-preview.jpg" alt="" />
+        <svg class="pose-overlay" data-pose="no-wrists"></svg>
+      </div>
     </div>
     <div class="center">
       <div class="count sm">6</div>
@@ -237,7 +250,10 @@
       <div class="iconbtn">i</div>
     </div>
     <div class="card">
-      <img class="preview dim" src="camera-preview.jpg" alt="" />
+      <div class="preview-stack">
+        <img class="preview dim" src="camera-preview.jpg" alt="" />
+        <svg class="pose-overlay" data-pose="dim"></svg>
+      </div>
       <div class="pill left neutral">Shoulders</div>
       <div class="pill right neutral">Wrists</div>
       <div class="brackets">
@@ -289,5 +305,90 @@
     <div class="btn primary">Done</div>
     <div class="btn plain">Set details</div>
   </div>
+  <script>
+    // Joints measured on camera-preview.jpg (1152x864): nose, shoulders, elbows, wrists.
+    const JOINTS = {
+      nose: [486, 260],
+      rShoulder: [392, 302],
+      lShoulder: [692, 320],
+      rElbow: [364, 510],
+      lElbow: [730, 548],
+      rWrist: [338, 714],
+      lWrist: [746, 734],
+    };
+    const BONES = [
+      ['nose', 'rShoulder'], ['nose', 'lShoulder'], ['rShoulder', 'lShoulder'],
+      ['rShoulder', 'rElbow'], ['rElbow', 'rWrist'],
+      ['lShoulder', 'lElbow'], ['lElbow', 'lWrist'],
+    ];
+    const MODES = {
+      full: { joints: Object.keys(JOINTS), faint: false },
+      'no-wrists': { joints: ['nose', 'rShoulder', 'lShoulder', 'rElbow', 'lElbow'], faint: false },
+      dim: { joints: ['nose', 'rShoulder'], faint: true, broken: true },
+    };
+
+    function contentBox(img) {
+      const cw = img.clientWidth;
+      const ch = img.clientHeight;
+      const iw = img.naturalWidth;
+      const ih = img.naturalHeight;
+      const style = getComputedStyle(img);
+      const fit = style.objectFit;
+      const parts = style.objectPosition.split(' ');
+      const px = parseFloat(parts[0]) / 100;
+      const py = parseFloat(parts[1] || parts[0]) / 100;
+      const scale = fit === 'contain' ? Math.min(cw / iw, ch / ih) : Math.max(cw / iw, ch / ih);
+      const dw = iw * scale;
+      const dh = ih * scale;
+      return { dx: (cw - dw) * px, dy: (ch - dh) * py, scale };
+    }
+
+    function drawPose(svg) {
+      const host = svg.parentElement;
+      const img = host.querySelector('img.preview') || host.parentElement.querySelector('img.preview');
+      if (!img || !img.naturalWidth) return;
+      const mode = MODES[svg.dataset.pose] || MODES.full;
+      const box = contentBox(img);
+      const w = img.clientWidth;
+      const h = img.clientHeight;
+      svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+      svg.setAttribute('width', w);
+      svg.setAttribute('height', h);
+      const map = (name) => {
+        const [x, y] = JOINTS[name];
+        return [box.dx + x * box.scale, box.dy + y * box.scale];
+      };
+      const visible = new Set(mode.joints);
+      const stroke = mode.faint ? 'rgba(235,235,245,.38)' : '#30D158';
+      const fill = mode.faint ? 'rgba(255,255,255,.42)' : '#fff';
+      const ring = mode.faint ? 'rgba(235,235,245,.45)' : '#30D158';
+      const sw = mode.faint ? 1.6 : 2.4;
+      const r = mode.faint ? 3.2 : 4.4;
+      let html = '';
+      for (const [a, b] of BONES) {
+        if (!visible.has(a) || !visible.has(b)) continue;
+        const [x1, y1] = map(a);
+        const [x2, y2] = map(b);
+        if (mode.broken) {
+          const mx = (x1 + x2) / 2;
+          const my = (y1 + y2) / 2;
+          html += `<line x1="${x1}" y1="${y1}" x2="${mx - 6}" y2="${my - 4}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round"/>`;
+          html += `<line x1="${mx + 7}" y1="${my + 5}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="3 4"/>`;
+        } else {
+          html += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round"/>`;
+        }
+      }
+      for (const name of mode.joints) {
+        const [x, y] = map(name);
+        html += `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${ring}" stroke-width="1.6"/>`;
+      }
+      svg.innerHTML = html;
+    }
+
+    window.drawPoseOverlays = function drawPoseOverlays() {
+      document.querySelectorAll('.pose-overlay').forEach(drawPose);
+    };
+    window.addEventListener('load', () => window.drawPoseOverlays());
+  </script>
 </body>
 </html>

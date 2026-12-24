@@ -210,6 +210,7 @@ async function captureMockups() {
       document.querySelectorAll('.phone').forEach((el) => {
         el.style.display = el.id === frameId ? 'flex' : 'none';
       });
+      if (window.drawPoseOverlays) window.drawPoseOverlays();
     }, id);
     await page.waitForTimeout(150);
     const raw1 = path.join(tmp, `raw1-${++n}.png`);

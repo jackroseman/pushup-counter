@@ -73,18 +73,18 @@ Copy stays plain. Native controls stay native: the system camera permission aler
 
 1. **How it works.** Step 1 is **Prop your phone up.** About 3 to 4 feet away, facing you or at an angle. Step 2 is **Get into position.** Keep your head, shoulders, and arms in view. Step 3 is **Listen for each rep.** A sound plays when a rep counts, so you never need to look. The setup illustration shows the phone standing in front of the person.
 2. **Setup.** After Start, the set screen says **Prop your phone up.** About 3 to 4 feet away. Face the screen, or stand at an angle. The lay-flat level goes away. The phone no longer has to lie on the floor.
-3. **Framing and calibration.** The same card used today for the face becomes a camera preview of the upper body. Pills read **Shoulders** and **Wrists**. The title is **Get into the top position.** The line is **Hold still with your arms straight.** The hold-still bar stays. Calibration records the top: shoulder-to-wrist vertical span, elbow angles, and head height.
-4. **Ready.** The 3-2-1 countdown stays. The line becomes **Hold the top position.** **Start over** stays.
+3. **Framing and calibration.** The same card used today for the face becomes a camera preview of the upper body. A live pose-estimation skeleton overlay sits on the camera feed: joint dots and connecting segments for the head (nose), left and right shoulders, left and right elbows, and left and right wrists. Confident joints and segments use the active accent, green and white. A missing or low-confidence joint is omitted, or shown faintly, so the wait is visible: wrists cropped out of frame, or dim light. Pills read **Shoulders** and **Wrists**. The title is **Get into the top position.** The line is **Hold still with your arms straight.** The hold-still bar stays. Calibration records the top: shoulder-to-wrist vertical span, elbow angles, and head height.
+4. **Ready.** The 3-2-1 countdown stays. The pose overlay stays on the preview. The line becomes **Hold the top position.** **Start over** stays.
 5. **Active set.** The large count, the quality pill, the live depth chart, **End set**, and idle auto-end stay. The chart plots the normalized shoulder-to-wrist drop. The chart status is **In frame** while the needed joints are visible. Each counted rep plays the sound and rolls the number, including when the silent switch is on. A Shallow rep does not play the counted-rep sound and does not raise the count, same as today's counted-rep rule. The speaker button mutes the sound. Settings **Count out loud** becomes **Rep sound**.
-6. **Missing joints.** If the wrists or shoulders leave the frame, the chart caption says **Can't see your wrists** or **Can't see your shoulders**, with **Step back so your arms are in view.** Counting pauses for new reps until the joints return. Reps already counted stay.
-7. **Dim light.** If pose confidence stays low, framing says **Need more light.** **Turn on a light so the camera can see you.** The set does not start.
+6. **Missing joints.** If the wrists or shoulders leave the frame, the chart caption says **Can't see your wrists** or **Can't see your shoulders**, with **Step back so your arms are in view.** The overlay keeps the joints that are still tracked and drops the missing ones, so cropped wrists are obvious. Counting pauses for new reps until the joints return. Reps already counted stay.
+7. **Dim light.** If pose confidence stays low, framing says **Need more light.** **Turn on a light so the camera can see you.** The overlay goes faint, broken, or missing. The set does not start.
 8. **Camera denied.** The existing unavailable screen stays, with camera-permission copy.
 9. **Phone moved.** If the propped phone leaves the tilt recorded at setup, the set ends with **Your phone moved.**
 10. **End of set.** Summary, set details, and upload work as today. Nothing is spoken at the end.
 
 Start is available on any iPhone on iOS 26 with a camera. Face ID hardware is not required.
 
-**Asset.** How it works and the setup screen ship a generated studio illustration of the phone propped in front of the person. The live set uses the camera preview. Hand-drawn SVG stick figures are not used.
+**Asset.** How it works and the setup screen ship a generated studio illustration of the phone propped in front of the person. The live set uses the camera preview, with the pose overlay drawn on the tracked joints. Hand-drawn SVG stick figures are not used.
 
 ## Mockups
 
@@ -114,11 +114,11 @@ Proposed setup. What changed from today: lay-flat is gone. The phone is propped 
 
 ![MOCKUP: Prop your phone up. Traced from SessionScreen.tsx and LevelView in level.tsx at d2479bd.](assets/0021/mockup-setup.png)
 
-Proposed framing. What changed from today: the face card becomes an upper-body preview, with Shoulders and Wrists pills.
+Proposed framing. What changed from today: the face card becomes an upper-body preview, with a pose overlay on the head, shoulders, elbows, and wrists, and with Shoulders and Wrists pills.
 
 ![MOCKUP: Get into the top position, Shoulders and Wrists visible. Traced from FaceCentering.tsx and SessionScreen.tsx at d2479bd.](assets/0021/mockup-framing.png)
 
-Proposed Ready. What changed from today: hold the top position. Looking down is no longer required.
+Proposed Ready. What changed from today: hold the top position, with the pose overlay still on the preview. Looking down is no longer required.
 
 ![MOCKUP: Ready, hold the top position. Traced from SessionScreen.tsx at d2479bd.](assets/0021/mockup-ready.png)
 
@@ -126,11 +126,11 @@ Proposed counting. What changed from today: the speaker button mutes the rep sou
 
 ![MOCKUP: Counting, 17 reps, live depth, In frame. Traced from SessionScreen.tsx at d2479bd.](assets/0021/mockup-counting.png)
 
-Proposed recovery when wrists leave the frame. What changed from today: the warning names the missing joints.
+Proposed recovery when wrists leave the frame. What changed from today: the warning names the missing joints, and the overlay keeps the head, shoulders, and elbows while the wrists are gone.
 
 ![MOCKUP: Can't see your wrists, step back so your arms are in view. Traced from SessionScreen.tsx at d2479bd.](assets/0021/mockup-missing-wrists.png)
 
-Proposed dim-light state. What changed from today: framing asks for light when pose confidence stays low.
+Proposed dim-light state. What changed from today: framing asks for light when pose confidence stays low, and the overlay is faint or broken.
 
 ![MOCKUP: Need more light. Traced from FaceCentering.tsx at d2479bd.](assets/0021/mockup-dim-light.png)
 
@@ -153,6 +153,8 @@ The camera is the front camera only. There is no camera switch. The person can s
 **Joints required to count.** A sample is usable when both shoulders and both wrists meet the confidence floor, and the head is present. Elbows are used when their confidence is high enough. If elbows are weak, counting can continue from the shoulder-to-wrist drop alone on a front view. If wrists or shoulders drop out, the sample is a gap, the same way a lost face is a gap today.
 
 **Calibration.** At the top, with arms straight, record the median shoulder-to-wrist vertical span in normalized image height, the median elbow angles, and the median head height. That span is this set's top. It replaces the face-to-camera top distance in meters.
+
+**Pose overlay.** During framing, calibration, and Ready, the preview draws the live pose on the camera feed. `VNDetectHumanBodyPoseRequest` already returns normalized 2D points in 0...1. The native preview, or the JS view that hosts it, projects those points into the preview view's aspect-fill coordinate space. The front camera preview is mirrored, and the overlay uses the same mirror so each dot stays on the joint the person sees. Confident joints draw as crisp dots with connecting segments in the active accent. Missing or low-confidence joints are left off, or drawn faintly, and a segment is drawn only when both of its joints are confident. The overlay is display only. Counting still uses the joint samples, and no image leaves the phone.
 
 **Rep rule, shared by phone and server.**
 
@@ -218,6 +220,7 @@ Behavioral tests, not coverage for its own sake.
 **App**
 
 - How it works, setup, framing, Ready, counting, missing wrists, dim light, and Settings show the copy in this RFC.
+- Framing, calibration, and Ready draw the pose overlay on the camera preview. Confident joints sit on the head, shoulders, elbows, and wrists. Missing wrists drop off the overlay. Dim light leaves the overlay faint or broken.
 - The spoken counter does not run. A counted rep plays the sound unless Rep sound is off.
 - Start is shown on an iPhone on iOS 26 with a camera, including phones without Face ID.
 - The live depth chart plots the normalized shoulder-to-wrist drop.
@@ -271,3 +274,4 @@ None. Jack answered all eight questions on 2026-12-24. See the decision log.
 | 2026-12-24 | Question 7: raise `minimum_version` only after the pose build is available to install. | Jack |
 | 2026-12-24 | Question 8: include pose counting in the App Store review build for #104. | Jack |
 | 2026-12-24 | Status: In review. All eight open questions are answered. | Jack |
+| 2026-12-24 | During framing, calibration, and Ready, the camera preview shows a live pose-estimation skeleton overlay of the tracked upper-body joints. | Jack |

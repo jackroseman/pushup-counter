@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>RFC 0021 mockups</title>
+  <style>
+    @font-face { font-family: Inter; src: url("file:///usr/share/fonts/truetype/macos/Inter-Regular.ttf"); font-weight: 400; }
+    @font-face { font-family: Inter; src: url("file:///usr/share/fonts/truetype/macos/Inter-Medium.ttf"); font-weight: 500; }
+    @font-face { font-family: Inter; src: url("file:///usr/share/fonts/truetype/macos/Inter-SemiBold.ttf"); font-weight: 600; }
+    @font-face { font-family: Inter; src: url("file:///usr/share/fonts/truetype/macos/Inter-Bold.ttf"); font-weight: 700; }
+    html, body { margin: 0; background: #000; width: 402px; height: 874px; overflow: hidden; }
+    .phone {
+      display: none;
+      flex-direction: column;
+      width: 402px;
+      height: 874px;
+      background: #000;
+      color: #fff;
+      font-family: Inter, system-ui, sans-serif;
+      box-sizing: border-box;
+      padding: 12px 20px 20px;
+      position: relative;
+    }
+    .bar { height: 44px; display: flex; align-items: center; justify-content: space-between; position: relative; }
+    .bar .title { position: absolute; left: 56px; right: 56px; text-align: center; font-size: 13px; font-weight: 500; color: rgba(235,235,245,.6); }
+    .iconbtn {
+      width: 36px; height: 36px; border-radius: 18px; background: rgba(255,255,255,.10);
+      display: flex; align-items: center; justify-content: center; color: #fff; font-size: 16px;
+    }
+    .spacer { width: 36px; }
+    h1 { font-size: 22px; line-height: 28px; font-weight: 700; margin: 0; text-align: center; }
+    .sub { margin: 8px auto 0; max-width: 300px; text-align: center; font-size: 17px; line-height: 24px; color: rgba(235,235,245,.6); }
+    .btn {
+      height: 56px; border-radius: 999px; display: flex; align-items: center; justify-content: center;
+      font-size: 17px; font-weight: 600;
+    }
+    .btn.gray { background: #1C1C1E; color: #fff; }
+    .btn.primary { background: #fff; color: #000; }
+    .btn.plain { height: 48px; background: transparent; color: rgba(235,235,245,.6); font-weight: 600; }
+    .grow { flex: 1; display: flex; flex-direction: column; }
+    .card {
+      height: 380px; border-radius: 16px; border: 1px solid rgba(255,255,255,.10);
+      background: #0A0A0C; position: relative; overflow: hidden; margin-top: 18px;
+    }
+    .pill {
+      position: absolute; top: 14px; height: 26px; padding: 0 10px; border-radius: 999px;
+      font-size: 13px; display: flex; align-items: center; gap: 4px;
+    }
+    .pill.left { left: 14px; }
+    .pill.right { right: 14px; }
+    .pill.signal { background: rgba(48,209,88,.14); color: #30D158; }
+    .pill.neutral { background: rgba(255,255,255,.08); color: #fff; }
+    .brackets { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+    .progress { width: 200px; height: 6px; border-radius: 999px; background: #2C2C2E; margin: 18px auto 0; overflow: hidden; }
+    .progress > span { display: block; height: 100%; background: #30D158; }
+    .center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .count { font-size: 180px; font-weight: 700; letter-spacing: -4px; line-height: 1; font-variant-numeric: tabular-nums; }
+    .meta { display: flex; align-items: center; gap: 10px; margin-top: 10px; color: rgba(235,235,245,.6); font-size: 15px; font-weight: 500; }
+    .q { background: #fff; color: #000; border-radius: 999px; padding: 2px 8px; font-size: 12px; font-weight: 600; }
+    .chart {
+      align-self: stretch; margin-top: 26px; background: #111113; border-radius: 16px; padding: 14px;
+    }
+    .charthead { display: flex; justify-content: space-between; font-size: 13px; font-weight: 500; }
+    .charthead .ok { color: #30D158; font-size: 12px; font-weight: 400; }
+    .charthead .bad { color: rgba(235,235,245,.6); font-size: 12px; font-weight: 400; }
+    .howto-title { font-size: 34px; line-height: 41px; font-weight: 700; margin: 14px 0 0; }
+    .step { display: flex; gap: 16px; margin-top: 26px; }
+    .tile { width: 52px; height: 52px; border-radius: 14px; background: #1C1C1E; display: flex; align-items: center; justify-content: center; flex: none; }
+    .kicker { font-size: 12px; font-weight: 600; color: rgba(235,235,245,.6); }
+    .step h2 { font-size: 17px; line-height: 22px; margin: 2px 0 0; font-weight: 600; }
+    .step p { font-size: 15px; line-height: 20px; margin: 2px 0 0; color: rgba(235,235,245,.6); }
+    .art { margin-top: 30px; height: 150px; border-radius: 16px; background: #111113; display: flex; align-items: flex-end; justify-content: center; }
+    .settings h1 { text-align: left; font-size: 17px; }
+    .section { margin-top: 22px; color: rgba(235,235,245,.6); font-size: 13px; }
+    .group { margin-top: 8px; background: #1C1C1E; border-radius: 14px; overflow: hidden; }
+    .row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; min-height: 44px; }
+    .row + .row { border-top: 1px solid rgba(255,255,255,.10); }
+    .row .label { flex: 1; font-size: 17px; }
+    .row .value { color: rgba(235,235,245,.6); font-size: 17px; }
+    .switch { width: 51px; height: 31px; border-radius: 999px; background: #30D158; position: relative; }
+    .switch:after { content: ""; position: absolute; right: 2px; top: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; }
+    .ring {
+      width: 220px; height: 220px; border-radius: 50%;
+      border: 8px solid rgba(255,255,255,.12);
+      border-top-color: #fff; border-right-color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 96px; font-weight: 700;
+    }
+    .hero { font-size: 96px; font-weight: 700; line-height: 1; }
+    .todaycard { margin-top: 24px; background: #111113; border-radius: 16px; padding: 16px; }
+    .todayhead { display: flex; justify-content: space-between; font-size: 17px; font-weight: 600; }
+    .todaybar { margin-top: 12px; height: 6px; border-radius: 999px; background: #2C2C2E; }
+    .todaybar span { display: block; width: 58%; height: 100%; background: #fff; border-radius: 999px; }
+  </style>
+</head>
+<body>
+  <div class="phone" id="mockup-howto">
+    <div class="bar"><div class="iconbtn">‹</div></div>
+    <div class="howto-title">How it works</div>
+    <div class="step"><div class="tile">▢</div><div><div class="kicker">STEP 1</div><h2>Prop your phone up</h2><p>About 3 to 4 feet away, facing you or at an angle.</p></div></div>
+    <div class="step"><div class="tile">☺</div><div><div class="kicker">STEP 2</div><h2>Get into position</h2><p>Keep your head, shoulders, and arms in view.</p></div></div>
+    <div class="step"><div class="tile">♪</div><div><div class="kicker">STEP 3</div><h2>Listen for each rep</h2><p>A sound plays when a rep counts, so you never need to look.</p></div></div>
+    <div class="art">
+      <svg width="300" height="130" viewBox="0 0 300 130">
+        <line x1="10" y1="120" x2="290" y2="120" stroke="rgba(235,235,245,.30)" stroke-width="1.5"/>
+        <rect x="28" y="78" width="10" height="42" rx="2" fill="#fff"/>
+        <path d="M90 98 L160 82 L250 96" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <circle cx="160" cy="70" r="11" stroke="#fff" stroke-width="3" fill="none"/>
+        <path d="M118 92 L112 120 M214 92 L222 120" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="grow"></div>
+    <div class="btn primary">Try a set</div>
+    <div class="btn plain">Maybe later</div>
+  </div>
+
+  <div class="phone" id="mockup-setup">
+    <div class="bar">
+      <div class="iconbtn">×</div>
+      <div class="title">Get set</div>
+      <div class="iconbtn">i</div>
+    </div>
+    <div class="grow" style="align-items:center; padding-top:90px;">
+      <svg width="220" height="220" viewBox="0 0 220 220">
+        <rect x="92" y="28" width="36" height="72" rx="8" fill="none" stroke="#fff" stroke-width="3"/>
+        <path d="M78 168 L110 108 L142 168" fill="none" stroke="#30D158" stroke-width="3" stroke-linecap="round"/>
+        <line x1="40" y1="188" x2="180" y2="188" stroke="rgba(235,235,245,.30)" stroke-width="2"/>
+      </svg>
+      <h1 style="margin-top:44px;">Prop your phone up</h1>
+      <p class="sub">About 3 to 4 feet away. Face the screen, or stand at an angle.</p>
+    </div>
+  </div>
+
+  <div class="phone" id="mockup-framing">
+    <div class="bar">
+      <div class="iconbtn">×</div>
+      <div class="title">Get set</div>
+      <div class="iconbtn">i</div>
+    </div>
+    <div class="card">
+      <div class="pill left signal">✓ Shoulders</div>
+      <div class="pill right signal">Wrists</div>
+      <div class="brackets">
+        <svg width="220" height="250" viewBox="0 0 220 250">
+          <path d="M18 42 V18 H42 M178 18 H202 V42 M18 208 V232 H42 M178 232 H202 V208" fill="none" stroke="#30D158" stroke-width="2.5" stroke-linecap="round"/>
+          <circle cx="110" cy="58" r="16" fill="none" stroke="#fff" stroke-width="3"/>
+          <path d="M70 92 H150 L168 150 M70 92 L52 150" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+          <path d="M86 92 L78 168 M134 92 L142 168" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+      </div>
+    </div>
+    <div style="margin-top:28px;">
+      <h1>Get into the top position</h1>
+      <p class="sub">Hold still with your arms straight.</p>
+      <div class="progress"><span style="width:72%"></span></div>
+    </div>
+  </div>
+
+  <div class="phone" id="mockup-ready">
+    <div class="bar">
+      <div class="iconbtn">×</div>
+      <div class="title">Get set</div>
+      <div class="spacer"></div>
+    </div>
+    <div class="grow" style="align-items:center; padding-top:120px;">
+      <div class="ring">2</div>
+      <h1 style="margin-top:44px;">Ready</h1>
+      <p class="sub">Hold the top position.</p>
+    </div>
+    <div class="btn plain">Start over</div>
+  </div>
+
+  <div class="phone" id="mockup-counting">
+    <div class="bar">
+      <div class="iconbtn">×</div>
+      <div class="title">Set 1 · 0:41</div>
+      <div class="iconbtn">♪</div>
+    </div>
+    <div class="center">
+      <div class="count">17</div>
+      <div class="meta"><span>reps</span><span class="q">Full</span></div>
+      <div class="chart">
+        <div class="charthead"><span>Live depth</span><span class="ok">In frame</span></div>
+        <svg width="100%" height="92" viewBox="0 0 320 92" style="margin-top:8px;">
+          <text x="286" y="16" fill="rgba(235,235,245,.4)" font-size="10">Top</text>
+          <text x="286" y="50" fill="rgba(235,235,245,.4)" font-size="10">Good</text>
+          <text x="286" y="80" fill="rgba(235,235,245,.4)" font-size="10">Full</text>
+          <rect x="8" y="62" width="268" height="22" fill="rgba(48,209,88,.10)"/>
+          <path d="M12 18 C 40 18, 48 74, 72 74 S 104 18, 128 18 S 156 76, 180 76 S 212 18, 236 18 S 258 70, 276 22" fill="none" stroke="#fff" stroke-width="2"/>
+          <circle cx="276" cy="22" r="4" fill="#30D158"/>
+        </svg>
+      </div>
+    </div>
+    <div class="btn gray">End set</div>
+  </div>
+
+  <div class="phone" id="mockup-missing-wrists">
+    <div class="bar">
+      <div class="iconbtn">×</div>
+      <div class="title">Set 1 · 0:18</div>
+      <div class="iconbtn">♪</div>
+    </div>
+    <div class="center">
+      <div class="count">6</div>
+      <div class="meta"><span>reps</span></div>
+      <div class="chart">
+        <div class="charthead"><span>Live depth</span><span class="bad">Can't see your wrists</span></div>
+        <p class="sub" style="margin-top:18px;">Step back so your arms are in view.</p>
+      </div>
+    </div>
+    <div class="btn gray">End set</div>
+  </div>
+
+  <div class="phone" id="mockup-dim-light">
+    <div class="bar">
+      <div class="iconbtn">×</div>
+      <div class="title">Get set</div>
+      <div class="iconbtn">i</div>
+    </div>
+    <div class="card">
+      <div class="pill left neutral">Shoulders</div>
+      <div class="pill right neutral">Wrists</div>
+      <div class="brackets">
+        <svg width="124" height="152" viewBox="0 0 124 152">
+          <path d="M2 20 V2 H20 M104 2 H122 V20 M2 132 V150 H20 M104 150 H122 V132" fill="none" stroke="rgba(235,235,245,.60)" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+    </div>
+    <div style="margin-top:28px;">
+      <h1>Need more light</h1>
+      <p class="sub">Turn on a light so the camera can see you.</p>
+      <div class="progress"><span style="width:0%"></span></div>
+    </div>
+  </div>
+
+  <div class="phone settings" id="mockup-settings">
+    <div class="bar"><div class="iconbtn">‹</div><h1 style="margin-left:8px;">Settings</h1><div class="spacer"></div></div>
+    <div class="section">Goal</div>
+    <div class="group"><div class="row"><div class="tile" style="width:28px;height:28px;border-radius:8px;">◎</div><div class="label">Daily goal</div><div class="value">50 a day ›</div></div></div>
+    <div class="section">During a set</div>
+    <div class="group"><div class="row"><div class="tile" style="width:28px;height:28px;border-radius:8px;">♪</div><div class="label">Rep sound</div><div class="switch"></div></div></div>
+    <div class="section">Notifications</div>
+    <div class="group">
+      <div class="row"><div class="tile" style="width:28px;height:28px;border-radius:8px;">◉</div><div class="label">Notifications<div class="sub" style="text-align:left;margin:0;max-width:none;font-size:13px;line-height:18px;">Stay on top of challenges and scores without opening the app.</div></div><div class="btn gray" style="height:34px;padding:0 12px;font-size:15px;">Turn on</div></div>
+      <div class="row"><div class="label">Daily reminder</div><div class="value">6:00 PM ›</div></div>
+    </div>
+  </div>
+
+  <div class="phone" id="mockup-summary">
+    <div class="bar"><div class="spacer"></div><div class="spacer"></div><div class="iconbtn">⇧</div></div>
+    <div class="center" style="justify-content:flex-start; padding-top:36px;">
+      <div class="hero">17</div>
+      <div class="meta">reps · 0:41</div>
+      <div class="todaycard" style="align-self:stretch;">
+        <div class="todayhead"><span>Today</span><span>39 of 50</span></div>
+        <div class="todaybar"><span></span></div>
+        <p class="sub" style="text-align:left;margin:8px 0 0;max-width:none;font-size:13px;">11 to go</p>
+      </div>
+    </div>
+    <div class="btn primary">Done</div>
+    <div class="btn plain">Set details</div>
+  </div>
+</body>
+</html>

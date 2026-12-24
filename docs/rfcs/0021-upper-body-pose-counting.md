@@ -70,7 +70,7 @@ Today's set flow, read from `src/session/useSession.ts` and `src/screens/Session
 
 Copy stays plain. Native controls stay native: the system camera permission alert, the existing set bar, and the existing buttons.
 
-1. **How it works.** Step 1 is **Prop your phone up.** About 3 to 4 feet away, facing you or at an angle. Step 2 is **Get into position.** Keep your head, shoulders, and arms in view. Step 3 is **Listen for each rep.** A sound plays when a rep counts, so you never need to look. The drawing shows the phone standing in front of the person, not lying under the chest.
+1. **How it works.** Step 1 is **Prop your phone up.** About 3 to 4 feet away, facing you or at an angle. Step 2 is **Get into position.** Keep your head, shoulders, and arms in view. Step 3 is **Listen for each rep.** A sound plays when a rep counts, so you never need to look. The setup illustration shows the phone standing in front of the person.
 2. **Setup.** After Start, the set screen says **Prop your phone up.** About 3 to 4 feet away. Face the screen, or stand at an angle. The lay-flat level goes away. The phone no longer has to lie on the floor.
 3. **Framing and calibration.** The same card used today for the face becomes a camera preview of the upper body. Pills read **Shoulders** and **Wrists**. The title is **Get into the top position.** The line is **Hold still with your arms straight.** The hold-still bar stays. Calibration records the top: shoulder-to-wrist vertical span, elbow angles, and head height.
 4. **Ready.** The 3-2-1 countdown stays. The line becomes **Hold the top position.** **Start over** stays.
@@ -83,9 +83,11 @@ Copy stays plain. Native controls stay native: the system camera permission aler
 
 Today has no Start button on a phone without Face ID. After this change, Start depends on a camera and on pose being available, not on TrueDepth.
 
+**Asset.** How it works and the setup screen ship a generated studio illustration of the phone propped in front of the person. The live set uses the camera preview. Hand-drawn SVG stick figures are not used.
+
 ## Mockups
 
-Frames were traced from the live session and setup screens on `dev` at `d2479bdcf9ded4930b68774d2f7778251c2ec1a8`. Current frames are the real preview renders. Mockup frames use the same tokens in `src/ui/tokens.ts`, the same set bar and buttons as `src/screens/SessionScreen.tsx`, and the same card layout as `src/session/FaceCentering.tsx`. The preview cannot run Vision, so the camera card is a stand-in. Source and reproduce steps are in [assets/0021/src/README.md](assets/0021/src/README.md).
+Frames were traced from the live session and setup screens on `dev` at `d2479bdcf9ded4930b68774d2f7778251c2ec1a8`. Current frames are the real preview renders. Mockup frames use the same tokens in `src/ui/tokens.ts`, the same set bar and buttons as `src/screens/SessionScreen.tsx`, and the same card layout as `src/session/FaceCentering.tsx`. The preview cannot run Vision, so the camera card uses a still of the upper body in the top position. Setup frames use a studio illustration of the propped phone. Source and reproduce steps are in [assets/0021/src/README.md](assets/0021/src/README.md).
 
 Today: How it works tells you to put the phone on the floor and look down.
 
@@ -286,3 +288,4 @@ Behavioral tests, not coverage for its own sake.
 | 2026-12-24 | Replace Face ID outright with Apple Vision upper-body pose (head, shoulders, elbows, wrists). Delete Face ID and ARKit face tracking. Do not keep two modes. Phone propped about 3 to 4 feet away, front or 45°. | Jack |
 | 2026-12-24 | Remove the spoken voice counter. Play an audible sound for each counted rep. | Jack |
 | 2026-12-24 | Live counting stays duplicated on phone and server, kept honest with shared CI fixtures. Upload normalized pose and rep telemetry only, never video. | Jack |
+| 2026-12-24 | Mockups use a studio setup illustration and a camera still. Stick-figure drawings are out. The shipped How it works and setup screens use a generated studio asset. | Jack |

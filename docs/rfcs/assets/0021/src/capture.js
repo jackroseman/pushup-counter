@@ -187,6 +187,13 @@ async function captureMockups() {
   const page = await context.newPage();
   const html = 'file://' + path.join(SRC, 'mockups.html');
   await page.goto(html, { waitUntil: 'networkidle' });
+  await page.evaluate(async () => {
+    const images = [...document.images];
+    await Promise.all(images.map((img) => (img.complete ? Promise.resolve() : new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+    }))));
+  });
   const frames = [
     'mockup-howto',
     'mockup-setup',
@@ -212,7 +219,7 @@ async function captureMockups() {
 from PIL import Image
 import sys
 im = Image.open(sys.argv[1]).convert('RGB')
-im.resize((im.width * 3, im.height * 3), Image.Resampling.NEAREST).save(sys.argv[2])
+im.resize((im.width * 3, im.height * 3), Image.Resampling.LANCZOS).save(sys.argv[2])
 `, raw1, raw], { encoding: 'utf8' });
     if (up.status) throw new Error(up.stderr || 'upscale failed');
     quantize(raw, path.join(OUT, `${id}.png`), 'MOCKUP');

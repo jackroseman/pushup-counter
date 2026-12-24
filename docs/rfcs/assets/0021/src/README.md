@@ -13,7 +13,8 @@ frames. It is not an app change.
   `src/screens/SummaryScreen.tsx`, `src/screens/SettingsScreen.tsx`.
 - `mockup-*` frames are proposed. They are HTML drawn to the same tokens in
   `src/ui/tokens.ts` and the same session chrome as `SessionScreen.tsx`. The preview
-  cannot run Vision pose, so the camera card is a stand-in, not a live frame.
+  cannot run Vision pose, so the camera card uses `camera-preview.jpg`. Setup frames
+  use `setup-illustration.jpg`. Both files live next to this README.
 - The preview uses synthetic fixtures (Sunny, Brett, Jack). No real accounts or data.
 
 ## Reproduce

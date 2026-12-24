@@ -163,7 +163,7 @@ The camera is the front camera by default, so the person can see the count (ques
 
 **Shared CI fixtures.** Check in JSON pose traces: a clean front set, a 45° set, a shallow dip, a head bob with no shoulder drop, wrists leaving the frame, dim-light low confidence, and a bounce faster than the debounce. Jest runs them through the phone judge. `supabase/tests` runs the same fixtures through `submit_set` and `rep_metrics`. A change to one copy without the other fails CI.
 
-**Sound, and removing speech.** Delete `expo-speech` use, `say()`, spoken calibration hints, spoken "Go", spoken lock distance, and spoken "Done. N pushups." Play one short bundled sound when a counted rep lands. Keep `enablePlaybackAudioSession`, and keep the `.playback` category so the sound is heard with the silent switch on, matching today's spoken count (question 5). Duck other audio. Do not use `.spokenAudio` once speech is gone. The session speaker button and the Settings switch mute this sound.
+**Sound, and removing speech.** Delete `expo-speech` use, `say()`, spoken calibration hints, spoken "Go", spoken lock distance, and spoken "Done. N pushups." Play one short bundled sound when a counted rep lands. Keep `enablePlaybackAudioSession`, and keep the `.playback` category so the sound is heard with the silent switch on, matching today's spoken count (question 4). Duck other audio. Do not use `.spokenAudio` once speech is gone. The session speaker button and the Settings switch mute this sound.
 
 **Phone-moved check.** Replace the "must stay flat" trip with a trip when gravity leaves the orientation recorded at setup by more than the current trip angle, held for the current trip time. Floor vibration still must not end a set.
 
@@ -221,7 +221,7 @@ Behavioral tests, not coverage for its own sake.
 
 - Front view and 45° view, small room, 3 to 4 feet.
 - Count by hand against the app and against the server count after upload.
-- Silent switch on: the rep sound still plays, if question 5 is accepted as recommended.
+- Silent switch on: the rep sound still plays, if question 4 is accepted as recommended.
 
 ## Rollout and migration
 

@@ -18,6 +18,7 @@ import {
   SetupTiltMonitor,
   SetupTiltSnapshot,
   TraceRecorder,
+  carryPoseJoints,
   missingJoints,
   poseDropRatio,
   poseUsable,
@@ -33,7 +34,7 @@ import { deviceTimeZone } from '../backend/profile';
 import { BattleRules, EndReason, sessionClockTick } from '../battles/battleClock';
 import { lastCountedAtAfterRep, singleFlight, type IdleRule } from './idleEnd';
 import { DEFAULT_APP_SETTINGS } from '../backend/appSettings';
-import { missingJointStatus } from './sessionView';
+import { countdownLeft, missingJointStatus } from './sessionView';
 
 const KEEP_AWAKE_TAG = 'pushup-session';
 export const COUNTDOWN_SECONDS = 3;
@@ -139,6 +140,7 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions, id
   const calibratedElbow = useRef<number | null>(null);
   const lastTrackedAt = useRef(0);
   const lastMissing = useRef<SessionState['missing']>(null);
+  const lastGoodPose = useRef<PoseSample | null>(null);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const cancelled = useRef(false);
@@ -234,13 +236,13 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions, id
         countdown: COUNTDOWN_SECONDS,
         status: 'Hold the top position.',
       });
-      let left = COUNTDOWN_SECONDS;
+      const lockedAt = Date.now();
       clearCountdown();
       countdownTimer.current = setInterval(() => {
-        left -= 1;
+        const left = countdownLeft(lockedAt, Date.now(), COUNTDOWN_SECONDS);
         if (left <= 0) goActive();
         else patch({ countdown: left });
-      }, 1000);
+      }, 200);
     },
     [goActive, patch],
   );
@@ -259,6 +261,7 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions, id
   const resetSetup = () => {
     resetDetector();
     tilt.current.reset();
+    lastGoodPose.current = null;
   };
 
   const startPlacing = useCallback(() => {
@@ -308,7 +311,10 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions, id
     soundOn = true;
     const subs = [
       PushupSensors.addListener('onPose', (e) => {
-        const sample = asPose(e);
+        const raw = asPose(e);
+        const sample = carryPoseJoints(lastGoodPose.current, raw);
+        if (poseUsable(raw)) lastGoodPose.current = raw;
+        else if (poseUsable(sample)) lastGoodPose.current = sample;
         const usable = poseUsable(sample);
         if (usable) lastTrackedAt.current = e.timestamp;
         lastMissing.current = missingJoints(sample);
@@ -317,7 +323,7 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions, id
           const snap = g.add(sample);
           if (snap.result) {
             onLocked(snap.result.calibration, snap);
-          } else if (e.timestamp - lastGuidePush.current >= GUIDE_UI_MS) {
+          } else if (e.timestamp - lastGuidePush.current >= GUIDE_UI_MS || snap.progress >= 1) {
             lastGuidePush.current = e.timestamp;
             setState((s) => (s.phase === 'calibrating' ? { ...s, guide: snap } : s));
           }

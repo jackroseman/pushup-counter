@@ -1,4 +1,4 @@
-import { clockText, countdownProgress, countingTitle, framingView, missingJointStatus, nextSetNumber, setElapsedMs, toBeatLine, TOP_POSITION_LINE } from '../src/session/sessionView';
+import { clockText, countdownLeft, countdownProgress, countingTitle, framingView, missingJointStatus, nextSetNumber, setElapsedMs, toBeatLine, TOP_POSITION_LINE } from '../src/session/sessionView';
 import type { Battle } from '../src/battles/model';
 import type { GuideSnapshot } from '../src/core';
 
@@ -56,6 +56,16 @@ describe('sessionView', () => {
     expect(countdownProgress(3, 3)).toBe(1);
     expect(countdownProgress(2, 3)).toBeCloseTo(2 / 3);
     expect(countdownProgress(null, 3)).toBe(0);
+  });
+
+  it('keeps Ready on a wall clock for the full three seconds', () => {
+    const start = 1_000_000;
+    expect(countdownLeft(start, start, 3)).toBe(3);
+    expect(countdownLeft(start, start + 999, 3)).toBe(3);
+    expect(countdownLeft(start, start + 1000, 3)).toBe(2);
+    expect(countdownLeft(start, start + 2000, 3)).toBe(1);
+    expect(countdownLeft(start, start + 2999, 3)).toBe(1);
+    expect(countdownLeft(start, start + 3000, 3)).toBe(0);
   });
 
   it('shows the plain line when the pose is right and the hint otherwise', () => {

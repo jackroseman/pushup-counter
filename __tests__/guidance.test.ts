@@ -73,6 +73,19 @@ describe('CalibrationGuide', () => {
     expect(g.locked).toBe(true);
   });
 
+  it('reaches a full hold instead of stopping just under 1', () => {
+    const g = new CalibrationGuide();
+    let snap = g.add(poseAt(0));
+    for (let t = 33; t <= 1960; t += 33) snap = g.add(poseAt(t));
+    expect(snap.progress).toBeGreaterThan(0.97);
+    expect(snap.progress).toBeLessThan(1);
+    expect(snap.result).toBeNull();
+    snap = g.add(poseAt(2000));
+    expect(snap.progress).toBe(1);
+    expect(snap.result?.ok).toBe(true);
+    expect(g.locked).toBe(true);
+  });
+
   it('does not fill the hold when the camera is too close to calibrate', () => {
     const g = new CalibrationGuide();
     let snap = g.add(closePose(0));

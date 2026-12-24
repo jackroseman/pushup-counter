@@ -53,6 +53,14 @@ export function countdownProgress(value: number | null, total: number): number {
   return Math.max(0, Math.min(1, value / total));
 }
 
+/** Seconds left in a wall-clock countdown. 3, then 2, then 1, then 0 when the hold is over. */
+export function countdownLeft(startedAt: number, now: number, totalS: number): number {
+  if (!Number.isFinite(startedAt) || !Number.isFinite(now) || totalS <= 0) return 0;
+  const elapsed = Math.max(0, now - startedAt);
+  if (elapsed >= totalS * 1000) return 0;
+  return Math.max(1, totalS - Math.floor(elapsed / 1000));
+}
+
 export const TOP_POSITION_LINE = 'Hold still with your arms straight.';
 
 export function framingView(guide: GuideSnapshot | null): {

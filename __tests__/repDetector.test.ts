@@ -1,4 +1,4 @@
-import { PoseCalibrator, Rep, RepDetector, poseDropRatio, shoulderWristSpan } from '../src/core';
+import { PoseCalibrator, Rep, RepDetector, carryPoseJoints, poseDropRatio, shoulderWristSpan } from '../src/core';
 import { poseAt } from './helpers/poseAt';
 
 const DT = 33;
@@ -119,6 +119,27 @@ describe('RepDetector - pose counting', () => {
     t += lostFor * DT;
     const back = feed(det, [...hold(0, 8, t)]);
     expect(back.filter((r) => r.quality === 'full' || r.quality === 'good')).toHaveLength(0);
+  });
+
+  it('keeps a deep bottom when shoulder confidence dips for a few frames', () => {
+    const det = new RepDetector({}, cal);
+    let last = poseAt(0);
+    const push = (sample: ReturnType<typeof poseAt>) => {
+      const carried = carryPoseJoints(last, sample);
+      if (carried.leftShoulder && carried.leftShoulder.confidence >= 0.3) last = carried;
+      return det.onPose(carried);
+    };
+    for (const s of hold(0, 5, 0)) push(s);
+    const down = ramp(0, 0.95, 12, 5 * DT);
+    for (const s of down) push(s);
+    const t = down[down.length - 1].t;
+    const lost = Array.from({ length: 6 }, (_, i) => poseAt(t + (i + 1) * DT, { drop: 0.95, shoulders: false }));
+    for (const s of lost) expect(push(s)).toBeNull();
+    const up = ramp(0.95, 0, 12, lost[lost.length - 1].t);
+    const reps = [...up, ...hold(0, 4, up[up.length - 1].t + DT)].map(push).filter((r): r is Rep => r !== null);
+    expect(reps).toHaveLength(1);
+    expect(reps[0].quality === 'full' || reps[0].quality === 'good').toBe(true);
+    expect(reps[0].poseLostAtBottom).toBe(false);
   });
 
   it('counts two reps closer than the debounce as one', () => {

@@ -94,7 +94,10 @@ private final class PoseOverlayLayer: CALayer {
     func point(_ joint: PoseJoint?) -> CGPoint? {
       guard let joint, let preview else { return nil }
       // Vision origin is bottom-left; capture device point origin is top-left.
-      let device = CGPoint(x: joint.x, y: 1 - joint.y)
+      // The video-data output is mirrored, so Vision x is already selfie-mirrored.
+      // layerPointConverted expects an unmirrored capture-device point and applies
+      // the preview connection's mirroring, so undo the Vision mirror here.
+      let device = CGPoint(x: 1 - joint.x, y: 1 - joint.y)
       return preview.layerPointConverted(fromCaptureDevicePoint: device)
     }
 

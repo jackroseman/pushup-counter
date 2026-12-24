@@ -33,6 +33,8 @@ final class PoseSessionHub: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
   private var lastEmit: CFTimeInterval = 0
   private var minInterval: TimeInterval = 1.0 / 30.0
   private var lastTracked = false
+  private var latestSample: PoseSampleNative?
+  private var deliveryScheduled = false
   var onSample: ((PoseSampleNative, Double) -> Void)?
   var onError: ((String) -> Void)?
   var onJoints: ((PoseSampleNative) -> Void)?
@@ -66,7 +68,9 @@ final class PoseSessionHub: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
 
   private func configure() -> Bool {
     session.beginConfiguration()
-    session.sessionPreset = .vga640x480
+    // 4:3 high keeps the front camera's vertical field of view. VGA is too coarse for
+    // shoulders at the bottom of a floor push-up; 16:9 presets crop that vertical view.
+    session.sessionPreset = session.canSetSessionPreset(.high) ? .high : .vga640x480
     defer { session.commitConfiguration() }
 
     guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front) else {
@@ -88,10 +92,13 @@ final class PoseSessionHub: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
     guard session.canAddOutput(output) else { return false }
     session.addOutput(output)
     if let connection = output.connection(with: .video) {
-      if connection.isVideoOrientationSupported {
+      if connection.isVideoRotationAngleSupported(90) {
+        connection.videoRotationAngle = 90
+      } else if connection.isVideoOrientationSupported {
         connection.videoOrientation = .portrait
       }
       if connection.isVideoMirroringSupported {
+        connection.automaticallyAdjustsVideoMirroring = false
         connection.isVideoMirrored = true
       }
     }
@@ -117,10 +124,20 @@ final class PoseSessionHub: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
     let observation = request.results?.first
     let sample = Self.read(observation)
     let timestamp = Date().timeIntervalSince1970 * 1000.0
+    // Overlay stays on the main queue. JS pose events leave the vision queue so a
+    // preview layout stall cannot freeze calibration with the hold bar stuck near full.
+    self.onSample?(sample, timestamp)
     DispatchQueue.main.async {
-      self.onJoints?(sample)
-      self.onSample?(sample, timestamp)
+      self.latestSample = sample
       self.lastTracked = sample.tracked
+      if self.deliveryScheduled { return }
+      self.deliveryScheduled = true
+      DispatchQueue.main.async {
+        self.deliveryScheduled = false
+        if let latest = self.latestSample {
+          self.onJoints?(latest)
+        }
+      }
     }
   }
 

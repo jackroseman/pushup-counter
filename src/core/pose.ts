@@ -83,7 +83,45 @@ export function shoulderWristSpan(sample: PoseSample, floor = DEFAULT_JOINT_CONF
   const wrists = meanY([sample.leftWrist!, sample.rightWrist!]);
   if (shoulders === null || wrists === null) return null;
   const span = shoulders - wrists;
-  return span > 0.005 ? span : null;
+  // A deep bottom can collapse the vertical span. Keep a tiny positive span so the
+  // sample still counts as tracked depth instead of a lost pose.
+  return span > 0.005 ? span : 0.005;
+}
+
+export const POSE_CARRY_MS = 400;
+
+const CARRY_JOINTS: JointName[] = [
+  'nose',
+  'leftShoulder',
+  'rightShoulder',
+  'leftElbow',
+  'rightElbow',
+  'leftWrist',
+  'rightWrist',
+];
+
+/**
+ * Fill a brief joint dropout from the last confident sample. Floor push-ups often lose
+ * shoulder confidence for a few frames at the bottom; dropping those frames cuts the
+ * depth chart and grades the rep shallow.
+ */
+export function carryPoseJoints(
+  previous: PoseSample | null,
+  sample: PoseSample,
+  floor = DEFAULT_JOINT_CONFIDENCE,
+  maxAgeMs = POSE_CARRY_MS,
+): PoseSample {
+  if (!previous || sample.t - previous.t > maxAgeMs || sample.t < previous.t) return sample;
+  const next: PoseSample = { ...sample };
+  let carried = false;
+  for (const name of CARRY_JOINTS) {
+    if (jointOk(sample[name], floor)) continue;
+    const held = previous[name];
+    if (!jointOk(held, floor)) continue;
+    next[name] = held;
+    carried = true;
+  }
+  return carried ? next : sample;
 }
 
 export function headHeight(sample: PoseSample, floor = DEFAULT_JOINT_CONFIDENCE): number | null {

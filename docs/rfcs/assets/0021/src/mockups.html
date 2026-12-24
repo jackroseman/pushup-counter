@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>RFC 0021 mockups</title>
+  <style>
+    @font-face { font-family: Inter; src: url("file:///usr/share/fonts/truetype/macos/Inter-Regular.ttf"); font-weight: 400; }
+    @font-face { font-family: Inter; src: url("file:///usr/share/fonts/truetype/macos/Inter-Medium.ttf"); font-weight: 500; }
+    @font-face { font-family: Inter; src: url("file:///usr/share/fonts/truetype/macos/Inter-SemiBold.ttf"); font-weight: 600; }
+    @font-face { font-family: Inter; src: url("file:///usr/share/fonts/truetype/macos/Inter-Bold.ttf"); font-weight: 700; }
+    html, body { margin: 0; background: #000; width: 402px; height: 874px; overflow: hidden; }
+    .phone {
+      display: none;
+      flex-direction: column;
+      width: 402px;
+      height: 874px;
+      background: #000;
+      color: #fff;
+      font-family: Inter, system-ui, sans-serif;
+      box-sizing: border-box;
+      padding: 12px 20px 20px;
+      position: relative;
+    }
+    .bar { height: 44px; display: flex; align-items: center; justify-content: space-between; position: relative; }
+    .bar .title { position: absolute; left: 56px; right: 56px; text-align: center; font-size: 13px; font-weight: 500; color: rgba(235,235,245,.6); }
+    .iconbtn {
+      width: 36px; height: 36px; border-radius: 18px; background: rgba(255,255,255,.10);
+      display: flex; align-items: center; justify-content: center; color: #fff; font-size: 16px;
+    }
+    .spacer { width: 36px; }
+    h1 { font-size: 22px; line-height: 28px; font-weight: 700; margin: 0; text-align: center; }
+    .sub { margin: 8px auto 0; max-width: 300px; text-align: center; font-size: 17px; line-height: 24px; color: rgba(235,235,245,.6); }
+    .btn {
+      height: 56px; border-radius: 999px; display: flex; align-items: center; justify-content: center;
+      font-size: 17px; font-weight: 600;
+    }
+    .btn.gray { background: #1C1C1E; color: #fff; }
+    .btn.primary { background: #fff; color: #000; }
+    .btn.plain { height: 48px; background: transparent; color: rgba(235,235,245,.6); font-weight: 600; }
+    .grow { flex: 1; display: flex; flex-direction: column; }
+    .card {
+      height: 380px; border-radius: 16px; border: 1px solid rgba(255,255,255,.10);
+      background: #0A0A0C; position: relative; overflow: hidden; margin-top: 18px;
+    }
+    .card.compact { height: 196px; margin-top: 8px; }
+    .preview {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; object-position: 50% 50%;
+    }
+    .card:not(.compact) .preview { object-fit: contain; background: #0A0A0C; }
+    .preview.show-wrists { object-position: 50% 88%; }
+    .preview-stack { position: absolute; inset: 0; }
+    .preview-stack.crop-wrists { transform: scale(1.42); transform-origin: 50% 22%; }
+    .preview-stack.crop-wrists .preview { object-position: 50% 18%; }
+    .preview.dim { filter: brightness(0.28) contrast(0.92) saturate(0.7); }
+    .pose-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; overflow: visible; }
+    .pill {
+      position: absolute; top: 14px; height: 26px; padding: 0 10px; border-radius: 999px;
+      font-size: 13px; display: flex; align-items: center; gap: 4px; z-index: 2;
+    }
+    .pill.left { left: 14px; }
+    .pill.right { right: 14px; }
+    .pill.signal { background: rgba(48,209,88,.14); color: #30D158; }
+    .pill.neutral { background: rgba(255,255,255,.08); color: #fff; }
+    .brackets { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 1; pointer-events: none; }
+    .progress { width: 200px; height: 6px; border-radius: 999px; background: #2C2C2E; margin: 18px auto 0; overflow: hidden; }
+    .progress > span { display: block; height: 100%; background: #30D158; }
+    .center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .count { font-size: 180px; font-weight: 700; letter-spacing: -4px; line-height: 1; font-variant-numeric: tabular-nums; }
+    .count.sm { font-size: 92px; letter-spacing: -2px; }
+    .meta { display: flex; align-items: center; gap: 10px; margin-top: 10px; color: rgba(235,235,245,.6); font-size: 15px; font-weight: 500; }
+    .q { background: #fff; color: #000; border-radius: 999px; padding: 2px 8px; font-size: 12px; font-weight: 600; }
+    .chart {
+      align-self: stretch; margin-top: 18px; background: #111113; border-radius: 16px; padding: 14px;
+    }
+    .charthead { display: flex; justify-content: space-between; font-size: 13px; font-weight: 500; }
+    .charthead .ok { color: #30D158; font-size: 12px; font-weight: 400; }
+    .charthead .bad { color: rgba(235,235,245,.6); font-size: 12px; font-weight: 400; }
+    .howto-title { font-size: 34px; line-height: 41px; font-weight: 700; margin: 14px 0 0; }
+    .step { display: flex; gap: 16px; margin-top: 26px; }
+    .tile { width: 52px; height: 52px; border-radius: 14px; background: #1C1C1E; display: flex; align-items: center; justify-content: center; flex: none; }
+    .kicker { font-size: 12px; font-weight: 600; color: rgba(235,235,245,.6); }
+    .step h2 { font-size: 17px; line-height: 22px; margin: 2px 0 0; font-weight: 600; }
+    .step p { font-size: 15px; line-height: 20px; margin: 2px 0 0; color: rgba(235,235,245,.6); }
+    .art { margin-top: 30px; height: 150px; border-radius: 16px; background: #111113; overflow: hidden; }
+    .art img, .setup-art img { width: 100%; height: 100%; object-fit: cover; object-position: 52% 58%; display: block; }
+    .setup-art { width: 100%; height: 220px; border-radius: 16px; overflow: hidden; background: #111113; }
+    .settings h1 { text-align: left; font-size: 17px; }
+    .section { margin-top: 22px; color: rgba(235,235,245,.6); font-size: 13px; }
+    .group { margin-top: 8px; background: #1C1C1E; border-radius: 14px; overflow: hidden; }
+    .row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; min-height: 44px; }
+    .settings .section { margin-top: 16px; }
+    .settings .row { padding: 10px 14px; min-height: 40px; }
+    .row + .row { border-top: 1px solid rgba(255,255,255,.10); }
+    .row .label { flex: 1; font-size: 17px; }
+    .row .value { color: rgba(235,235,245,.6); font-size: 17px; }
+    .switch { width: 51px; height: 31px; border-radius: 999px; background: #30D158; position: relative; }
+    .switch:after { content: ""; position: absolute; right: 2px; top: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; }
+    .ring {
+      width: 220px; height: 220px; border-radius: 50%;
+      border: 8px solid rgba(255,255,255,.12);
+      border-top-color: #fff; border-right-color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 96px; font-weight: 700;
+    }
+    .ring.sm { width: 132px; height: 132px; font-size: 64px; border-width: 6px; }
+    .hero { font-size: 96px; font-weight: 700; line-height: 1; }
+    .todaycard { margin-top: 24px; background: #111113; border-radius: 16px; padding: 16px; }
+    .todayhead { display: flex; justify-content: space-between; font-size: 17px; font-weight: 600; }
+    .todaybar { margin-top: 12px; height: 6px; border-radius: 999px; background: #2C2C2E; }
+    .todaybar span { display: block; width: 58%; height: 100%; background: #fff; border-radius: 999px; }
+    .ready-stage { position: relative; width: 100%; height: 280px; border-radius: 16px; overflow: hidden; margin-top: 18px; }
+    .ready-stage .preview { object-position: 50% 58%; }
+    .ready-stage .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.18), rgba(0,0,0,.55)); z-index: 1; }
+    .ready-stage .pose-overlay { z-index: 2; }
+    .ready-stage .ring { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,.28); z-index: 3; }
+  </style>
+</head>
+<body>
+  <div class="phone" id="mockup-howto">
+    <div class="bar"><div class="iconbtn">‹</div></div>
+    <div class="howto-title">How it works</div>
+    <div class="step"><div class="tile">▢</div><div><div class="kicker">STEP 1</div><h2>Prop your phone up</h2><p>About 3 to 4 feet away, facing you or at an angle.</p></div></div>
+    <div class="step"><div class="tile">☺</div><div><div class="kicker">STEP 2</div><h2>Get into position</h2><p>Keep your head, shoulders, and arms in view.</p></div></div>
+    <div class="step"><div class="tile">♪</div><div><div class="kicker">STEP 3</div><h2>Listen for each rep</h2><p>A sound plays when a rep counts, so you never need to look.</p></div></div>
+    <div class="art">
+      <img src="setup-illustration.jpg" alt="" />
+    </div>
+    <div class="grow"></div>
+    <div class="btn primary">Try a set</div>
+    <div class="btn plain">Maybe later</div>
+  </div>
+
+  <div class="phone" id="mockup-setup">
+    <div class="bar">
+      <div class="iconbtn">×</div>
+      <div class="title">Get set</div>
+      <div class="iconbtn">i</div>
+    </div>
+    <div class="grow" style="align-items:center; padding-top:72px;">
+      <div class="setup-art">
+        <img src="setup-illustration.jpg" alt="" />
+      </div>
+      <h1 style="margin-top:36px;">Prop your phone up</h1>
+      <p class="sub">About 3 to 4 feet away. Face the screen, or stand at an angle.</p>
+    </div>
+  </div>
+
+  <div class="phone" id="mockup-framing">
+    <div class="bar">
+      <div class="iconbtn">×</div>
+      <div class="title">Get set</div>
+      <div class="iconbtn">i</div>
+    </div>
+    <div class="card">
+      <div class="preview-stack">
+        <img class="preview" src="camera-preview.jpg" alt="" />
+        <svg class="pose-overlay" data-pose="full"></svg>
+      </div>
+      <div class="pill left signal">✓ Shoulders</div>
+      <div class="pill right signal">✓ Wrists</div>
+      <div class="brackets">
+        <svg width="220" height="250" viewBox="0 0 220 250">
+          <path d="M18 42 V18 H42 M178 18 H202 V42 M18 208 V232 H42 M178 232 H202 V208" fill="none" stroke="#30D158" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+    </div>
+    <div style="margin-top:28px;">
+      <h1>Get into the top position</h1>
+      <p class="sub">Hold still with your arms straight.</p>
+      <div class="progress"><span style="width:72%"></span></div>
+    </div>
+  </div>
+
+  <div class="phone" id="mockup-ready">
+    <div class="bar">
+      <div class="iconbtn">×</div>
+      <div class="title">Get set</div>
+      <div class="spacer"></div>
+    </div>
+    <div class="ready-stage">
+      <div class="preview-stack">
+        <img class="preview" src="camera-preview.jpg" alt="" />
+      </div>
+      <div class="shade"></div>
+      <svg class="pose-overlay" data-pose="full"></svg>
+      <div class="ring sm">2</div>
+    </div>
+    <div class="grow" style="align-items:center; padding-top:28px;">
+      <h1>Ready</h1>
+      <p class="sub">Hold the top position.</p>
+    </div>
+    <div class="btn plain">Start over</div>
+  </div>
+
+  <div class="phone" id="mockup-counting">
+    <div class="bar">
+      <div class="iconbtn">×</div>
+      <div class="title">Set 1 · 0:41</div>
+      <div class="iconbtn">♪</div>
+    </div>
+    <div class="card compact">
+      <img class="preview show-wrists" src="camera-preview.jpg" alt="" />
+    </div>
+    <div class="center">
+      <div class="count sm">17</div>
+      <div class="meta"><span>reps</span><span class="q">Full</span></div>
+      <div class="chart">
+        <div class="charthead"><span>Live depth</span><span class="ok">In frame</span></div>
+        <svg width="100%" height="92" viewBox="0 0 320 92" style="margin-top:8px;">
+          <text x="286" y="16" fill="rgba(235,235,245,.4)" font-size="10">Top</text>
+          <text x="286" y="50" fill="rgba(235,235,245,.4)" font-size="10">Good</text>
+          <text x="286" y="80" fill="rgba(235,235,245,.4)" font-size="10">Full</text>
+          <rect x="8" y="62" width="268" height="22" fill="rgba(48,209,88,.10)"/>
+          <path d="M12 18 C 40 18, 48 74, 72 74 S 104 18, 128 18 S 156 76, 180 76 S 212 18, 236 18 S 258 70, 276 22" fill="none" stroke="#fff" stroke-width="2"/>
+          <circle cx="276" cy="22" r="4" fill="#30D158"/>
+        </svg>
+      </div>
+    </div>
+    <div class="btn gray">End set</div>
+  </div>
+
+  <div class="phone" id="mockup-missing-wrists">
+    <div class="bar">
+      <div class="iconbtn">×</div>
+      <div class="title">Set 1 · 0:18</div>
+      <div class="iconbtn">♪</div>
+    </div>
+    <div class="card compact">
+      <div class="preview-stack crop-wrists">
+        <img class="preview" src="camera-preview.jpg" alt="" />
+        <svg class="pose-overlay" data-pose="no-wrists"></svg>
+      </div>
+    </div>
+    <div class="center">
+      <div class="count sm">6</div>
+      <div class="meta"><span>reps</span></div>
+      <div class="chart">
+        <div class="charthead"><span>Live depth</span><span class="bad">Can't see your wrists</span></div>
+        <p class="sub" style="margin-top:18px;">Step back so your arms are in view.</p>
+      </div>
+    </div>
+    <div class="btn gray">End set</div>
+  </div>
+
+  <div class="phone" id="mockup-dim-light">
+    <div class="bar">
+      <div class="iconbtn">×</div>
+      <div class="title">Get set</div>
+      <div class="iconbtn">i</div>
+    </div>
+    <div class="card">
+      <div class="preview-stack">
+        <img class="preview dim" src="camera-preview.jpg" alt="" />
+        <svg class="pose-overlay" data-pose="dim"></svg>
+      </div>
+      <div class="pill left neutral">Shoulders</div>
+      <div class="pill right neutral">Wrists</div>
+      <div class="brackets">
+        <svg width="124" height="152" viewBox="0 0 124 152">
+          <path d="M2 20 V2 H20 M104 2 H122 V20 M2 132 V150 H20 M104 150 H122 V132" fill="none" stroke="rgba(235,235,245,.60)" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+    </div>
+    <div style="margin-top:28px;">
+      <h1>Need more light</h1>
+      <p class="sub">Turn on a light so the camera can see you.</p>
+      <div class="progress"><span style="width:0%"></span></div>
+    </div>
+  </div>
+
+  <div class="phone settings" id="mockup-settings">
+    <div class="bar"><div class="iconbtn">‹</div><h1 style="margin-left:8px;">Settings</h1><div class="spacer"></div></div>
+    <div class="section">Goal</div>
+    <div class="group"><div class="row"><div class="tile" style="width:28px;height:28px;border-radius:8px;">◎</div><div class="label">Daily goal</div><div class="value">50 a day ›</div></div></div>
+    <div class="section">During a set</div>
+    <div class="group"><div class="row"><div class="tile" style="width:28px;height:28px;border-radius:8px;">♪</div><div class="label">Rep sound</div><div class="switch"></div></div></div>
+    <div class="section">Notifications</div>
+    <div class="group">
+      <div class="row"><div class="tile" style="width:28px;height:28px;border-radius:8px;">◉</div><div class="label">Notifications<div class="sub" style="text-align:left;margin:0;max-width:none;font-size:13px;line-height:18px;">Stay on top of challenges and scores without opening the app.</div></div><div class="btn gray" style="height:34px;padding:0 12px;font-size:15px;">Turn on</div></div>
+      <div class="row"><div class="tile" style="width:28px;height:28px;border-radius:8px;">◷</div><div class="label">Daily reminder</div><div class="value">6:00 PM ›</div></div>
+      <div class="row"><div class="tile" style="width:28px;height:28px;border-radius:8px;">☾</div><div class="label">Quiet hours</div><div class="value">9 PM – 8 AM ›</div></div>
+      <div class="row"><div class="tile" style="width:28px;height:28px;border-radius:8px;">⚑</div><div class="label">Pass ping<div class="sub" style="text-align:left;margin:0;max-width:none;font-size:13px;line-height:18px;">When a friend passes you</div></div><div class="switch"></div></div>
+      <div class="row"><div class="tile" style="width:28px;height:28px;border-radius:8px;">▤</div><div class="label">Sunday recap<div class="sub" style="text-align:left;margin:0;max-width:none;font-size:13px;line-height:18px;">How your week went</div></div><div class="switch"></div></div>
+    </div>
+    <div class="section">Account</div>
+    <div class="group">
+      <div class="row"><div class="tile" style="width:28px;height:28px;border-radius:8px;">☺</div><div class="label">Profile</div><div class="value">@sunny ›</div></div>
+      <div class="row"><div class="tile" style="width:28px;height:28px;border-radius:8px;">↗</div><div class="label">Invite link</div><div class="value">›</div></div>
+      <div class="row"><div class="tile" style="width:28px;height:28px;border-radius:8px;">✓</div><div class="label">Sets backed up</div><div class="value">All ›</div></div>
+    </div>
+  </div>
+
+  <div class="phone" id="mockup-summary">
+    <div class="bar"><div class="spacer"></div><div class="spacer"></div><div class="iconbtn">⇧</div></div>
+    <div class="center" style="justify-content:flex-start; padding-top:36px;">
+      <div class="hero">17</div>
+      <div class="meta">reps · 0:41</div>
+      <div class="todaycard" style="align-self:stretch;">
+        <div class="todayhead"><span>Today</span><span>39 of 50</span></div>
+        <div class="todaybar"><span></span></div>
+        <p class="sub" style="text-align:left;margin:8px 0 0;max-width:none;font-size:13px;">11 to go</p>
+      </div>
+    </div>
+    <div class="btn primary">Done</div>
+    <div class="btn plain">Set details</div>
+  </div>
+  <script>
+    // Joints measured on camera-preview.jpg (1152x864): nose, shoulders, elbows, wrists.
+    const JOINTS = {
+      nose: [486, 260],
+      rShoulder: [392, 302],
+      lShoulder: [692, 320],
+      rElbow: [364, 510],
+      lElbow: [730, 548],
+      rWrist: [338, 714],
+      lWrist: [746, 734],
+    };
+    const BONES = [
+      ['nose', 'rShoulder'], ['nose', 'lShoulder'], ['rShoulder', 'lShoulder'],
+      ['rShoulder', 'rElbow'], ['rElbow', 'rWrist'],
+      ['lShoulder', 'lElbow'], ['lElbow', 'lWrist'],
+    ];
+    const MODES = {
+      full: { joints: Object.keys(JOINTS), faint: false },
+      'no-wrists': { joints: ['nose', 'rShoulder', 'lShoulder', 'rElbow', 'lElbow'], faint: false },
+      dim: { joints: ['nose', 'rShoulder'], faint: true, broken: true },
+    };
+
+    function contentBox(img) {
+      const cw = img.clientWidth;
+      const ch = img.clientHeight;
+      const iw = img.naturalWidth;
+      const ih = img.naturalHeight;
+      const style = getComputedStyle(img);
+      const fit = style.objectFit;
+      const parts = style.objectPosition.split(' ');
+      const px = parseFloat(parts[0]) / 100;
+      const py = parseFloat(parts[1] || parts[0]) / 100;
+      const scale = fit === 'contain' ? Math.min(cw / iw, ch / ih) : Math.max(cw / iw, ch / ih);
+      const dw = iw * scale;
+      const dh = ih * scale;
+      return { dx: (cw - dw) * px, dy: (ch - dh) * py, scale };
+    }
+
+    function drawPose(svg) {
+      const host = svg.parentElement;
+      const img = host.querySelector('img.preview') || host.parentElement.querySelector('img.preview');
+      if (!img || !img.naturalWidth) return;
+      const mode = MODES[svg.dataset.pose] || MODES.full;
+      const box = contentBox(img);
+      const w = img.clientWidth;
+      const h = img.clientHeight;
+      svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+      svg.setAttribute('width', w);
+      svg.setAttribute('height', h);
+      const map = (name) => {
+        const [x, y] = JOINTS[name];
+        return [box.dx + x * box.scale, box.dy + y * box.scale];
+      };
+      const visible = new Set(mode.joints);
+      const stroke = mode.faint ? 'rgba(235,235,245,.38)' : '#30D158';
+      const fill = mode.faint ? 'rgba(255,255,255,.42)' : '#fff';
+      const ring = mode.faint ? 'rgba(235,235,245,.45)' : '#30D158';
+      const sw = mode.faint ? 1.6 : 2.4;
+      const r = mode.faint ? 3.2 : 4.4;
+      let html = '';
+      for (const [a, b] of BONES) {
+        if (!visible.has(a) || !visible.has(b)) continue;
+        const [x1, y1] = map(a);
+        const [x2, y2] = map(b);
+        if (mode.broken) {
+          const mx = (x1 + x2) / 2;
+          const my = (y1 + y2) / 2;
+          html += `<line x1="${x1}" y1="${y1}" x2="${mx - 6}" y2="${my - 4}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round"/>`;
+          html += `<line x1="${mx + 7}" y1="${my + 5}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="3 4"/>`;
+        } else {
+          html += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round"/>`;
+        }
+      }
+      for (const name of mode.joints) {
+        const [x, y] = map(name);
+        html += `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${ring}" stroke-width="1.6"/>`;
+      }
+      svg.innerHTML = html;
+    }
+
+    window.drawPoseOverlays = function drawPoseOverlays() {
+      document.querySelectorAll('.pose-overlay').forEach(drawPose);
+    };
+    window.addEventListener('load', () => window.drawPoseOverlays());
+  </script>
+</body>
+</html>

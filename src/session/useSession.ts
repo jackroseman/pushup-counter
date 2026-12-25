@@ -35,6 +35,7 @@ import { BattleRules, EndReason, sessionClockTick } from '../battles/battleClock
 import { lastCountedAtAfterRep, singleFlight, type IdleRule } from './idleEnd';
 import { DEFAULT_APP_SETTINGS } from '../backend/appSettings';
 import { countdownLeft, missingJointStatus } from './sessionView';
+import { poseDebugOverlayEnabled, poseJointReadout, type PoseDebugSnapshot } from './poseDebugOverlay';
 
 const KEEP_AWAKE_TAG = 'pushup-session';
 export const COUNTDOWN_SECONDS = 3;
@@ -64,6 +65,7 @@ export interface SessionState {
   setup: SetupTiltSnapshot | null;
   endedByTilt: boolean;
   goAt: number | null;
+  poseDebug: PoseDebugSnapshot | null;
 }
 
 export interface BattleSessionOptions extends BattleRules {
@@ -133,6 +135,8 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions, id
   const detector = useRef(new RepDetector());
   const guide = useRef<CalibrationGuide | null>(null);
   const lastGuidePush = useRef(0);
+  const lastDebugPush = useRef(0);
+  const debugOverlay = useRef(poseDebugOverlayEnabled());
   const countdownTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const trace = useRef<TraceRecorder | null>(null);
   const startedAt = useRef(Date.now());
@@ -170,6 +174,7 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions, id
     setup: null,
     endedByTilt: false,
     goAt: null,
+    poseDebug: null,
   });
   const patch = useCallback((p: Partial<SessionState>) => setState((s) => ({ ...s, ...p })), []);
 
@@ -348,10 +353,21 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions, id
         while (buf.reps.length && buf.reps[0].t < cutoff) buf.reps.shift();
 
         if (rep) onRep(rep);
+        const debugDue = debugOverlay.current && e.timestamp - lastDebugPush.current >= GUIDE_UI_MS;
+        if (debugDue) lastDebugPush.current = e.timestamp;
+        const poseDebug: PoseDebugSnapshot | null = debugDue
+          ? {
+              drop: active.current ? detector.current.smoothedDrop ?? drop : drop,
+              currentSpan: active.current ? detector.current.smoothedSpan ?? span : span,
+              topSpan: calibratedTop.current,
+              state: !usable ? 'lost' : active.current ? detector.current.trackingPhase : 'top',
+              joints: poseJointReadout(sample),
+            }
+          : null;
         setState((s) =>
-          s.poseVisible === usable && s.missing === lastMissing.current
+          s.poseVisible === usable && s.missing === lastMissing.current && !debugDue
             ? s
-            : { ...s, poseVisible: usable, missing: lastMissing.current },
+            : { ...s, poseVisible: usable, missing: lastMissing.current, ...(poseDebug ? { poseDebug } : {}) },
         );
       }),
       PushupSensors.addListener('onPoseTrackingError', (e) => {

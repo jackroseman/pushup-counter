@@ -10,6 +10,7 @@ import { rememberedBattle } from '../battles/battleCache';
 import { SessionRecord } from '../storage/history';
 import { Settings } from '../storage/settings';
 import { PosePreviewView } from '../../modules/pushup-sensors';
+import { poseDebugOverlayEnabled, poseDebugReadoutLines } from '../session/poseDebugOverlay';
 import { Button, Card, Countdown, IconButton, PendingNamesRow, QualityPill, RollingNumber, Text, color, gutter, heroLineHeight, heroTrim, type, hit, space, radius } from '../ui';
 
 function SetBar({
@@ -143,14 +144,40 @@ export function SessionScreen({
     );
   }
 
-  if (state.phase === 'calibrating' || state.phase === 'locked') {
+  const debugOverlay = poseDebugOverlayEnabled();
+  const showCamera =
+    state.phase === 'calibrating' || state.phase === 'locked' || (debugOverlay && state.phase === 'active');
+
+  if (showCamera) {
     const locked = state.phase === 'locked';
+    const counting = state.phase === 'active';
     const n = state.countdown ?? COUNTDOWN_SECONDS;
+    const toBeat = battle ? toBeatLine(rememberedBattle(battle.battleId), state.count) : null;
+    const title = counting
+      ? countingTitle({
+          setNumber,
+          elapsedMs,
+          battleClock: state.battleClock,
+          isBattle: !!battle,
+        })
+      : 'Get set';
+    const missing = missingJointStatus(state.missing);
+    const debugLines = poseDebugReadoutLines(state.poseDebug);
     return (
       <View style={styles.container}>
-        <SetBar title="Get set" onClose={onCancel} right={locked ? undefined : infoButton} />
-        <View style={styles.faceWrap}>
-          <View style={[styles.faceCard, locked ? styles.readyCard : null]}>
+        {counting ? (
+          <SetBar
+            title={title}
+            onClose={close}
+            opponentLine={battle?.opponentLine}
+            pendingAcceptance={battle?.pendingAcceptance}
+            right={<IconButton icon="speaker" onPress={toggleSound} accessibilityLabel={sound ? 'Mute rep sound' : 'Unmute rep sound'} style={!sound && styles.muted} />}
+          />
+        ) : (
+          <SetBar title="Get set" onClose={onCancel} right={locked ? undefined : infoButton} />
+        )}
+        <View style={counting ? styles.debugCameraWrap : styles.faceWrap}>
+          <View style={[styles.faceCard, locked ? styles.readyCard : null, counting ? styles.debugCard : null]}>
             <PosePreviewView style={StyleSheet.absoluteFill} />
             {locked ? (
               <>
@@ -159,11 +186,19 @@ export function SessionScreen({
                   <Countdown value={n} progress={countdownProgress(n, COUNTDOWN_SECONDS)} total={COUNTDOWN_SECONDS} />
                 </View>
               </>
+            ) : counting ? (
+              <View style={styles.debugReadout} pointerEvents="none">
+                {debugLines.map((line) => (
+                  <Text key={line} variant="caption" weight="600" style={styles.debugLine}>
+                    {line}
+                  </Text>
+                ))}
+              </View>
             ) : (
               <FaceCenteringOverlay guide={state.guide} />
             )}
           </View>
-          {locked ? (
+          {counting ? null : locked ? (
             <View style={styles.readyWrap}>
               <Text variant="title2" align="center" style={styles.readyTitle}>
                 Ready
@@ -176,7 +211,63 @@ export function SessionScreen({
             <FaceCenteringCopy guide={state.guide} />
           )}
         </View>
-        {locked ? <Button title="Start over" kind="plain" onPress={recalibrate} /> : null}
+        {counting ? (
+          <View style={styles.debugCountWrap}>
+            {state.idleCountdown != null ? (
+              <>
+                <Text variant="title2" align="center" style={styles.idleTitle}>
+                  {battle ? 'Ending attempt' : 'Ending set'}
+                </Text>
+                <Countdown
+                  value={state.idleCountdown}
+                  progress={countdownProgress(state.idleCountdown, idle.countdownS)}
+                  total={idle.countdownS}
+                />
+              </>
+            ) : (
+              <View accessible accessibilityLabel={`${state.count} reps`} accessibilityLiveRegion="polite">
+                <RollingNumber
+                  value={state.count}
+                  distance={Math.round(type.counter.fontSize * 0.13)}
+                  render={(n) => (
+                    <Text style={styles.count} allowFontScaling={false}>
+                      {n}
+                    </Text>
+                  )}
+                />
+              </View>
+            )}
+            <View style={styles.meta}>
+              {state.idleCountdown != null ? (
+                <Text variant="subhead" weight="700">
+                  {state.count}
+                </Text>
+              ) : null}
+              <Text variant="subhead" tone="secondary" weight="500">
+                {state.idleCountdown != null ? ' reps' : 'reps'}
+              </Text>
+              {lastQuality ? <QualityPill quality={lastQuality} /> : null}
+              {toBeat ? <Text variant="footnote">· {toBeat}</Text> : null}
+            </View>
+            {state.idleCountdown == null ? (
+              <Card style={styles.chartCard}>
+                <View style={styles.chartHead}>
+                  <Text variant="footnote" weight="500">
+                    Live depth
+                  </Text>
+                  <Text variant="caption" tone={state.poseVisible ? 'signal' : 'secondary'}>
+                    {state.poseVisible ? 'In frame' : missing ?? "Can't see your upper body"}
+                  </Text>
+                </View>
+                <View style={styles.chart}>
+                  <LiveDistanceChart source={live} windowMs={LIVE_WINDOW_MS} fps={12} />
+                </View>
+              </Card>
+            ) : null}
+          </View>
+        ) : null}
+        {locked || (counting && state.detected === 0) ? <Button title="Start over" kind="plain" onPress={recalibrate} /> : null}
+        {counting ? <Button title={battle ? 'Finish attempt' : 'End set'} kind="gray" onPress={end} /> : null}
       </View>
     );
   }
@@ -305,4 +396,19 @@ const styles = StyleSheet.create({
   muted: { opacity: 0.4 },
   idleTitle: { marginBottom: space.md },
   idleHint: { marginTop: space.sm, maxWidth: 300 },
+  debugCameraWrap: { paddingTop: space.sm },
+  debugCard: { height: 168 },
+  debugReadout: {
+    position: 'absolute',
+    left: space.sm,
+    right: space.sm,
+    bottom: space.sm,
+    paddingHorizontal: space.sm,
+    paddingVertical: space.xs,
+    borderRadius: radius.card,
+    backgroundColor: color.fill.scrim,
+    gap: space.xxs,
+  },
+  debugLine: { color: color.label },
+  debugCountWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });

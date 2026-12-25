@@ -71,6 +71,12 @@ export class RepDetector {
     return this.lastRatio;
   }
 
+  /** Live counting phase for the Pushup Dev debug readout. */
+  get trackingPhase(): 'top' | 'down' | 'lost' {
+    if (this.lostAt !== null) return 'lost';
+    return this.phase;
+  }
+
   setCalibration(calibration: PoseCalibration | null): void {
     this.calibration = calibration;
     this.phase = 'top';

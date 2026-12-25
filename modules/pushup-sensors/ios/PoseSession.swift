@@ -8,18 +8,45 @@ extension Notification.Name {
 }
 
 /// Lock a capture connection to portrait and a mirrored front camera.
-/// iOS 17+ uses `videoRotationAngle` (90 = portrait). Older orientation APIs are the fallback.
+/// `videoOrientation = .portrait` lets AVFoundation pick the device-correct angle.
+/// Hardcoding `videoRotationAngle = 90` is sideways on iPhone 17 / Air, where the
+/// Center Stage front sensor is already portrait and upright is 0°. Gravity-based
+/// rotation is also wrong here: the phone is propped and tilted during a set.
 func lockPortraitCaptureConnection(_ connection: AVCaptureConnection?) {
   guard let connection else { return }
-  if connection.isVideoRotationAngleSupported(90) {
-    connection.videoRotationAngle = 90
-  } else if connection.isVideoOrientationSupported {
+  if connection.isVideoOrientationSupported {
     connection.videoOrientation = .portrait
   }
   if connection.isVideoMirroringSupported {
     connection.automaticallyAdjustsVideoMirroring = false
     connection.isVideoMirrored = true
   }
+}
+
+/// 4:3 keeps the front camera's vertical field of view. Prefer a 30 fps format near
+/// 1440x1080 so Vision stays cheap; VGA is the 4:3 fallback if none match.
+func selectFourByThreeFormat(_ device: AVCaptureDevice) -> AVCaptureDevice.Format? {
+  let targetPixels = 1440 * 1080
+  var best: AVCaptureDevice.Format?
+  var bestDelta = Int.max
+  for format in device.formats {
+    let dims = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+    let width = Int(dims.width)
+    let height = Int(dims.height)
+    guard width >= 640, height >= 480 else { continue }
+    let ratio = Double(max(width, height)) / Double(min(width, height))
+    guard abs(ratio - 4.0 / 3.0) < 0.02 else { continue }
+    let supports30 = format.videoSupportedFrameRateRanges.contains {
+      $0.minFrameRate <= 30 && $0.maxFrameRate >= 30
+    }
+    guard supports30 else { continue }
+    let delta = abs(width * height - targetPixels)
+    if delta < bestDelta {
+      bestDelta = delta
+      best = format
+    }
+  }
+  return best
 }
 
 struct PoseJoint {
@@ -95,9 +122,14 @@ final class PoseSessionHub: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
 
   private func configure() -> Bool {
     session.beginConfiguration()
-    // 4:3 high keeps the front camera's vertical field of view. VGA is too coarse for
-    // shoulders at the bottom of a floor push-up; 16:9 presets crop that vertical view.
-    session.sessionPreset = session.canSetSessionPreset(.high) ? .high : .vga640x480
+    // `.high` is 16:9 (1080p) on modern iPhones and crops the 4:3 front sensor.
+    // inputPriority lets us pick a 4:3 30 fps format; VGA is the 4:3 fallback.
+    let useManualFormat = session.canSetSessionPreset(.inputPriority)
+    if useManualFormat {
+      session.sessionPreset = .inputPriority
+    } else if session.canSetSessionPreset(.vga640x480) {
+      session.sessionPreset = .vga640x480
+    }
     defer { session.commitConfiguration() }
 
     guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front) else {
@@ -118,6 +150,25 @@ final class PoseSessionHub: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
     output.setSampleBufferDelegate(self, queue: visionQueue)
     guard session.canAddOutput(output) else { return false }
     session.addOutput(output)
+    if useManualFormat {
+      if let format = selectFourByThreeFormat(device) {
+        do {
+          try device.lockForConfiguration()
+          device.activeFormat = format
+          let frame = CMTime(value: 1, timescale: 30)
+          device.activeVideoMinFrameDuration = frame
+          device.activeVideoMaxFrameDuration = frame
+          device.unlockForConfiguration()
+        } catch {
+          onError?(error.localizedDescription)
+          if session.canSetSessionPreset(.vga640x480) {
+            session.sessionPreset = .vga640x480
+          }
+        }
+      } else if session.canSetSessionPreset(.vga640x480) {
+        session.sessionPreset = .vga640x480
+      }
+    }
     lockPortraitCaptureConnection(output.connection(with: .video))
     configured = true
     return true

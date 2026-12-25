@@ -124,6 +124,21 @@ export function carryPoseJoints(
   return carried ? next : sample;
 }
 
+/**
+ * Carry brief dropouts, then remember only a genuine usable observation.
+ * Storing a carried sample would refresh its timestamp every frame and keep
+ * stale joints alive forever after the user leaves the frame.
+ */
+export function advancePoseCarry(
+  lastGood: PoseSample | null,
+  raw: PoseSample,
+  floor = DEFAULT_JOINT_CONFIDENCE,
+  maxAgeMs = POSE_CARRY_MS,
+): { sample: PoseSample; lastGood: PoseSample | null } {
+  const sample = carryPoseJoints(lastGood, raw, floor, maxAgeMs);
+  return { sample, lastGood: poseUsable(raw, floor) ? raw : lastGood };
+}
+
 export function headHeight(sample: PoseSample, floor = DEFAULT_JOINT_CONFIDENCE): number | null {
   return jointOk(sample.nose, floor) ? sample.nose!.y : null;
 }

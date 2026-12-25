@@ -1,4 +1,4 @@
-import { PoseCalibrator, Rep, RepDetector, carryPoseJoints, poseDropRatio, shoulderWristSpan } from '../src/core';
+import { PoseCalibrator, Rep, RepDetector, advancePoseCarry, poseDropRatio, shoulderWristSpan } from '../src/core';
 import { poseAt } from './helpers/poseAt';
 
 const DT = 33;
@@ -125,9 +125,9 @@ describe('RepDetector - pose counting', () => {
     const det = new RepDetector({}, cal);
     let last = poseAt(0);
     const push = (sample: ReturnType<typeof poseAt>) => {
-      const carried = carryPoseJoints(last, sample);
-      if (carried.leftShoulder && carried.leftShoulder.confidence >= 0.3) last = carried;
-      return det.onPose(carried);
+      const next = advancePoseCarry(last, sample);
+      last = next.lastGood ?? last;
+      return det.onPose(next.sample);
     };
     for (const s of hold(0, 5, 0)) push(s);
     const down = ramp(0, 0.95, 12, 5 * DT);

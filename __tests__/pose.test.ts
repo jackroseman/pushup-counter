@@ -1,4 +1,4 @@
-import { carryPoseJoints, poseUsable, shoulderWristSpan } from '../src/core';
+import { advancePoseCarry, carryPoseJoints, poseUsable, shoulderWristSpan, type PoseSample } from '../src/core';
 import { poseAt } from './helpers/poseAt';
 
 describe('shoulderWristSpan', () => {
@@ -24,5 +24,31 @@ describe('carryPoseJoints', () => {
     const top = poseAt(0);
     const late = poseAt(500, { drop: 0.9, shoulders: false });
     expect(poseUsable(carryPoseJoints(top, late))).toBe(false);
+  });
+
+  it('expires carried shoulders and wrists after 400 ms of genuine misses', () => {
+    const held: { lastGood: PoseSample | null } = { lastGood: null };
+    const step = (raw: ReturnType<typeof poseAt>) => {
+      const next = advancePoseCarry(held.lastGood, raw);
+      held.lastGood = next.lastGood;
+      return next.sample;
+    };
+
+    expect(poseUsable(step(poseAt(0)))).toBe(true);
+    expect(held.lastGood?.t).toBe(0);
+
+    // 33 ms frames, matching the live pose rate. Carried samples must not
+    // refresh lastGood, or the 400 ms window never ends.
+    for (let t = 33; t <= 396; t += 33) {
+      const carried = step(poseAt(t, { drop: 0.9, shoulders: false, wrists: false }));
+      expect(poseUsable(carried)).toBe(true);
+      expect(held.lastGood?.t).toBe(0);
+    }
+
+    const expired = step(poseAt(429, { drop: 0.9, shoulders: false, wrists: false }));
+    expect(poseUsable(expired)).toBe(false);
+    expect(expired.leftShoulder?.confidence).toBeLessThan(0.3);
+    expect(expired.leftWrist?.confidence).toBeLessThan(0.3);
+    expect(held.lastGood?.t).toBe(0);
   });
 });

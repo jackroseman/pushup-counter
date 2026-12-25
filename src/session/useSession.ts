@@ -18,7 +18,7 @@ import {
   SetupTiltMonitor,
   SetupTiltSnapshot,
   TraceRecorder,
-  carryPoseJoints,
+  advancePoseCarry,
   missingJoints,
   poseDropRatio,
   poseUsable,
@@ -312,9 +312,9 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions, id
     const subs = [
       PushupSensors.addListener('onPose', (e) => {
         const raw = asPose(e);
-        const sample = carryPoseJoints(lastGoodPose.current, raw);
-        if (poseUsable(raw)) lastGoodPose.current = raw;
-        else if (poseUsable(sample)) lastGoodPose.current = sample;
+        const carried = advancePoseCarry(lastGoodPose.current, raw);
+        lastGoodPose.current = carried.lastGood;
+        const sample = carried.sample;
         const usable = poseUsable(sample);
         if (usable) lastTrackedAt.current = e.timestamp;
         lastMissing.current = missingJoints(sample);

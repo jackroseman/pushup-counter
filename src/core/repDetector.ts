@@ -7,13 +7,7 @@ import {
   RepQuality,
   repNumber,
 } from './types';
-import {
-  elbowAngles,
-  headHeight,
-  poseUsable,
-  shoulderWristSpan,
-  type PoseSample,
-} from './pose';
+import { poseUsable, shoulderWristSpan, type PoseSample } from './pose';
 
 const DESCENT_MIN = 0.008;
 const BRIDGE_DEEPER = 0.03;
@@ -22,8 +16,7 @@ const BRIDGE_DEEPER = 0.03;
  * Pose rep detector. Feed it upper-body samples; a completed rep comes back when the
  * shoulder-to-wrist drop returns to the top. Whether it counts is judgeSet's call.
  *
- * Depth ratio = (top span − current span) / top span. Elbow flexion is required when both
- * elbows are visible. A head drop without a matching shoulder drop is a head bob.
+ * Depth ratio = (top span − current span) / top span.
  */
 export class RepDetector {
   private config: DetectorConfig;
@@ -44,9 +37,6 @@ export class RepDetector {
   private cycleMinAt: number | null = null;
   private cycleMax = -Infinity;
   private cycleMaxDrop = 0;
-  private minElbow: number | null = null;
-  private minHead = Infinity;
-  private elbowsSeen = false;
   private bottomReached = false;
   private lostAt: number | null = null;
   private lostRatio: number | null = null;
@@ -145,14 +135,6 @@ export class RepDetector {
     this.lastRatio = ratio;
     const inTopZone = ratio <= this.config.topZoneRatio;
 
-    const elbows = elbowAngles(sample, floor);
-    if (elbows.min !== null) {
-      this.elbowsSeen = true;
-      this.minElbow = this.minElbow === null ? elbows.min : Math.min(this.minElbow, elbows.min);
-    }
-    const head = headHeight(sample, floor);
-    if (head !== null) this.minHead = Math.min(this.minHead, head);
-
     if (this.phase === 'top') {
       if (inTopZone) {
         this.lastTopAt = timestamp;
@@ -232,29 +214,7 @@ export class RepDetector {
     const poseLostAtBottom =
       this.lostSpan !== null && (depthInferred || (this.lostSpanRatio ?? 0) >= cfg.minCountRatio);
 
-    const headDrop =
-      Number.isFinite(this.minHead) && cal.topHeadHeight > 0 ? (cal.topHeadHeight - this.minHead) / cal.topHeadHeight : 0;
-    const shoulderDropRatio = trackedRatio ?? 0;
-    const headBobDrop = cfg.headBobDrop ?? 0.12;
-    const headBob =
-      headDrop >= headBobDrop && shoulderDropRatio < cfg.minCountRatio && (this.minElbow === null || this.minElbow > (cal.topElbowAngle ?? 180) - (cfg.minElbowFlexDeg ?? 35));
-
-    let ratioForGrade = trackedRatio ?? 0;
-    const flexNeed = cfg.minElbowFlexDeg ?? 35;
-    const topElbow = cal.topElbowAngle;
-    const elbowsDisagree =
-      this.elbowsSeen &&
-      this.minElbow !== null &&
-      topElbow !== null &&
-      topElbow - this.minElbow < flexNeed &&
-      ratioForGrade >= cfg.minCountRatio;
-
-    // 45° view: vertical drop is foreshortened. If elbows flexed, grade from the drop we saw
-    // and still require the count line; if they did not flex, the drop rule stands only when
-    // elbows were not visible.
-    if (elbowsDisagree) ratioForGrade = Math.min(ratioForGrade, cfg.minCountRatio - 0.01);
-
-    const quality: RepQuality = depthInferred ? 'good' : qualityForRatio(ratioForGrade, cfg);
+    const quality: RepQuality = depthInferred ? 'good' : qualityForRatio(trackedRatio ?? 0, cfg);
 
     let bottomAt: number | null = this.cycleMinAt;
     if (poseLostAtBottom && this.lostSpan) bottomAt = (this.lostSpan[0] + this.lostSpan[1]) / 2;
@@ -265,7 +225,7 @@ export class RepDetector {
     const rep: Rep = {
       index: repNumber(this._reps.length + 1),
       timestamp,
-      quality: headBob ? 'shallow' : quality,
+      quality,
       bottomDistance: drop,
       topDistance: 0,
       rangeOfMotion: drop,
@@ -278,8 +238,8 @@ export class RepDetector {
       intervalMs: prev ? timestamp - prev.timestamp : null,
       depthInferred,
       bottomDepthRatio: drop,
-      minElbowAngle: this.minElbow,
-      headBob,
+      minElbowAngle: null,
+      headBob: false,
       poseLostAtBottom,
     };
     this._reps.push(rep);
@@ -293,9 +253,6 @@ export class RepDetector {
     this.cycleMinAt = null;
     this.cycleMax = -Infinity;
     this.cycleMaxDrop = 0;
-    this.minElbow = null;
-    this.minHead = Infinity;
-    this.elbowsSeen = false;
     this.bottomReached = false;
     this.lostAt = null;
     this.lostRatio = null;

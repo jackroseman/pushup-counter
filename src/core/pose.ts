@@ -1,7 +1,7 @@
 /**
  * Upper-body pose helpers. Joints are Vision-normalized 0...1 with origin at the bottom-left
- * of the camera image. Counting uses the shoulder-to-wrist vertical span, elbow angle, and
- * head height. Pure TypeScript so Jest can drive the same traces the phone records.
+ * of the camera image. Counting uses the shoulder-to-wrist vertical span only.
+ * Pure TypeScript so Jest can drive the same traces the phone records.
  */
 
 export const JOINT_NAMES = [
@@ -42,15 +42,9 @@ export function meanY(points: readonly JointPoint[]): number | null {
   return points.reduce((s, p) => s + p.y, 0) / points.length;
 }
 
-/** Both shoulders and both wrists meet the confidence floor, and the head is present. */
+/** Both shoulders and both wrists meet the confidence floor. */
 export function poseUsable(sample: PoseSample, floor = DEFAULT_JOINT_CONFIDENCE): boolean {
-  return (
-    jointOk(sample.nose, floor) &&
-    jointOk(sample.leftShoulder, floor) &&
-    jointOk(sample.rightShoulder, floor) &&
-    jointOk(sample.leftWrist, floor) &&
-    jointOk(sample.rightWrist, floor)
-  );
+  return shouldersVisible(sample, floor) && wristsVisible(sample, floor);
 }
 
 export function shouldersVisible(sample: PoseSample, floor = DEFAULT_JOINT_CONFIDENCE): boolean {
@@ -67,7 +61,7 @@ export function elbowsVisible(sample: PoseSample, floor = DEFAULT_JOINT_CONFIDEN
 
 /** Mean pose confidence of the joints required to count. */
 export function poseConfidence(sample: PoseSample): number {
-  const joints = [sample.nose, sample.leftShoulder, sample.rightShoulder, sample.leftWrist, sample.rightWrist];
+  const joints = [sample.leftShoulder, sample.rightShoulder, sample.leftWrist, sample.rightWrist];
   const vals = joints.map((j) => (j && Number.isFinite(j.confidence) ? j.confidence : 0));
   return vals.reduce((a, b) => a + b, 0) / vals.length;
 }
@@ -176,13 +170,12 @@ export function elbowAngles(
   return { left, right, min: both.length ? Math.min(...both) : null };
 }
 
-export type MissingJoints = 'wrists' | 'shoulders' | 'head' | 'pose' | null;
+export type MissingJoints = 'wrists' | 'shoulders' | 'pose' | null;
 
 export function missingJoints(sample: PoseSample | null, floor = DEFAULT_JOINT_CONFIDENCE): MissingJoints {
   if (!sample) return 'pose';
-  if (!jointOk(sample.nose, floor) && !shouldersVisible(sample, floor) && !wristsVisible(sample, floor)) return 'pose';
+  if (!shouldersVisible(sample, floor) && !wristsVisible(sample, floor)) return 'pose';
   if (!shouldersVisible(sample, floor)) return 'shoulders';
   if (!wristsVisible(sample, floor)) return 'wrists';
-  if (!jointOk(sample.nose, floor)) return 'head';
   return null;
 }

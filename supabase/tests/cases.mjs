@@ -2107,7 +2107,7 @@ Object.assign(checks, {
     const want = {
       algorithm_version: bundled.algorithmVersion, floor: bundled.floorDistance, full: bundled.fullRatio, good: bundled.goodRatio,
       min_count: bundled.minCountRatio, top_zone: bundled.topZoneRatio, min_rep_interval_ms: bundled.minRepIntervalMs, smoothing_window: bundled.smoothingWindow,
-      min_elbow: bundled.minElbowFlexDeg, head_bob: bundled.headBobDrop, joint_confidence: bundled.jointConfidence,
+      min_elbow: bundled.minElbowFlexDeg ?? null, head_bob: bundled.headBobDrop ?? null, joint_confidence: bundled.jointConfidence,
     };
     ok(JSON.stringify(row) === JSON.stringify(want), `src/core/detectorConfig.json ${JSON.stringify(want)} differs from the newest detector_configs row ${JSON.stringify(row)}. Change both together.`);
   },
@@ -3515,25 +3515,25 @@ steps.push(
       where s.client_set_id = 'rfc21-face';`],
   ['rfc0021: another user cannot read the pose trace',
     `${as(B)} select count(*)::int as traces from set_traces t join sets s on s.id = t.set_id where s.client_set_id = 'rfc21-pose'; reset role;`],
-  ['rfc0021: the version 5 config row exists and old version 4 sets keep version 4',
+  ['rfc0021: the version 6 config row exists and old version 4 sets keep version 4',
     `select algorithm_version, floor_distance_m::float8 as floor, min_elbow_flex_deg::float8 as flex
-       from detector_configs where algorithm_version in (4, 5) order by algorithm_version;
+       from detector_configs where algorithm_version in (4, 6) order by algorithm_version;
      select c.algorithm_version from sets s join detector_configs c on c.id = s.detector_config_id where s.client_set_id = 'rfc21-face';`],
 );
 Object.assign(checks, {
   'rfc0021: a pose payload stores tracker, top span, and the pose trace': (r) => {
     const row = r[1][0];
     ok(row.tracker === 'upper_body_pose' && Math.abs(Number(row.span) - 0.34) < 1e-6 && row.calibrated_top_m == null, JSON.stringify(row));
-    ok(Number(row.hz) === 30 && Number(row.traces) === 1 && Math.abs(Number(row.bottom) - 0.95) < 1e-6 && row.algorithm_version === 5, JSON.stringify(row));
+    ok(Number(row.hz) === 30 && Number(row.traces) === 1 && Math.abs(Number(row.bottom) - 0.95) < 1e-6 && row.algorithm_version === 6, JSON.stringify(row));
   },
   'rfc0021: a 1.3.x face payload still stores and scores under version 4': (r) => {
     const row = r[1][0];
     ok(row.tracker === 'face_distance' && row.algorithm_version === 4 && Number(row.reps) === 2, JSON.stringify(row));
   },
   'rfc0021: another user cannot read the pose trace': (r) => ok(r[0][0].traces === 0, 'pose trace RLS leak'),
-  'rfc0021: the version 5 config row exists and old version 4 sets keep version 4': (r) => {
-    ok(r[0].length === 2 && r[0][0].algorithm_version === 4 && r[0][1].algorithm_version === 5, JSON.stringify(r[0]));
-    ok(Number(r[0][1].floor) === 0 && Number(r[0][1].flex) === 35, JSON.stringify(r[0][1]));
+  'rfc0021: the version 6 config row exists and old version 4 sets keep version 4': (r) => {
+    ok(r[0].length === 2 && r[0][0].algorithm_version === 4 && r[0][1].algorithm_version === 6, JSON.stringify(r[0]));
+    ok(Number(r[0][1].floor) === 0 && r[0][1].flex == null, JSON.stringify(r[0][1]));
     ok(r[1][0].algorithm_version === 4, JSON.stringify(r[1]));
   },
 });

@@ -81,9 +81,9 @@ export function framingView(guide: GuideSnapshot | null): {
   };
 }
 
-export function missingJointStatus(kind: 'wrists' | 'shoulders' | 'head' | 'pose' | null): string | null {
+export function missingJointStatus(kind: 'wrists' | 'shoulders' | 'pose' | null): string | null {
   if (kind === 'wrists') return "Can't see your wrists";
   if (kind === 'shoulders') return "Can't see your shoulders";
-  if (kind === 'head' || kind === 'pose') return "Can't see your upper body";
+  if (kind === 'pose') return "Can't see your upper body";
   return null;
 }

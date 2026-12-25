@@ -37,7 +37,7 @@ export type NotCountedReason =
 
 export type CountingConfig = Pick<
   DetectorConfig,
-  'floorDistance' | 'fullRatio' | 'goodRatio' | 'minCountRatio' | 'minRepIntervalMs' | 'minElbowFlexDeg'
+  'floorDistance' | 'fullRatio' | 'goodRatio' | 'minCountRatio' | 'minRepIntervalMs'
 >;
 
 export interface StoredRep {
@@ -288,7 +288,6 @@ function judgePoseSet(set: StoredSet): RepVerdict[] {
   const reps = [...set.reps].sort((a, b) => a.index - b.index);
   const points = set.trace?.points ?? [];
   const window = Math.max(300, 2 * (set.trace?.resolutionMs ?? 0));
-  const flexNeed = cfg?.minElbowFlexDeg ?? DEFAULT_CONFIG.minElbowFlexDeg ?? 35;
   return reps.flatMap((rep, i): RepVerdict[] => {
     const prev = i > 0 ? reps[i - 1] : null;
     const interval = prev ? rep.completedMs - prev.completedMs : null;
@@ -302,7 +301,6 @@ function judgePoseSet(set: StoredSet): RepVerdict[] {
     if (cfg && interval !== null && interval < cfg.minRepIntervalMs) reason = 'faster_than_detector_allows';
     else if (rep.startedMs !== null && rep.completedMs - rep.startedMs < 300) reason = 'rep_too_short';
     else if (set.durationMs !== null && rep.completedMs > set.durationMs + 1000) reason = 'after_set_end';
-    else if (rep.headBob) reason = 'head_bob';
     else if (cfg && ratio !== null && !rep.depthInferred && ratio < cfg.minCountRatio) reason = 'below_count_threshold';
     else if (
       rep.depthInferred &&
@@ -311,13 +309,6 @@ function judgePoseSet(set: StoredSet): RepVerdict[] {
       reason = 'inferred_without_gap';
     else if (rep.poseLostAtBottom && !rep.depthInferred && (ratio === null || ratio < (cfg?.minCountRatio ?? 0.4)))
       reason = 'missing_pose_at_bottom';
-    else if (
-      rep.minElbowAngle !== null &&
-      set.calibratedElbowAngle !== null &&
-      set.calibratedElbowAngle - rep.minElbowAngle < flexNeed &&
-      (ratio ?? 0) >= (cfg?.minCountRatio ?? 0.4)
-    )
-      reason = 'elbows_disagree';
     else if (
       set.challenge &&
       rep.bottomMs !== null &&

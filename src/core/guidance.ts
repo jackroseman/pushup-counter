@@ -45,7 +45,7 @@ export interface PoseGuidance {
 }
 
 export const HINT_MESSAGES: Record<Exclude<GuidanceHint, null>, string> = {
-  'find-pose': 'Keep your head, shoulders, and arms in view',
+  'find-pose': 'Keep your shoulders and arms in view',
   'need-light': 'Need more light. Turn on a light so the camera can see you.',
   'missing-shoulders': "Can't see your shoulders. Step back so your arms are in view.",
   'missing-wrists': "Can't see your wrists. Step back so your arms are in view.",
@@ -91,7 +91,7 @@ export function evaluatePose(s: PoseSample | null, floor = DEFAULT_JOINT_CONFIDE
   const missing = missingJoints(s, floor);
   const shoulders: CheckState = shouldersVisible(s, floor) ? 'ok' : 'bad';
   const wrists: CheckState = wristsVisible(s, floor) ? 'ok' : 'bad';
-  if (missing === 'shoulders' || missing === 'pose' || missing === 'head') {
+  if (missing === 'shoulders' || missing === 'pose') {
     const hint: GuidanceHint = missing === 'shoulders' ? 'missing-shoulders' : 'find-pose';
     return {
       pose: 'bad',

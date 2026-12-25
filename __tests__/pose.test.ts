@@ -1,5 +1,18 @@
-import { advancePoseCarry, carryPoseJoints, poseUsable, shoulderWristSpan, type PoseSample } from '../src/core';
+import { advancePoseCarry, carryPoseJoints, missingJoints, poseConfidence, poseUsable, shoulderWristSpan, type PoseSample } from '../src/core';
 import { poseAt } from './helpers/poseAt';
+
+describe('poseUsable', () => {
+  it('needs only both shoulders and both wrists', () => {
+    const noHead = { ...poseAt(0), nose: null, leftElbow: null, rightElbow: null };
+    expect(poseUsable(noHead)).toBe(true);
+    expect(missingJoints(noHead)).toBeNull();
+    expect(poseConfidence(noHead)).toBeGreaterThan(0.3);
+  });
+
+  it('does not treat a missing nose as a missing joint', () => {
+    expect(missingJoints({ ...poseAt(0), nose: null })).toBeNull();
+  });
+});
 
 describe('shoulderWristSpan', () => {
   it('keeps a tiny positive span at a collapsed bottom instead of dropping the sample', () => {

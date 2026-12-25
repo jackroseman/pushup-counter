@@ -1,5 +1,5 @@
 {
-  "algorithmVersion": 5,
+  "algorithmVersion": 6,
   "minRepIntervalMs": 400,
   "floorDistance": 0,
   "fullRatio": 0.9,
@@ -9,7 +9,5 @@
   "smoothingWindow": 3,
   "minGapMs": 200,
   "maxGapMs": 2500,
-  "minElbowFlexDeg": 35,
-  "headBobDrop": 0.12,
   "jointConfidence": 0.3
 }

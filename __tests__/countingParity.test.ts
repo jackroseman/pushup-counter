@@ -60,7 +60,7 @@ describe('counting parity fixtures (phone = database)', () => {
   it('covers every reason the phone can check, Shallow, a gap rep, a timed challenge and a version 1 set', () => {
     const all = allCases.flatMap((c) => c.expected);
     const reasons = new Set(all.map((v) => v.reason));
-    for (const r of ['faster_than_detector_allows', 'rep_too_short', 'after_set_end', 'bottom_above_top', 'below_count_threshold', 'inferred_without_gap', 'not_in_trace', 'head_bob', 'missing_pose_at_bottom', 'elbows_disagree'])
+    for (const r of ['faster_than_detector_allows', 'rep_too_short', 'after_set_end', 'bottom_above_top', 'below_count_threshold', 'inferred_without_gap', 'not_in_trace', 'missing_pose_at_bottom'])
       expect(reasons).toContain(r);
     expect(all.some((v) => v.quality === 'shallow' && v.reason === null)).toBe(true);
     expect((counting.cases as unknown as Case[]).some((c) => c.set.reps.some((r) => (r as { depthInferred?: boolean }).depthInferred) && c.expected.some((v) => v.counts))).toBe(true);

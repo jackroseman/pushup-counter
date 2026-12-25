@@ -31,16 +31,14 @@ function pushup(bottom: number, t0: number, extra: Parameters<typeof poseAt>[1] 
 }
 
 describe('RepDetector - pose counting', () => {
-  it('counts a clean front-view rep with shoulder drop and elbow flexion', () => {
+  it('counts a clean front-view rep from the shoulder-to-wrist drop', () => {
     const det = new RepDetector({}, cal);
     const reps = feed(det, [...hold(0, 5, 0), ...pushup(0.98, 5 * DT)]);
     expect(reps).toHaveLength(1);
     expect(reps[0].quality).toBe('full');
-    expect(reps[0].headBob).toBe(false);
-    expect(reps[0].minElbowAngle).not.toBeNull();
   });
 
-  it('counts a 45° rep with a smaller vertical drop when elbows flex', () => {
+  it('counts a 45° rep from the vertical drop alone', () => {
     const det = new RepDetector({}, cal);
     const reps = feed(det, [...hold(0, 5, 0), ...pushup(0.75, 5 * DT, { elbowFlex: 50 })]);
     expect(reps).toHaveLength(1);
@@ -69,7 +67,6 @@ describe('RepDetector - pose counting', () => {
     ];
     const reps = feed(det, samples);
     expect(reps.filter((r) => r.quality === 'full' || r.quality === 'good')).toHaveLength(0);
-    expect(reps.every((r) => r.headBob || r.quality === 'shallow')).toBe(true);
   });
 
   it('still counts a full rep when the head slides forward at the bottom', () => {
@@ -84,7 +81,29 @@ describe('RepDetector - pose counting', () => {
     const reps = feed(det, [...hold(0, 5, 0), ...down, ...bottom, ...up]);
     expect(reps).toHaveLength(1);
     expect(reps[0].quality).toBe('full');
-    expect(reps[0].headBob).toBe(false);
+  });
+
+  it('counts a full drop even when the nose is missing', () => {
+    const det = new RepDetector({}, cal);
+    const noNose = (s: ReturnType<typeof poseAt>) => ({ ...s, nose: null });
+    const reps = feed(det, [...hold(0, 5, 0), ...pushup(0.98, 5 * DT)].map(noNose));
+    expect(reps).toHaveLength(1);
+    expect(reps[0].quality).toBe('full');
+  });
+
+  it('counts a full drop even when the elbows are missing', () => {
+    const det = new RepDetector({}, cal);
+    const reps = feed(det, [...hold(0, 5, 0), ...pushup(0.98, 5 * DT, { elbows: false })]);
+    expect(reps).toHaveLength(1);
+    expect(reps[0].quality).toBe('full');
+  });
+
+  it('calibrates from shoulders and wrists when the nose is missing', () => {
+    const c = new PoseCalibrator();
+    for (let i = 0; i < 20; i++) c.add({ ...poseAt(i * DT), nose: null, leftElbow: null, rightElbow: null });
+    const r = c.finish();
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.calibration.topSpan).toBeGreaterThan(0.08);
   });
 
   it('requires calibration', () => {

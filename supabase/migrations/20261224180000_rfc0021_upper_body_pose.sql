@@ -1,5 +1,6 @@
 -- RFC 0021: count push-ups from upper-body pose. Old Face ID sets keep scoring under
--- algorithm version 4. New sets use version 5. submit_set still accepts 1.3.x face payloads.
+-- algorithm version 4. Version 5 introduced pose counting. Version 6 grades pose reps from
+-- the shoulder-to-wrist drop only. submit_set still accepts 1.3.x face payloads.
 -- The phone mirrors rep_metrics in src/core/counting.ts; shared fixtures run through both.
 
 alter table public.detector_configs
@@ -14,7 +15,14 @@ insert into public.detector_configs (
 values (5, 0, 0.9, 0.7, 0.4, 0.25, 400, 3, 35, 0.12, 0.3)
 on conflict on constraint detector_configs_settings_key do nothing;
 
--- Match published rows, including the pose fields on version 5. Older apps omit those
+insert into public.detector_configs (
+    algorithm_version, floor_distance_m, full_ratio, good_ratio, min_count_ratio,
+    top_zone_ratio, min_rep_interval_ms, smoothing_window,
+    min_elbow_flex_deg, head_bob_drop, joint_confidence)
+values (6, 0, 0.9, 0.7, 0.4, 0.25, 400, 3, null, null, 0.3)
+on conflict on constraint detector_configs_settings_key do nothing;
+
+-- Match published rows, including the pose fields on versions 5 and 6. Older apps omit those
 -- fields, and their published rows store null there.
 create or replace function public.ensure_detector_config(c jsonb)
 returns bigint
@@ -257,7 +265,6 @@ select q.set_id,
          when q.interval_ms is not null and q.interval_ms < q.min_rep_interval_ms then 'faster_than_detector_allows'
          when q.started_ms is not null and (q.completed_ms - q.started_ms) < 300 then 'rep_too_short'
          when q.completed_ms::numeric > extract(epoch from q.set_ended_at - q.set_started_at) * 1000 + 1000 then 'after_set_end'
-         when q.tracker = 'upper_body_pose' and q.head_bob then 'head_bob'
          when q.tracker <> 'upper_body_pose' and q.bottom_distance_m is not null and q.calibrated_top_m is not null
               and q.bottom_distance_m >= q.calibrated_top_m then 'bottom_above_top'
          when q.depth_ratio is not null and not q.depth_inferred
@@ -269,10 +276,6 @@ select q.set_id,
          when q.tracker = 'upper_body_pose' and q.pose_lost_at_bottom and not q.depth_inferred
               and (q.depth_ratio is null or q.depth_ratio < q.min_count_ratio::double precision)
               then 'missing_pose_at_bottom'
-         when q.tracker = 'upper_body_pose' and q.min_elbow_angle is not null and q.calibrated_elbow_angle is not null
-              and q.calibrated_elbow_angle - q.min_elbow_angle < coalesce(q.min_elbow_flex_deg, 35)
-              and coalesce(q.depth_ratio, 0) >= q.min_count_ratio::double precision
-              then 'elbows_disagree'
          when q.tracker <> 'upper_body_pose' and q.challenge_id is not null and q.bottom_ms is not null
               and q.bottom_distance_m is not null
               and not q.face_lost_at_bottom and not exists (

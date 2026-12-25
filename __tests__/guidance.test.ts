@@ -12,6 +12,13 @@ describe('evaluatePose', () => {
     expect(g).toMatchObject({ pose: 'ok', shoulders: 'ok', wrists: 'ok', light: 'ok', ok: true, hint: null });
   });
 
+  it('does not ask for the head when the nose is missing', () => {
+    const g = evaluatePose({ ...poseAt(0), nose: null });
+    expect(g.ok).toBe(true);
+    expect(g.hint).toBeNull();
+    expect(g.message).not.toMatch(/head|nose/i);
+  });
+
   it('names missing wrists', () => {
     const g = evaluatePose(poseAt(0, { wrists: false }));
     expect(g.hint).toBe('missing-wrists');

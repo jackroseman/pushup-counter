@@ -54,7 +54,7 @@ export interface SessionState {
   status: string;
   calibratedTop: number | null;
   poseVisible: boolean;
-  missing: 'wrists' | 'shoulders' | 'head' | 'pose' | null;
+  missing: 'wrists' | 'shoulders' | 'pose' | null;
   guide: GuideSnapshot | null;
   countdown: number | null;
   battleClock: string;
@@ -225,7 +225,7 @@ export function useSession(settings: Settings, battle?: BattleSessionOptions, id
     (calibration: PoseCalibration, snap: GuideSnapshot) => {
       guide.current = null;
       calibratedTop.current = calibration.topSpan;
-      calibratedElbow.current = calibration.topElbowAngle;
+      calibratedElbow.current = null;
       detector.current.setCalibration(calibration);
       live.current.top = 0;
       phaseRef.current = 'locked';

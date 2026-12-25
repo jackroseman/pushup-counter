@@ -1,6 +1,6 @@
 import { median } from './scoring';
 import { Calibration, PoseCalibration } from './types';
-import { elbowAngles, headHeight, poseUsable, shoulderWristSpan, type PoseSample } from './pose';
+import { poseUsable, shoulderWristSpan, type PoseSample } from './pose';
 
 export interface CalibrationOptions {
   minSamples: number;
@@ -57,23 +57,17 @@ export class Calibrator {
   }
 }
 
-/** Median top span, elbow angles, and head height from a hold at the top of a push-up. */
+/** Median top shoulder-to-wrist span from a hold at the top of a push-up. */
 export class PoseCalibrator {
   private spans: number[] = [];
-  private elbows: number[] = [];
-  private heads: number[] = [];
 
   constructor(private readonly options: CalibrationOptions = DEFAULT_POSE_CALIBRATION_OPTIONS) {}
 
   add(sample: PoseSample): void {
     if (!poseUsable(sample)) return;
     const span = shoulderWristSpan(sample);
-    const head = headHeight(sample);
-    if (span === null || head === null) return;
+    if (span === null) return;
     this.spans.push(span);
-    this.heads.push(head);
-    const elbows = elbowAngles(sample);
-    if (elbows.min !== null) this.elbows.push(elbows.min);
   }
 
   get count(): number {
@@ -91,11 +85,7 @@ export class PoseCalibrator {
     if (mad > this.options.maxSpread) return { ok: false, reason: 'too-much-movement', samples: n };
     return {
       ok: true,
-      calibration: {
-        topSpan,
-        topElbowAngle: this.elbows.length ? median(this.elbows) : null,
-        topHeadHeight: median(this.heads),
-      },
+      calibration: { topSpan },
       samples: n,
     };
   }

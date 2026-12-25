@@ -7,7 +7,7 @@ import { OnboardingBar } from './OnboardingBar';
 
 const STEPS: { icon: IconName; title: string; detail: string }[] = [
   { icon: 'phone', title: 'Prop your phone up', detail: 'About 3 to 4 feet away, facing you or at an angle.' },
-  { icon: 'face', title: 'Get into position', detail: 'Keep your head, shoulders, and arms in view.' },
+  { icon: 'face', title: 'Get into position', detail: 'Keep your shoulders and arms in view.' },
   { icon: 'speaker', title: 'Listen for each rep', detail: 'A sound plays when a rep counts, so you never need to look.' },
 ];
 

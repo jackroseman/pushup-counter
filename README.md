@@ -5,7 +5,7 @@ The home-screen name is **Rep Royale** (`expo.name` in `app.json`). The slug, UR
 (`pushupcounter://`) and bundle ids keep the old name on purpose.
 
 Prop an iPhone about 3 to 4 feet in front of you and do push-ups. The app uses the
-**front camera** to follow your head, shoulders, elbows, and wrists and **counts every
+**front camera** to follow your shoulders and wrists and **counts every
 rep from that motion**. You don't need to touch the phone. Each counted rep plays a
 short sound. Each rep is scored **Full**, **Good** or **Too shallow**. A live depth
 chart plots how far your shoulders drop toward your wrists.
@@ -344,8 +344,7 @@ modules/pushup-sensors (Swift)          src/core (pure TypeScript, unit-tested)
     A dip that never reaches 0.40 is discarded. Reps closer than 400 ms apart are
     ignored.
   * Scoring by the deepest tracked ratio: ≥ 0.90 **Full**, ≥ 0.70 **Good**, otherwise
-    **Too shallow**. When both elbows are visible, the rep also needs elbow flexion.
-    A head drop without a matching shoulder drop does not count.
+    **Too shallow**. Counting uses the shoulder-to-wrist drop only.
   * Tracking gaps. If the wrists or shoulders leave the frame after a steady descent,
     a short gap can still count as **Good** when the drop was already underway. The
     database checks that the trace shows the gap.
@@ -353,7 +352,7 @@ modules/pushup-sensors (Swift)          src/core (pure TypeScript, unit-tested)
     `intervalMs` (completion − previous completion).
 * **Which reps count** (`src/core/counting.ts`): a rep counts when it is Good or Full and
   passes the server's plausibility checks (too quick, after the set ended, not deep
-  enough, a head bob, missing pose at the bottom, elbows that did not flex, a gap rep
+  enough, missing pose at the bottom, a gap rep
   without a gap in the trace, and on a challenge set a bottom that isn't in the trace).
   `judgeSet` is the phone's copy of the database's `rep_metrics` rule, the one rule the
   app duplicates (RFC 0002, RFC 0021). The live count, the set summary, Recent and All
@@ -362,9 +361,9 @@ modules/pushup-sensors (Swift)          src/core (pure TypeScript, unit-tested)
   copies in CI. The counting settings are bundled in `src/core/detectorConfig.json`; CI
   checks them against the newest `detector_configs` row. Older Face ID sets keep scoring
   under algorithm version 4.
-* **Guided calibration** (`src/core/guidance.ts`): `evaluatePose` checks that the head,
-  shoulders, and wrists are in view, that the light is enough, and that the arms are
-  straight; `HoldTracker` fills a 2 s hold only while the span stays steady;
+* **Guided calibration** (`src/core/guidance.ts`): `evaluatePose` checks that the
+  shoulders and wrists are in view, that the light is enough, and that the arms are
+  straight when elbows are visible; `HoldTracker` fills a 2 s hold only while the span stays steady;
   `CalibrationGuide` runs the `PoseCalibrator` (median of that hold) once the hold
   completes. The on-screen UI is `src/session/FaceCentering.tsx`.
 * **Charts** (`src/components/charts.tsx`, `react-native-svg`): `DistanceChart`,
@@ -416,7 +415,7 @@ __tests__/                    Jest tests
 * **Needs an iPhone running iOS 26 with a camera, and a real device.** The simulator
   and Android phones can't count; the app explains this instead of showing Start.
   Face ID is not required.
-* Pose tracking needs the head, shoulders, and wrists in view, and enough light. Step
+* Pose tracking needs the shoulders and wrists in view, and enough light. Step
   back so the arms stay in frame. Dim light can keep a set from starting.
 * The camera is used only on the device to estimate pose. No images are saved or
   uploaded.

@@ -796,15 +796,15 @@
       }
     },
     {
-      "name": "Pose head bob judged on the server",
+      "name": "Pose head bob still counts from shoulder-to-wrist drop",
       "challenge": true,
-      "challengeCounted": 0,
+      "challengeCounted": 1,
       "expected": [
         {
           "index": 1,
           "quality": "full",
-          "reason": "head_bob",
-          "counts": false
+          "reason": null,
+          "counts": true
         }
       ],
       "set": {
@@ -911,14 +911,14 @@
       }
     },
     {
-      "name": "Pose elbows disagree",
+      "name": "Pose elbow angle does not block a deep drop",
       "challenge": false,
       "expected": [
         {
           "index": 1,
           "quality": "full",
-          "reason": "elbows_disagree",
-          "counts": false
+          "reason": null,
+          "counts": true
         }
       ],
       "set": {

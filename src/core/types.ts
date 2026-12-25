@@ -70,8 +70,6 @@ export interface Calibration {
 
 export interface PoseCalibration {
   topSpan: number;
-  topElbowAngle: number | null;
-  topHeadHeight: number;
 }
 
 export interface DetectorConfig {
@@ -94,10 +92,6 @@ export interface DetectorConfig {
   minGapMs: number;
   /** A longer tracking gap never counts a rep by itself, ms. */
   maxGapMs: number;
-  /** Pose: elbows must flex at least this many degrees from the calibrated top when visible. */
-  minElbowFlexDeg?: number;
-  /** Pose: a head drop this large, without a matching shoulder drop, is a head bob. */
-  headBobDrop?: number;
   /** Pose: Vision confidence floor for a joint to count as visible. */
   jointConfidence?: number;
 }
@@ -119,8 +113,6 @@ export const DEFAULT_CONFIG: DetectorConfig = {
   smoothingWindow: bundled.smoothingWindow,
   minGapMs: bundled.minGapMs,
   maxGapMs: bundled.maxGapMs,
-  minElbowFlexDeg: bundled.minElbowFlexDeg,
-  headBobDrop: bundled.headBobDrop,
   jointConfidence: bundled.jointConfidence,
 };
 

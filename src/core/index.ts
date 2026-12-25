@@ -9,4 +9,5 @@ export * from './guidance';
 export * from './tilt';
 export * from './setupTilt';
 export * from './pose';
+export * from './posePreviewMap';
 export * from './counting';

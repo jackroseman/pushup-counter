@@ -8,6 +8,8 @@ final class PosePreviewView: ExpoView {
   private let previewHost = PreviewHost()
   private let overlay = PoseOverlayLayer()
   private let confidenceFloor: CGFloat = 0.3
+  private var attachRetryScheduled = false
+  private var sessionObserver: NSObjectProtocol?
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
@@ -16,11 +18,26 @@ final class PosePreviewView: ExpoView {
     previewHost.isUserInteractionEnabled = false
     previewHost.previewLayer.videoGravity = .resizeAspectFill
     addSubview(previewHost)
+    overlay.zPosition = 1
     layer.addSublayer(overlay)
+    sessionObserver = NotificationCenter.default.addObserver(
+      forName: .poseSessionDidStart,
+      object: nil,
+      queue: .main
+    ) { [weak self] _ in
+      self?.attachPreview()
+    }
     attachPreview()
     PoseSessionHub.shared.onJoints = { [weak self] sample in
       self?.overlay.sample = sample
+      self?.overlay.bufferSize = PoseSessionHub.shared.videoSize
       self?.overlay.setNeedsDisplay()
+    }
+  }
+
+  deinit {
+    if let sessionObserver {
+      NotificationCenter.default.removeObserver(sessionObserver)
     }
   }
 
@@ -30,6 +47,7 @@ final class PosePreviewView: ExpoView {
     overlay.frame = bounds
     overlay.preview = previewHost.previewLayer
     overlay.confidenceFloor = confidenceFloor
+    overlay.bufferSize = PoseSessionHub.shared.videoSize
     attachPreview()
   }
 
@@ -38,25 +56,26 @@ final class PosePreviewView: ExpoView {
     attachPreview()
   }
 
-  /// Keep the preview layer tied to the shared session after layout, window, or banner changes.
+  /// Keep the preview layer tied to the shared session after layout, window, session start, or banner changes.
   private func attachPreview() {
     let preview = previewHost.previewLayer
     let session = PoseSessionHub.shared.session
     if preview.session !== session {
       preview.session = session
     }
-    configure(connection: preview.connection)
-  }
-
-  private func configure(connection: AVCaptureConnection?) {
-    guard let connection else { return }
-    if connection.isVideoRotationAngleSupported(90) {
-      connection.videoRotationAngle = 90
+    guard let connection = preview.connection else {
+      // The connection is nil until the session has an input and the layer is attached.
+      // startRunning can also recreate it, so retry on the next main-queue turn.
+      if !attachRetryScheduled {
+        attachRetryScheduled = true
+        DispatchQueue.main.async { [weak self] in
+          self?.attachRetryScheduled = false
+          self?.attachPreview()
+        }
+      }
+      return
     }
-    if connection.isVideoMirroringSupported {
-      connection.automaticallyAdjustsVideoMirroring = false
-      connection.isVideoMirrored = true
-    }
+    lockPortraitCaptureConnection(connection)
   }
 }
 
@@ -67,9 +86,33 @@ private final class PreviewHost: UIView {
   var previewLayer: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
 }
 
+/// Map a Vision point from the upright portrait buffer onto the preview.
+/// Vision origin is bottom-left. The preview uses `resizeAspectFill`, so the
+/// portrait buffer is scaled to cover the card and the overflow is cropped equally.
+func previewPointFromVision(
+  x: Double,
+  y: Double,
+  buffer: CGSize,
+  bounds: CGRect
+) -> CGPoint? {
+  guard buffer.width > 1, buffer.height > 1, bounds.width > 1, bounds.height > 1 else { return nil }
+  let scale = max(bounds.width / buffer.width, bounds.height / buffer.height)
+  let drawnW = buffer.width * scale
+  let drawnH = buffer.height * scale
+  let offsetX = (bounds.width - drawnW) / 2
+  let offsetY = (bounds.height - drawnH) / 2
+  // Output and preview are both portrait-rotated and mirrored, so Vision x already
+  // matches the selfie preview. Flip only Vision's bottom-left y into UIKit's top-left.
+  return CGPoint(
+    x: offsetX + CGFloat(x) * drawnW,
+    y: offsetY + CGFloat(1 - y) * drawnH
+  )
+}
+
 private final class PoseOverlayLayer: CALayer {
   var sample: PoseSampleNative?
   weak var preview: AVCaptureVideoPreviewLayer?
+  var bufferSize: CGSize = .zero
   var confidenceFloor: CGFloat = 0.3
 
   override init() {
@@ -93,12 +136,7 @@ private final class PoseOverlayLayer: CALayer {
 
     func point(_ joint: PoseJoint?) -> CGPoint? {
       guard let joint, let preview else { return nil }
-      // Vision origin is bottom-left; capture device point origin is top-left.
-      // The video-data output is mirrored, so Vision x is already selfie-mirrored.
-      // layerPointConverted expects an unmirrored capture-device point and applies
-      // the preview connection's mirroring, so undo the Vision mirror here.
-      let device = CGPoint(x: 1 - joint.x, y: 1 - joint.y)
-      return preview.layerPointConverted(fromCaptureDevicePoint: device)
+      return previewPointFromVision(x: joint.x, y: joint.y, buffer: bufferSize, bounds: preview.bounds)
     }
 
     func confident(_ joint: PoseJoint?) -> Bool {

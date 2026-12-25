@@ -3,6 +3,25 @@ import CoreMedia
 import Foundation
 import Vision
 
+extension Notification.Name {
+  static let poseSessionDidStart = Notification.Name("expo.modules.pushupsensors.sessionDidStart")
+}
+
+/// Lock a capture connection to portrait and a mirrored front camera.
+/// iOS 17+ uses `videoRotationAngle` (90 = portrait). Older orientation APIs are the fallback.
+func lockPortraitCaptureConnection(_ connection: AVCaptureConnection?) {
+  guard let connection else { return }
+  if connection.isVideoRotationAngleSupported(90) {
+    connection.videoRotationAngle = 90
+  } else if connection.isVideoOrientationSupported {
+    connection.videoOrientation = .portrait
+  }
+  if connection.isVideoMirroringSupported {
+    connection.automaticallyAdjustsVideoMirroring = false
+    connection.isVideoMirrored = true
+  }
+}
+
 struct PoseJoint {
   let x: Double
   let y: Double
@@ -35,6 +54,8 @@ final class PoseSessionHub: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
   private var lastTracked = false
   private var latestSample: PoseSampleNative?
   private var deliveryScheduled = false
+  /// Pixel size of the latest portrait buffer Vision saw. Overlay mapping uses this.
+  private(set) var videoSize: CGSize = .zero
   var onSample: ((PoseSampleNative, Double) -> Void)?
   var onError: ((String) -> Void)?
   var onJoints: ((PoseSampleNative) -> Void)?
@@ -53,6 +74,12 @@ final class PoseSessionHub: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
         session.startRunning()
       }
       running = session.isRunning
+      if running {
+        lockPortraitCaptureConnection(output.connection(with: .video))
+        DispatchQueue.main.async {
+          NotificationCenter.default.post(name: .poseSessionDidStart, object: nil)
+        }
+      }
       return running
     }
   }
@@ -91,17 +118,7 @@ final class PoseSessionHub: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
     output.setSampleBufferDelegate(self, queue: visionQueue)
     guard session.canAddOutput(output) else { return false }
     session.addOutput(output)
-    if let connection = output.connection(with: .video) {
-      if connection.isVideoRotationAngleSupported(90) {
-        connection.videoRotationAngle = 90
-      } else if connection.isVideoOrientationSupported {
-        connection.videoOrientation = .portrait
-      }
-      if connection.isVideoMirroringSupported {
-        connection.automaticallyAdjustsVideoMirroring = false
-        connection.isVideoMirrored = true
-      }
-    }
+    lockPortraitCaptureConnection(output.connection(with: .video))
     configured = true
     return true
   }
@@ -124,10 +141,22 @@ final class PoseSessionHub: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
     let observation = request.results?.first
     let sample = Self.read(observation)
     let timestamp = Date().timeIntervalSince1970 * 1000.0
+    let bufferSize: CGSize
+    if let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) {
+      bufferSize = CGSize(
+        width: CVPixelBufferGetWidth(pixelBuffer),
+        height: CVPixelBufferGetHeight(pixelBuffer)
+      )
+    } else {
+      bufferSize = .zero
+    }
     // Overlay stays on the main queue. JS pose events leave the vision queue so a
     // preview layout stall cannot freeze calibration with the hold bar stuck near full.
     self.onSample?(sample, timestamp)
     DispatchQueue.main.async {
+      if bufferSize.width > 1, bufferSize.height > 1 {
+        self.videoSize = bufferSize
+      }
       self.latestSample = sample
       self.lastTracked = sample.tracked
       if self.deliveryScheduled { return }

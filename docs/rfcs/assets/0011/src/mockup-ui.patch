@@ -1,0 +1,261 @@
+diff --git a/src/navigation/routes/AllSetsRoute.tsx b/src/navigation/routes/AllSetsRoute.tsx
+index 443bc48..b80935b 100644
+--- a/src/navigation/routes/AllSetsRoute.tsx
++++ b/src/navigation/routes/AllSetsRoute.tsx
+@@ -1,5 +1,6 @@
+ import React, { useCallback, useEffect, useMemo, useState } from 'react';
+ 
++import { TrophyRoomScreen } from '../../ui/mockTrophies';
+ import { AllSetsScreen } from '../../screens/AllSetsScreen';
+ import { deviceTimeZone } from '../../backend/profile';
+ import { useBackend } from '../../backend/BackendProvider';
+@@ -27,16 +28,18 @@ export function AllSetsRoute({ navigation }: Props<'AllSets'>) {
+     );
+   }, []);
+   useEffect(() => navigation.addListener('focus', load), [navigation, load]);
++  useEffect(() => { navigation.setOptions({ title: 'Trophies' }); }, [navigation]);
+   return (
+     <Frame kind="header">
+-      <AllSetsScreen
++      <TrophyRoomScreen />
++      {false && <AllSetsScreen
+         records={records}
+         now={now}
+         timeZone={deviceTimeZone()}
+         server={server}
+         onOpen={(record) => navigation.navigate('Summary', { record, from: 'history' })}
+         onStart={() => navigation.navigate('Session')}
+-      />
++      />}
+     </Frame>
+   );
+ }
+diff --git a/src/screens/SummaryScreen.tsx b/src/screens/SummaryScreen.tsx
+index 6ead872..fccf563 100644
+--- a/src/screens/SummaryScreen.tsx
++++ b/src/screens/SummaryScreen.tsx
+@@ -6,6 +6,7 @@ import { formSplit, setClock, setSeconds, summaryBadge } from '../progress/summa
+ import { phoneCount, repVerdicts } from '../progress/counted';
+ import type { Celebration } from '../progress';
+ import { SessionRecord } from '../storage/history';
++import { NewTrophy } from '../ui/mockTrophies';
+ import { Button, Card, FadeIn, FormSplitBar, IconButton, Pill, ProgressBar, Text, color, gutter, motion, type, space } from '../ui';
+ 
+ function TodayProgress({ card }: { card: TodayCard }) {
+@@ -77,6 +78,7 @@ export function SummaryScreen({
+             reps · {setClock(setSeconds(record))}
+           </Text>
+         </View>
++        {reps >= 50 ? <NewTrophy /> : null}
+         {today ? <TodayProgress card={today} /> : null}
+         {verdicts.length > 0 ? (
+           <Card style={[styles.card, styles.split]}>
+diff --git a/src/screens/YouScreen.tsx b/src/screens/YouScreen.tsx
+index 657a561..b653468 100644
+--- a/src/screens/YouScreen.tsx
++++ b/src/screens/YouScreen.tsx
+@@ -7,6 +7,7 @@ import { formatSetDateTime } from '../progress/format';
+ import type { YouModel, YouRecentRow } from '../progress/you';
+ import { recordIsEmpty, type ChallengeFriendRow, type ChallengeRecordPeriod, type MyChallengeRecord } from '../battles/openChallenges';
+ import { PeriodPicker } from './PeriodPicker';
++import { TrophiesSection } from '../ui/mockTrophies';
+ 
+ export interface YouIdentity {
+   name: string;
+@@ -125,22 +126,24 @@ export function YouScreen({
+           <View
+             style={styles.milestoneHead}
+             accessible
+-            accessibilityLabel={`${model.milestone.label}: ${formatCount(model.milestone.current)} of ${formatCount(model.milestone.target)}`}
++            accessibilityLabel="Next trophy"
+           >
+             <Text variant="headline" style={styles.milestoneLabel}>
+-              {model.milestone.label}
++              {model.milestone.label.replace('milestone', 'trophy')}
+             </Text>
+             <Text variant="footnote">
+               <Text variant="footnote" tone="label" weight="700">
+                 {formatCount(model.milestone.current)}
+               </Text>
+-              {` / ${formatCount(model.milestone.target)}`}
++              {model.milestone.label === 'First milestone' ? ' / 50' : ' / 2,500'}
+             </Text>
+           </View>
+-          <ProgressBar progress={model.milestone.progress} style={styles.bar} />
++          <ProgressBar progress={model.milestone.current / (model.milestone.label === 'First milestone' ? 50 : 2500)} style={styles.bar} />
+         </Card>
+       ) : null}
+ 
++      {segment === 'sets' ? <TrophiesSection empty={model.empty} onSeeAll={onAllSets} /> : null}
++
+       {segment === 'sets' && model.recent.length ? (
+         <>
+           <SectionHeader title="Recent sets" action="See all" onAction={onAllSets} />
+diff --git a/src/screens/compete/FriendScreen.tsx b/src/screens/compete/FriendScreen.tsx
+index 3478545..b206681 100644
+--- a/src/screens/compete/FriendScreen.tsx
++++ b/src/screens/compete/FriendScreen.tsx
+@@ -11,6 +11,7 @@ import { Friend, FriendRecord, friendlyError, personName } from '../../battles/m
+ import { formatCount } from '../../progress';
+ import { Avatar, Button, Card, Icon, ListGroup, PendingNamesRow, SectionHeader, Text, color, gutter, space } from '../../ui';
+ import { NOT_ACCEPTED_LABEL } from '../../ui/Pill';
++import { TrophiesSection } from '../../ui/mockTrophies';
+ 
+ export type FriendMenuItem = { label: string; destructive?: boolean; onPress: () => void };
+ 
+@@ -115,6 +116,8 @@ export function FriendScreen({
+           <Tile label="Best set" value={best == null ? '–' : formatCount(best)} dim={best == null} />
+         </View>
+ 
++        <TrophiesSection friend onSeeAll={() => {}} />
++
+         {error ? (
+           <Text variant="footnote" tone="destructive" style={styles.note}>
+             {error}
+diff --git a/src/ui/mockTrophies.tsx b/src/ui/mockTrophies.tsx
+new file mode 100644
+index 0000000..960f068
+--- /dev/null
++++ b/src/ui/mockTrophies.tsx
+@@ -0,0 +1,141 @@
++import React from 'react';
++import { ScrollView, StyleSheet, View } from 'react-native';
++
++import { Card } from './Card';
++import { FadeIn } from './FadeIn';
++import { Icon } from './Icon';
++import { SectionHeader } from './ListGroup';
++import { Text } from './Text';
++import { color, gutter, motion, radius, space } from './tokens';
++
++type Tile = { value: string; caption: string; date?: string; locked?: boolean };
++
++const isRegular = () => typeof localStorage !== 'undefined' && !!localStorage.getItem('pushupcounter.history.v1');
++
++const EARNED: Tile[] = [
++  { value: '1,000', caption: 'push-ups', date: 'Nov 14' },
++  { value: '5', caption: 'challenges completed', date: 'Nov 20' },
++  { value: '3', caption: 'challenges won', date: 'Nov 22' },
++];
++
++export function TrophyTile({ t }: { t: Tile }) {
++  return (
++    <Card padding={space.sm} style={[styles.tile, t.locked && styles.locked]} accessibilityLabel={`${t.value} ${t.caption}${t.locked ? ', not earned yet' : t.date ? `, earned ${t.date}` : ''}`}>
++      <Icon name="trophy" size={16} color={t.locked ? color.tertiary : color.label} />
++      <Text variant="hero" size={28} tone={t.locked ? 'tertiary' : 'label'} style={[styles.value, t.value.length >= 6 && styles.small]} numberOfLines={1} adjustsFontSizeToFit>
++        {t.value}
++      </Text>
++      <Text variant="caption" align="center" numberOfLines={2}>{t.caption}</Text>
++      {t.date ? <Text variant="caption" tone="tertiary" align="center" numberOfLines={1}>{t.date}</Text> : null}
++    </Card>
++  );
++}
++
++export function TrophiesSection({ friend, empty, onSeeAll }: { friend?: boolean; empty?: boolean; onSeeAll: () => void }) {
++  if (empty) {
++    const locked: Tile[] = [{ value: '50', caption: 'push-ups', locked: true }, { value: '100', caption: 'push-ups', locked: true }, { value: '250', caption: 'push-ups', locked: true }];
++    return (
++      <>
++        <SectionHeader title="Trophies" action="See all" onAction={onSeeAll} style={styles.header} />
++        <View style={styles.row}>
++          {locked.map((t) => (
++            <TrophyTile key={t.value} t={t} />
++          ))}
++        </View>
++      </>
++    );
++  }
++  const tiles = friend ? EARNED.slice(0, 3) : EARNED;
++  return (
++    <>
++      <SectionHeader title="Trophies" action="See all" onAction={onSeeAll} style={styles.header} />
++      <View style={styles.row}>
++        {tiles.map((t) => (
++          <TrophyTile key={t.value + t.caption} t={t} />
++        ))}
++      </View>
++    </>
++  );
++}
++
++function Family({ title, tiles, next }: { title: string; tiles: Tile[]; next?: string }) {
++  return (
++    <>
++      <SectionHeader title={title} style={styles.header} />
++      <View style={styles.grid}>
++        {tiles.map((t) => (
++          <View key={t.value} style={styles.cell}>
++            <TrophyTile t={t} />
++          </View>
++        ))}
++      </View>
++      {next ? <Text variant="footnote" style={styles.next}>{next}</Text> : null}
++    </>
++  );
++}
++
++export function TrophyRoomScreen() {
++  const regular = isRegular();
++  const e = (value: string, caption: string, date: string): Tile => ({ value, caption, date });
++  const l = (value: string, caption: string): Tile => ({ value, caption, locked: true });
++  const pushups: Tile[] = regular
++    ? [e('50', 'push-ups', 'Sep 4'), e('100', 'push-ups', 'Sep 6'), e('250', 'push-ups', 'Sep 19'), e('500', 'push-ups', 'Nov 2'), e('1,000', 'push-ups', 'Nov 14'), l('2,500', 'push-ups'), l('5,000', 'push-ups'), l('10,000', 'push-ups'), l('25,000', 'push-ups')]
++    : [l('50', 'push-ups'), l('100', 'push-ups'), l('250', 'push-ups'), l('500', 'push-ups'), l('1,000', 'push-ups'), l('2,500', 'push-ups'), l('5,000', 'push-ups'), l('10,000', 'push-ups'), l('25,000', 'push-ups')];
++  const done: Tile[] = regular
++    ? [e('5', 'challenges completed', 'Nov 20'), l('10', 'challenges completed'), l('25', 'challenges completed')]
++    : [l('5', 'challenges completed'), l('10', 'challenges completed'), l('25', 'challenges completed')];
++  const won: Tile[] = regular
++    ? [e('3', 'challenges won', 'Nov 22'), l('10', 'challenges won'), l('25', 'challenges won')]
++    : [l('3', 'challenges won'), l('10', 'challenges won'), l('25', 'challenges won')];
++  return (
++    <ScrollView style={styles.root} contentContainerStyle={styles.content}>
++      <Family title="Push-ups" tiles={pushups} next={regular ? '1,129 more push-ups to your next trophy.' : '50 push-ups to your first trophy.'} />
++      <Family title="Challenges completed" tiles={done} next={regular ? '5 more challenges to your next trophy.' : undefined} />
++      <Family title="Challenges won" tiles={won} next={regular ? '7 more wins to your next trophy.' : undefined} />
++    </ScrollView>
++  );
++}
++
++export function NewTrophy() {
++  const two = typeof localStorage !== 'undefined' && localStorage.getItem('mockTrophies') === '2';
++  const rows = two
++    ? [{ value: '50', caption: 'push-ups' }, { value: '100', caption: 'push-ups' }]
++    : [{ value: '50', caption: 'push-ups' }];
++  return (
++    <FadeIn delay={motion.roll}>
++      <Card padding={0} style={styles.newCard}>
++        {rows.map((r, i) => (
++          <View key={r.value} style={[styles.newRow, i > 0 && styles.newRowSep]} accessible accessibilityLabel={`New trophy: ${r.value} ${r.caption}`}>
++            <View style={styles.newIcon}>
++              <Icon name="trophy" size={22} color={color.label} />
++            </View>
++            <View style={styles.grow}>
++              <Text variant="footnote" weight="500">New trophy</Text>
++              <Text variant="headline">{`${r.value} ${r.caption}`}</Text>
++            </View>
++          </View>
++        ))}
++      </Card>
++    </FadeIn>
++  );
++}
++
++const styles = StyleSheet.create({
++  root: { flex: 1, backgroundColor: color.bg },
++  content: { paddingHorizontal: gutter, paddingBottom: space.xxl },
++  header: { marginTop: space.loose },
++  row: { flexDirection: 'row', gap: space.xs },
++  grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -space.xxs },
++  cell: { width: '33.333%', padding: space.xxs },
++  tile: { flex: 1, alignItems: 'center', gap: space.xxs },
++  locked: { borderStyle: 'dashed' },
++  value: { marginTop: space.xxs },
++  small: { fontSize: 22, lineHeight: 24 },
++  hint: { marginTop: space.xxs },
++  next: { marginTop: space.xs },
++  newCard: { marginTop: space.sheet },
++  newRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md },
++  newRowSep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.separator },
++  newIcon: { width: 44, height: 44, borderRadius: radius.avatar, backgroundColor: color.graphite, alignItems: 'center', justifyContent: 'center' },
++  grow: { flex: 1, minWidth: 0 },
++});

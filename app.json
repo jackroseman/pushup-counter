@@ -11,7 +11,7 @@
       "bundleIdentifier": "com.jackroseman.pushupcounter",
       "supportsTablet": false,
       "infoPlist": {
-        "NSCameraUsageDescription": "Rep Royale uses the front TrueDepth camera to measure how far your face is from the phone so it can score the depth of each pushup, solo and in battles. No images are stored or uploaded.",
+        "NSCameraUsageDescription": "Rep Royale uses the front camera to see your head, shoulders, and arms so it can count push-ups, solo and in challenges. No images are stored or uploaded.",
         "UIRequiredDeviceCapabilities": [
           "arm64"
         ],

@@ -1,26 +1,25 @@
 import { KeyValueStore } from './history';
 
 export interface Settings {
-  countOutLoud: boolean;
+  repSound: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  countOutLoud: true,
+  repSound: true,
 };
 
 const SETTINGS_KEY = 'pushupcounter.settings.v1';
 
 /**
  * Only known boolean keys are kept, so settings saved by older versions (e.g. the removed
- * `depthOnlyCounting`, `haptics` and `speakQuality` toggles) load cleanly.
+ * `depthOnlyCounting`, `haptics`, `speakQuality` and `countOutLoud` toggles) load cleanly.
  */
 export function sanitizeSettings(raw: unknown): Settings {
   const out: Settings = { ...DEFAULT_SETTINGS };
   if (raw && typeof raw === 'object') {
     const o = raw as Record<string, unknown>;
-    for (const k of Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]) {
-      if (typeof o[k] === 'boolean') out[k] = o[k] as boolean;
-    }
+    if (typeof o.repSound === 'boolean') out.repSound = o.repSound;
+    else if (typeof o.countOutLoud === 'boolean') out.repSound = o.countOutLoud;
   }
   return out;
 }

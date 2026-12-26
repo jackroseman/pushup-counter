@@ -2,12 +2,27 @@
  * The preview's sensor simulator must produce signals the app's real rep counter counts exactly,
  * or recordings would show wrong numbers. Feeds the simulator waveform into RepDetector.
  */
-import { RepDetector } from '../../../src/core';
-import { DEFAULT_SIM_STATE, FACE_INTERVAL_MS, SimState, completedReps, endOfCurrentRep, faceDistanceAt, gravityFor } from '../simulator/signals';
+import { PoseCalibrator, RepDetector } from '../../../src/core';
+import { DEFAULT_SIM_STATE, POSE_INTERVAL_MS, SimState, completedReps, endOfCurrentRep, gravityFor, poseDropAt, poseSampleAt } from '../simulator/signals';
+import { gravityAngleDeg } from '../../../src/core/setupTilt';
+
+function calibrate() {
+  const c = new PoseCalibrator();
+  for (let t = 0; t < 20 * POSE_INTERVAL_MS; t += POSE_INTERVAL_MS) {
+    const s = poseSampleAt(DEFAULT_SIM_STATE, t);
+    c.add({ t, ...s });
+  }
+  const r = c.finish();
+  if (!r.ok) throw new Error('preview calibration failed');
+  return r.calibration;
+}
 
 function countReps(state: SimState, untilMs: number): number {
-  const det = new RepDetector({}, { topDistance: state.topM });
-  for (let t = 0; t <= untilMs; t += FACE_INTERVAL_MS) det.onFaceDistance(faceDistanceAt(state, t), true, t);
+  const det = new RepDetector({}, calibrate());
+  for (let t = 0; t <= untilMs; t += POSE_INTERVAL_MS) {
+    const s = poseSampleAt(state, t);
+    det.onPose({ t, ...s });
+  }
   return det.count;
 }
 
@@ -24,7 +39,7 @@ describe('preview sensor simulator', () => {
   });
 
   it('holds at the top while reps are off', () => {
-    expect(faceDistanceAt(DEFAULT_SIM_STATE, 5000)).toBe(DEFAULT_SIM_STATE.topM);
+    expect(poseDropAt(DEFAULT_SIM_STATE, 5000)).toBe(0);
     expect(countReps(DEFAULT_SIM_STATE, 10000)).toBe(0);
   });
 
@@ -35,11 +50,10 @@ describe('preview sensor simulator', () => {
     expect(countReps(state, 7000)).toBe(4);
   });
 
-  it('reports flat, lean and tilt on the right side of the app thresholds (8° ready, 15° moved)', () => {
-    const deg = (g: { x: number; y: number; z: number }) => (Math.acos(-g.z / Math.hypot(g.x, g.y, g.z)) * 180) / Math.PI;
-    expect(deg(gravityFor('flat'))).toBeLessThan(8);
-    expect(deg(gravityFor('lean'))).toBeGreaterThan(8);
-    expect(deg(gravityFor('lean'))).toBeLessThan(15);
-    expect(deg(gravityFor('tilt'))).toBeGreaterThan(15);
+  it('records a stable setup orientation and trips after the phone moves', () => {
+    const setup = gravityFor('flat');
+    const moved = gravityFor('tilt');
+    expect(gravityAngleDeg(setup, setup)).toBeCloseTo(0, 5);
+    expect(gravityAngleDeg(setup, moved)!).toBeGreaterThan(15);
   });
 });

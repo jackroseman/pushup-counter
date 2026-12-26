@@ -2043,6 +2043,8 @@ Object.assign(checks, {
 // rep_metrics, and in Jest through src/core/counting.ts (__tests__/countingParity.test.ts), against
 // the same expected values. The app's bundled counting settings must equal the newest config row.
 const counting = JSON.parse(fs.readFileSync(new URL('./fixtures/counting.json', import.meta.url), 'utf8'));
+const poseCounting = JSON.parse(fs.readFileSync(new URL('./fixtures/pose-counting.json', import.meta.url), 'utf8'));
+counting.cases = [...counting.cases, ...poseCounting.cases];
 const bundled = JSON.parse(fs.readFileSync(new URL('../../src/core/detectorConfig.json', import.meta.url), 'utf8'));
 const parityStart = Date.now() - 120000;
 function parityPayload(c, i) {
@@ -2057,7 +2059,11 @@ function parityPayload(c, i) {
     timeZone: 'America/New_York',
     reps: c.set.reps.map((r) => ({ ...r, timestamp: t(r.timestamp), startedAt: t(r.startedAt), bottomAt: t(r.bottomAt) })),
   };
-  if (c.set.version >= 2) p.detectorConfig = bundled;
+  if (c.set.version >= 2) {
+    p.detectorConfig = c.set.tracker === 'upper_body_pose'
+      ? bundled
+      : { algorithmVersion: 4, floorDistance: 0.178, fullRatio: 0.9, goodRatio: 0.7, minCountRatio: 0.4, topZoneRatio: 0.25, minRepIntervalMs: 400, smoothingWindow: 3 };
+  }
   if (!p.trace.length) delete p.trace;
   return p;
 }
@@ -2085,7 +2091,7 @@ counting.cases.forEach((c, i) => {
   };
 });
 steps.push(
-  ['counting parity: the app bundles the newest detector_configs row', `select algorithm_version, floor_distance_m::float8 as floor, full_ratio::float8 as full, good_ratio::float8 as good, min_count_ratio::float8 as min_count, top_zone_ratio::float8 as top_zone, min_rep_interval_ms, smoothing_window from detector_configs order by algorithm_version desc, id limit 1;`],
+  ['counting parity: the app bundles the newest detector_configs row', `select algorithm_version, floor_distance_m::float8 as floor, full_ratio::float8 as full, good_ratio::float8 as good, min_count_ratio::float8 as min_count, top_zone_ratio::float8 as top_zone, min_rep_interval_ms, smoothing_window, min_elbow_flex_deg::float8 as min_elbow, head_bob_drop::float8 as head_bob, joint_confidence::float8 as joint_confidence from detector_configs order by algorithm_version desc, id limit 1;`],
   ['rfc0002 phase 2: a 1.3.x upload with the proximity fields still saves and maps to its own config row', `${as(A)} select submit_set(${q({ ...rec('rfc2-13x', 3, 1500, [0.15]), proximityAvailable: true })}) is not null; reset role;
     select c.algorithm_version, (select count(*) from detector_configs d where d.algorithm_version = 2) as v2_rows, (select count(*) from reps r where r.set_id = s.id) as reps
       from sets s join detector_configs c on c.id = s.detector_config_id where s.client_set_id = 'rfc2-13x';`],
@@ -2101,6 +2107,7 @@ Object.assign(checks, {
     const want = {
       algorithm_version: bundled.algorithmVersion, floor: bundled.floorDistance, full: bundled.fullRatio, good: bundled.goodRatio,
       min_count: bundled.minCountRatio, top_zone: bundled.topZoneRatio, min_rep_interval_ms: bundled.minRepIntervalMs, smoothing_window: bundled.smoothingWindow,
+      min_elbow: bundled.minElbowFlexDeg ?? null, head_bob: bundled.headBobDrop ?? null, joint_confidence: bundled.jointConfidence,
     };
     ok(JSON.stringify(row) === JSON.stringify(want), `src/core/detectorConfig.json ${JSON.stringify(want)} differs from the newest detector_configs row ${JSON.stringify(row)}. Change both together.`);
   },
@@ -3467,4 +3474,66 @@ Object.assign(checks, {
     ok(r[1][0].user_old === true, JSON.stringify(r[1]));
   },
   'update check: put the minimum back at 1.0.0': (r) => ok(r[0][0].minimum_version === '1.0.0', JSON.stringify(r)),
+});
+
+// RFC 0021: pose payloads store tracker and span; 1.3.x face payloads still score; RLS holds.
+const poseCfg = bundled;
+const poseStart = Date.now() - 90000;
+const poseSet = {
+  id: 'rfc21-pose',
+  startedAt: poseStart,
+  endedAt: poseStart + 4000,
+  version: 2,
+  tracker: 'upper_body_pose',
+  calibratedTopSpan: 0.34,
+  calibratedElbowAngle: 170,
+  poseSampleHz: 30,
+  depthTracking: true,
+  timeZone: 'America/New_York',
+  detectorConfig: poseCfg,
+  reps: [{
+    index: 1, timestamp: poseStart + 1800, startedAt: poseStart + 600, bottomAt: poseStart + 1100,
+    quality: 'full', bottomDepthRatio: 0.95, minElbowAngle: 80, headBob: false, poseLostAtBottom: false,
+    faceLostAtBottom: false, depthInferred: false,
+  }],
+  trace: [[0, 0], [600, 0.2], [1100, 0.95], [1800, 0]],
+  traceResolutionMs: 100,
+};
+steps.push(
+  ['rfc0021: a pose payload stores tracker, top span, and the pose trace',
+    `${as(A)} select submit_set(${q(poseSet)}) is not null; reset role;
+     select s.tracker, s.calibrated_top_span::float8 as span, s.calibrated_top_m, s.pose_sample_hz::float8 as hz,
+            (select count(*) from set_traces t where t.set_id = s.id) as traces,
+            (select r.bottom_depth_ratio::float8 from reps r where r.set_id = s.id) as bottom,
+            c.algorithm_version
+       from sets s join detector_configs c on c.id = s.detector_config_id
+      where s.client_set_id = 'rfc21-pose';`],
+  ['rfc0021: a 1.3.x face payload still stores and scores under version 4',
+    `${as(A)} select submit_set(${q({ ...rec('rfc21-face', 2, 1500, [0.15]), detectorConfig: publishedV4, appVersion: '1.3.3' })}) is not null; reset role;
+     select s.tracker, c.algorithm_version, (select count(*) from reps r where r.set_id = s.id) as reps
+       from sets s join detector_configs c on c.id = s.detector_config_id
+      where s.client_set_id = 'rfc21-face';`],
+  ['rfc0021: another user cannot read the pose trace',
+    `${as(B)} select count(*)::int as traces from set_traces t join sets s on s.id = t.set_id where s.client_set_id = 'rfc21-pose'; reset role;`],
+  ['rfc0021: the version 6 config row exists and old version 4 sets keep version 4',
+    `select algorithm_version, floor_distance_m::float8 as floor, min_elbow_flex_deg::float8 as flex
+       from detector_configs where algorithm_version in (4, 6) order by algorithm_version;
+     select c.algorithm_version from sets s join detector_configs c on c.id = s.detector_config_id where s.client_set_id = 'rfc21-face';`],
+);
+Object.assign(checks, {
+  'rfc0021: a pose payload stores tracker, top span, and the pose trace': (r) => {
+    const row = r[1][0];
+    ok(row.tracker === 'upper_body_pose' && Math.abs(Number(row.span) - 0.34) < 1e-6 && row.calibrated_top_m == null, JSON.stringify(row));
+    ok(Number(row.hz) === 30 && Number(row.traces) === 1 && Math.abs(Number(row.bottom) - 0.95) < 1e-6 && row.algorithm_version === 6, JSON.stringify(row));
+  },
+  'rfc0021: a 1.3.x face payload still stores and scores under version 4': (r) => {
+    const row = r[1][0];
+    ok(row.tracker === 'face_distance' && row.algorithm_version === 4 && Number(row.reps) === 2, JSON.stringify(row));
+  },
+  'rfc0021: another user cannot read the pose trace': (r) => ok(r[0][0].traces === 0, 'pose trace RLS leak'),
+  'rfc0021: the version 6 config row exists and old version 4 sets keep version 4': (r) => {
+    ok(r[0].length === 2 && r[0][0].algorithm_version === 4 && r[0][1].algorithm_version === 6, JSON.stringify(r[0]));
+    ok(Number(r[0][1].floor) === 0 && r[0][1].flex == null, JSON.stringify(r[0][1]));
+    ok(r[1][0].algorithm_version === 4, JSON.stringify(r[1]));
+  },
 });

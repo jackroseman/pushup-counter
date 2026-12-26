@@ -1,240 +1,188 @@
-import { RepDetector, Rep } from '../src/core';
+import { PoseCalibrator, Rep, RepDetector, advancePoseCarry, poseDropRatio, shoulderWristSpan } from '../src/core';
+import { poseAt } from './helpers/poseAt';
 
-// Scale: top 0.5 m down to the shared 0.178 m anchor bottom, so ratio r sits at 0.5 - 0.322 r.
-// Full >= 0.90 (0.21 m), Good >= 0.70 (0.27 m), count >= 0.40 (0.37 m), top zone <= 0.25 (0.42 m).
-const TOP = 0.5;
-const cal = { topDistance: TOP };
 const DT = 33;
+const cal = (() => {
+  const c = new PoseCalibrator();
+  for (let i = 0; i < 20; i++) c.add(poseAt(i * DT));
+  const r = c.finish();
+  if (!r.ok) throw new Error('calibration failed');
+  return r.calibration;
+})();
 
-function feedFace(det: RepDetector, distances: (number | null)[], t0: number, dtMs = DT): { reps: Rep[]; t: number } {
+function feed(det: RepDetector, samples: ReturnType<typeof poseAt>[]): Rep[] {
   const reps: Rep[] = [];
-  let t = t0;
-  for (const d of distances) {
-    const r = det.onFaceDistance(d, d !== null, t);
+  for (const s of samples) {
+    const r = det.onPose(s);
     if (r) reps.push(r);
-    t += dtMs;
   }
-  return { reps, t };
+  return reps;
 }
 
-function ramp(from: number, to: number, steps: number): number[] {
-  return Array.from({ length: steps }, (_, i) => from + ((to - from) * (i + 1)) / steps);
+function ramp(from: number, to: number, steps: number, t0: number, extra: Parameters<typeof poseAt>[1] = {}): ReturnType<typeof poseAt>[] {
+  return Array.from({ length: steps }, (_, i) => poseAt(t0 + (i + 1) * DT, { ...extra, drop: from + ((to - from) * (i + 1)) / steps }));
 }
 
-const hold = (d: number, n: number) => Array(n).fill(d);
-const pushup = (bottom: number, down = 12, up = 12) => [...ramp(TOP, bottom, down), ...hold(bottom, 3), ...ramp(bottom, TOP, up)];
+const hold = (drop: number, n: number, t0: number, extra: Parameters<typeof poseAt>[1] = {}) =>
+  Array.from({ length: n }, (_, i) => poseAt(t0 + i * DT, { ...extra, drop }));
 
-describe('RepDetector - depth counting (the only mode)', () => {
-  it('counts and scores reps from face distance alone', () => {
+function pushup(bottom: number, t0: number, extra: Parameters<typeof poseAt>[1] = {}, down = 12, up = 12) {
+  return [...ramp(0, bottom, down, t0, extra), ...hold(bottom, 3, t0 + down * DT, extra), ...ramp(bottom, 0, up, t0 + (down + 3) * DT, extra)];
+}
+
+describe('RepDetector - pose counting', () => {
+  it('counts a clean front-view rep from the shoulder-to-wrist drop', () => {
     const det = new RepDetector({}, cal);
-    let t = 0;
-    const all: Rep[] = [];
-    for (const bottom of [0.19, 0.24, 0.34, 0.4]) {
-      const r = feedFace(det, [...hold(TOP, 5), ...pushup(bottom)], t);
-      all.push(...r.reps);
-      t = r.t;
-    }
-    // ratios ~0.96 full, ~0.81 good, ~0.50 shallow, ~0.31 too shallow -> not counted
-    expect(all.map((r) => r.quality)).toEqual(['full', 'good', 'shallow']);
-    expect(det.count).toBe(3);
+    const reps = feed(det, [...hold(0, 5, 0), ...pushup(0.98, 5 * DT)]);
+    expect(reps).toHaveLength(1);
+    expect(reps[0].quality).toBe('full');
+  });
+
+  it('counts a 45° rep from the vertical drop alone', () => {
+    const det = new RepDetector({}, cal);
+    const reps = feed(det, [...hold(0, 5, 0), ...pushup(0.75, 5 * DT, { elbowFlex: 50 })]);
+    expect(reps).toHaveLength(1);
+    expect(reps[0].quality).toBe('full');
+  });
+
+  it('does not count a shallow dip under the count line', () => {
+    const det = new RepDetector({}, cal);
+    const reps = feed(det, [...hold(0, 5, 0), ...pushup(0.15, 5 * DT)]);
+    expect(reps).toHaveLength(0);
+  });
+
+  it('grades a dip between the count line and Good as Shallow', () => {
+    const det = new RepDetector({}, cal);
+    const reps = feed(det, [...hold(0, 5, 0), ...pushup(0.26, 5 * DT)]);
+    expect(reps).toHaveLength(1);
+    expect(reps[0].quality).toBe('shallow');
+  });
+
+  it('grades a real full push-up drop of about 35% as Good', () => {
+    const det = new RepDetector({}, cal);
+    const reps = feed(det, [...hold(0, 5, 0), ...pushup(0.35, 5 * DT)]);
+    expect(reps).toHaveLength(1);
+    expect(reps[0].quality).toBe('good');
+  });
+
+  it('does not count a head bob with no shoulder drop', () => {
+    const det = new RepDetector({}, cal);
+    const samples = [
+      ...hold(0, 5, 0),
+      ...Array.from({ length: 12 }, (_, i) => poseAt(5 * DT + (i + 1) * DT, { drop: 0.05, headDrop: 0.16, elbowFlex: 0 })),
+      ...hold(0, 8, 5 * DT + 13 * DT),
+    ];
+    const reps = feed(det, samples);
+    expect(reps.filter((r) => r.quality === 'full' || r.quality === 'good')).toHaveLength(0);
+  });
+
+  it('still counts a full rep when the head slides forward at the bottom', () => {
+    const det = new RepDetector({}, cal);
+    const down = Array.from({ length: 12 }, (_, i) =>
+      poseAt(5 * DT + (i + 1) * DT, { drop: ((i + 1) / 12) * 0.98, headShiftX: 0.08 * ((i + 1) / 12) }),
+    );
+    const bottom = hold(0.98, 3, 5 * DT + 12 * DT, { headShiftX: 0.08 });
+    const up = Array.from({ length: 12 }, (_, i) =>
+      poseAt(5 * DT + 15 * DT + (i + 1) * DT, { drop: 0.98 - ((i + 1) / 12) * 0.98, headShiftX: 0.08 * (1 - (i + 1) / 12) }),
+    );
+    const reps = feed(det, [...hold(0, 5, 0), ...down, ...bottom, ...up]);
+    expect(reps).toHaveLength(1);
+    expect(reps[0].quality).toBe('full');
+  });
+
+  it('counts a full drop even when the nose is missing', () => {
+    const det = new RepDetector({}, cal);
+    const noNose = (s: ReturnType<typeof poseAt>) => ({ ...s, nose: null });
+    const reps = feed(det, [...hold(0, 5, 0), ...pushup(0.98, 5 * DT)].map(noNose));
+    expect(reps).toHaveLength(1);
+    expect(reps[0].quality).toBe('full');
+  });
+
+  it('counts a full drop even when the elbows are missing', () => {
+    const det = new RepDetector({}, cal);
+    const reps = feed(det, [...hold(0, 5, 0), ...pushup(0.98, 5 * DT, { elbows: false })]);
+    expect(reps).toHaveLength(1);
+    expect(reps[0].quality).toBe('full');
+  });
+
+  it('calibrates from shoulders and wrists when the nose is missing', () => {
+    const c = new PoseCalibrator();
+    for (let i = 0; i < 20; i++) c.add({ ...poseAt(i * DT), nose: null, leftElbow: null, rightElbow: null });
+    const r = c.finish();
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.calibration.topSpan).toBeGreaterThan(0.08);
   });
 
   it('requires calibration', () => {
     const det = new RepDetector();
-    const { reps } = feedFace(det, pushup(0.15), 0);
-    expect(reps).toHaveLength(0);
+    expect(feed(det, pushup(0.95, 0))).toHaveLength(0);
   });
 
-  it('records rep timing: descent, ascent, interval', () => {
+  it('pauses new reps while wrists are missing, then counts after they return', () => {
     const det = new RepDetector({}, cal);
-    let { t } = feedFace(det, hold(TOP, 5), 0);
-    const r1 = feedFace(det, pushup(0.15, 15, 10), t);
-    ({ t } = r1);
-    ({ t } = feedFace(det, hold(TOP, 10), t));
-    const r2 = feedFace(det, pushup(0.15, 15, 10), t);
-    const [a] = r1.reps;
-    const [b] = r2.reps;
-    expect(a.intervalMs).toBeNull();
-    // ~15 samples down (+ smoothing lag), ~10 up
-    expect(a.descentMs!).toBeGreaterThan(400);
-    expect(a.descentMs!).toBeLessThan(700);
-    expect(a.ascentMs!).toBeGreaterThan(250);
-    expect(a.ascentMs!).toBeLessThan(600);
-    expect(a.startedAt!).toBeLessThan(a.bottomAt!);
-    expect(b.intervalMs).toBe(b.timestamp - a.timestamp);
-    expect(b.intervalMs!).toBeGreaterThan(1000);
+    let t = 0;
+    feed(det, hold(0, 5, t));
+    t = 5 * DT;
+    feed(det, ramp(0, 0.5, 8, t));
+    t += 8 * DT;
+    const lost = Array.from({ length: 20 }, (_, i) => poseAt(t + i * DT, { drop: 0.9, wrists: false }));
+    expect(feed(det, lost)).toHaveLength(0);
+    t += 20 * DT;
+    const back = feed(det, [...hold(0.9, 3, t), ...ramp(0.9, 0, 12, t + 3 * DT), ...hold(0, 4, t + 15 * DT)]);
+    expect(back).toHaveLength(1);
+    expect(back[0].quality === 'full' || back[0].quality === 'good').toBe(true);
   });
 
-  it('debounces reps closer than minRepIntervalMs', () => {
-    const det = new RepDetector({ minRepIntervalMs: 2000 }, cal);
-    let { t } = feedFace(det, hold(TOP, 3), 0);
-    const r1 = feedFace(det, pushup(0.15, 5, 5), t);
-    const r2 = feedFace(det, pushup(0.15, 5, 5), r1.t);
-    expect(r1.reps).toHaveLength(1);
-    expect(r2.reps).toHaveLength(0);
-  });
-
-  it('median smoothing rejects a single-sample spike', () => {
+  it('does not count a new rep when wrists stay missing past the max gap', () => {
     const det = new RepDetector({}, cal);
-    const { reps } = feedFace(det, [0.5, 0.5, 0.5, 0.45, 0.05, 0.44, 0.3, 0.2, 0.2, 0.2, ...ramp(0.2, 0.5, 10)], 0);
-    expect(reps).toHaveLength(1);
-    expect(reps[0].bottomDistance).toBeCloseTo(0.2, 2);
+    let t = 0;
+    feed(det, hold(0, 5, t));
+    t = 5 * DT;
+    feed(det, ramp(0, 0.15, 8, t));
+    t += 8 * DT;
+    const lostFor = Math.ceil(2600 / DT);
+    expect(feed(det, Array.from({ length: lostFor }, (_, i) => poseAt(t + i * DT, { drop: 0.9, wrists: false })))).toHaveLength(0);
+    t += lostFor * DT;
+    const back = feed(det, [...hold(0, 8, t)]);
+    expect(back.filter((r) => r.quality === 'full' || r.quality === 'good')).toHaveLength(0);
   });
-});
 
-describe('RepDetector - no rep without a descent (#99)', () => {
-  it('a face that stays in the top zone never counts a rep, however long the set', () => {
+  it('keeps a deep bottom when shoulder confidence dips for a few frames', () => {
     const det = new RepDetector({}, cal);
-    const jitter = Array.from({ length: 300 }, (_, i) => TOP - (i % 7) * 0.004); // within 3 cm of the top
-    const { reps } = feedFace(det, jitter, 0);
-    expect(reps).toHaveLength(0);
-  });
-
-  it('losing the face at the top and finding it at the top counts nothing', () => {
-    const det = new RepDetector({}, cal);
-    let { t } = feedFace(det, hold(TOP, 10), 0);
-    for (let i = 0; i < 5; i++) {
-      ({ t } = feedFace(det, Array<number | null>(20).fill(null), t)); // 660 ms gap, like a chest over the phone
-      ({ t } = feedFace(det, hold(TOP, 10), t));
-    }
-    expect(det.count).toBe(0);
-  });
-
-  it('losing the face at the bottom still counts once if deep enough', () => {
-    const det = new RepDetector({}, cal);
-    let { t } = feedFace(det, [...hold(TOP, 3), ...ramp(TOP, 0.24, 10)], 0); // ratio ~0.77 -> good
-    ({ t } = feedFace(det, [null, null, null, null], t));
-    const { reps } = feedFace(det, ramp(0.3, TOP, 10), t);
-    expect(reps).toHaveLength(1);
-    expect(reps[0].quality).toBe('good');
-    expect(reps[0].faceLostAtBottom).toBe(true);
-  });
-
-  it('reset clears everything', () => {
-    const det = new RepDetector({}, cal);
-    feedFace(det, [...hold(TOP, 3), ...pushup(0.15)], 0);
-    expect(det.count).toBe(1);
-    det.reset();
-    expect(det.count).toBe(0);
-    expect(det.reps).toHaveLength(0);
-  });
-});
-
-function gap(det: RepDetector, t: number, ms: number): number {
-  det.onFaceDistance(null, false, t);
-  return t + ms;
-}
-
-describe('RepDetector - tracking gaps', () => {
-  it('counts a rep whose face was lost early on the way down and came back at the top (Good, inferred)', () => {
-    const det = new RepDetector({}, cal);
-    let { t } = feedFace(det, [...hold(TOP, 5), ...ramp(TOP, 0.42, 3), ...ramp(0.42, 0.4, 2)], 0); // ~31% deep
-    t = gap(det, t, 500);
-    const { reps } = feedFace(det, hold(TOP, 3), t);
-    expect(reps).toHaveLength(1);
-    expect(reps[0].depthInferred).toBe(true);
-    expect(reps[0].faceLostAtBottom).toBe(true);
-    expect(reps[0].quality).toBe('good');
-    // The recorded bottom is the deepest tracked distance, not a guess.
-    expect(reps[0].bottomDistance!).toBeGreaterThan(0.37);
-  });
-
-  it('a loss near the phone after a clean descent is a normal bottom and can grade Full', () => {
-    const det = new RepDetector({}, cal);
-    let { t } = feedFace(det, [...hold(TOP, 5), ...ramp(TOP, 0.19, 10)], 0);
-    t = gap(det, t, 600);
-    const { reps } = feedFace(det, hold(TOP, 3), t);
-    expect(reps).toHaveLength(1);
-    expect(reps[0].depthInferred).toBe(false);
-    expect(reps[0].faceLostAtBottom).toBe(true);
-    expect(reps[0].quality).toBe('full');
-  });
-
-  it('losing the face in the top zone never starts a rep', () => {
-    const det = new RepDetector({}, cal);
-    let { t } = feedFace(det, hold(TOP, 10), 0);
-    t = gap(det, t, 1000);
-    feedFace(det, hold(TOP, 5), t);
-    expect(det.count).toBe(0);
-  });
-
-  it('a gap longer than maxGapMs does not count a rep', () => {
-    const det = new RepDetector({}, cal);
-    let { t } = feedFace(det, [...hold(TOP, 5), ...ramp(TOP, 0.4, 5)], 0);
-    t = gap(det, t, 2600);
-    feedFace(det, hold(TOP, 3), t);
-    expect(det.count).toBe(0);
-  });
-
-  it('a gap shorter than minGapMs does not count a rep', () => {
-    const det = new RepDetector({}, cal);
-    let { t } = feedFace(det, [...hold(TOP, 5), ...ramp(TOP, 0.4, 5)], 0);
-    t = gap(det, t, 100);
-    feedFace(det, hold(TOP, 3), t);
-    expect(det.count).toBe(0);
-  });
-
-  it('losing the face while moving away from the camera does not count', () => {
-    const det = new RepDetector({}, cal);
-    // Tracked shallow dip (~31%), then the face heads back up and is lost on the way.
-    let { t } = feedFace(det, [...hold(TOP, 5), ...ramp(TOP, 0.4, 6), ...ramp(0.4, 0.41, 3)], 0);
-    t = gap(det, t, 500);
-    feedFace(det, hold(TOP, 3), t);
-    expect(det.count).toBe(0);
-  });
-
-  it('a fully tracked shallow dip does not count', () => {
-    const det = new RepDetector({}, cal);
-    feedFace(det, [...hold(TOP, 5), ...ramp(TOP, 0.45, 8), ...ramp(0.45, TOP, 8)], 0); // ~16%
-    expect(det.count).toBe(0);
-  });
-
-  it('a raw sample past the count line counts even if the median lags it before the gap', () => {
-    const det = new RepDetector({}, cal);
-    // Smoothed tops out at 0.38 (below the count line); the last raw sample is 0.30 (~62%).
-    let { t } = feedFace(det, [...hold(TOP, 5), 0.44, 0.38, 0.3], 0);
-    t = gap(det, t, 500);
-    const { reps } = feedFace(det, hold(TOP, 3), t);
-    expect(reps).toHaveLength(1);
-    expect(reps[0].depthInferred).toBe(false);
-  });
-
-  it('found again while still deep, then up to the top: counts once', () => {
-    const det = new RepDetector({}, cal);
-    let { t } = feedFace(det, [...hold(TOP, 5), ...ramp(TOP, 0.4, 5)], 0);
-    t = gap(det, t, 700);
-    const { reps } = feedFace(det, [...hold(0.3, 3), ...ramp(0.3, TOP, 8), ...hold(TOP, 5)], t);
-    expect(reps).toHaveLength(1);
-    expect(det.count).toBe(1);
-    expect(reps[0].depthInferred).toBe(false);
-  });
-
-  it('a new descent after the gap cancels the bridge (shallow dip, no rep)', () => {
-    const det = new RepDetector({}, cal);
-    let { t } = feedFace(det, [...hold(TOP, 5), ...ramp(TOP, 0.4, 5)], 0);
-    t = gap(det, t, 500);
-    feedFace(det, [0.41, 0.41, ...ramp(0.41, 0.38, 3), ...ramp(0.38, TOP, 6), ...hold(TOP, 3)], t);
-    expect(det.count).toBe(0);
-  });
-
-  it('two fast reps through gaps both count; two closer than the debounce count once', () => {
-    const fast = (det: RepDetector, t0: number) => {
-      let { t } = feedFace(det, [...ramp(TOP, 0.4, 4)], t0);
-      t = gap(det, t, 300);
-      return feedFace(det, hold(TOP, 2), t);
+    let last = poseAt(0);
+    const push = (sample: ReturnType<typeof poseAt>) => {
+      const next = advancePoseCarry(last, sample);
+      last = next.lastGood ?? last;
+      return det.onPose(next.sample);
     };
-    const det = new RepDetector({}, cal);
-    let { t } = feedFace(det, hold(TOP, 5), 0);
-    const a = fast(det, t);
-    ({ t } = feedFace(det, hold(TOP, 4), a.t));
-    const b = fast(det, t);
-    expect(a.reps.length + b.reps.length).toBe(2);
-    expect([...a.reps, ...b.reps].every((r) => r.depthInferred)).toBe(true);
+    for (const s of hold(0, 5, 0)) push(s);
+    const down = ramp(0, 0.95, 12, 5 * DT);
+    for (const s of down) push(s);
+    const t = down[down.length - 1].t;
+    const lost = Array.from({ length: 6 }, (_, i) => poseAt(t + (i + 1) * DT, { drop: 0.95, shoulders: false }));
+    for (const s of lost) expect(push(s)).toBeNull();
+    const up = ramp(0.95, 0, 12, lost[lost.length - 1].t);
+    const reps = [...up, ...hold(0, 4, up[up.length - 1].t + DT)].map(push).filter((r): r is Rep => r !== null);
+    expect(reps).toHaveLength(1);
+    expect(reps[0].quality === 'full' || reps[0].quality === 'good').toBe(true);
+    expect(reps[0].poseLostAtBottom).toBe(false);
+  });
 
-    const slow = new RepDetector({ minRepIntervalMs: 2000 }, cal);
-    ({ t } = feedFace(slow, hold(TOP, 5), 0));
-    const c = fast(slow, t);
-    const d = fast(slow, c.t);
-    expect(c.reps.length + d.reps.length).toBe(1);
+  it('counts two reps closer than the debounce as one', () => {
+    const det = new RepDetector({ minRepIntervalMs: 2000 }, cal);
+    const first = [...hold(0, 5, 0), ...pushup(0.98, 5 * DT)];
+    const t1 = first[first.length - 1].t + DT;
+    const second = pushup(0.98, t1);
+    const reps = feed(det, [...first, ...second]);
+    expect(reps).toHaveLength(1);
+  });
+});
+
+describe('pose drop ratio', () => {
+  it('is 0 at the calibrated top and grows as the span shrinks', () => {
+    const top = shoulderWristSpan(poseAt(0))!;
+    expect(poseDropRatio(top, top)).toBe(0);
+    const bottom = shoulderWristSpan(poseAt(0, { drop: 0.9 }))!;
+    expect(poseDropRatio(top, bottom)).toBeGreaterThan(0.85);
   });
 });

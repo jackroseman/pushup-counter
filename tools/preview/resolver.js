@@ -11,7 +11,7 @@ const norm = (p) => p.split(path.sep).join('/');
 /** Resolved app file (relative to the repo root) -> stand-in used in the preview build. */
 const REPLACE_FILE = {
   'modules/pushup-sensors/src/PushupSensorsModule.web.ts': path.join(SHIMS, 'PushupSensorsModule.ts'),
-  'modules/pushup-sensors/src/FaceMeshView.tsx': path.join(SHIMS, 'FaceMeshView.tsx'),
+  'modules/pushup-sensors/src/PosePreviewView.tsx': path.join(SHIMS, 'PosePreviewView.tsx'),
   'src/invites/native.ts': path.join(SHIMS, 'inviteNative.ts'),
   'src/ui/MenuPicker.tsx': path.join(SHIMS, 'MenuPicker.tsx'),
   'src/ui/Segmented.tsx': path.join(SHIMS, 'Segmented.tsx'),

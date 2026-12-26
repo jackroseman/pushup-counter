@@ -1,5 +1,6 @@
 import { median } from './scoring';
-import { Calibration } from './types';
+import { Calibration, PoseCalibration } from './types';
+import { poseUsable, shoulderWristSpan, type PoseSample } from './pose';
 
 export interface CalibrationOptions {
   minSamples: number;
@@ -15,8 +16,19 @@ export const DEFAULT_CALIBRATION_OPTIONS: CalibrationOptions = {
   maxSpread: 0.05,
 };
 
+export const DEFAULT_POSE_CALIBRATION_OPTIONS: CalibrationOptions = {
+  minSamples: 15,
+  minDistance: 0.08,
+  maxDistance: 0.85,
+  maxSpread: 0.04,
+};
+
 export type CalibrationResult =
   | { ok: true; calibration: Calibration; samples: number }
+  | { ok: false; reason: 'not-enough-samples' | 'out-of-range' | 'too-much-movement'; samples: number };
+
+export type PoseCalibrationResult =
+  | { ok: true; calibration: PoseCalibration; samples: number }
   | { ok: false; reason: 'not-enough-samples' | 'out-of-range' | 'too-much-movement'; samples: number };
 
 export class Calibrator {
@@ -42,5 +54,39 @@ export class Calibrator {
     const mad = median(this.samples.map((d) => Math.abs(d - top)));
     if (mad > this.options.maxSpread) return { ok: false, reason: 'too-much-movement', samples: n };
     return { ok: true, calibration: { topDistance: top }, samples: n };
+  }
+}
+
+/** Median top shoulder-to-wrist span from a hold at the top of a push-up. */
+export class PoseCalibrator {
+  private spans: number[] = [];
+
+  constructor(private readonly options: CalibrationOptions = DEFAULT_POSE_CALIBRATION_OPTIONS) {}
+
+  add(sample: PoseSample): void {
+    if (!poseUsable(sample)) return;
+    const span = shoulderWristSpan(sample);
+    if (span === null) return;
+    this.spans.push(span);
+  }
+
+  get count(): number {
+    return this.spans.length;
+  }
+
+  finish(): PoseCalibrationResult {
+    const n = this.spans.length;
+    if (n < this.options.minSamples) return { ok: false, reason: 'not-enough-samples', samples: n };
+    const topSpan = median(this.spans);
+    if (topSpan < this.options.minDistance || topSpan > this.options.maxDistance) {
+      return { ok: false, reason: 'out-of-range', samples: n };
+    }
+    const mad = median(this.spans.map((d) => Math.abs(d - topSpan)));
+    if (mad > this.options.maxSpread) return { ok: false, reason: 'too-much-movement', samples: n };
+    return {
+      ok: true,
+      calibration: { topSpan },
+      samples: n,
+    };
   }
 }

@@ -17,12 +17,23 @@ export function liveCount(set: {
   startedAt: number;
   reps: readonly Rep[];
   calibratedTop: number | null;
+  calibratedElbowAngle?: number | null;
   trace: readonly TracePoint[];
   challenge: boolean;
 }): LiveCount {
   const verdicts = judgeRecord(
-    { startedAt: set.startedAt, endedAt: null, reps: set.reps, calibratedTopDistance: set.calibratedTop, version: RECORD_VERSION, trace: set.trace },
-    { challenge: set.challenge }
+    {
+      startedAt: set.startedAt,
+      endedAt: null,
+      reps: set.reps,
+      calibratedTopDistance: set.calibratedTop,
+      calibratedTopSpan: set.calibratedTop,
+      calibratedElbowAngle: set.calibratedElbowAngle ?? null,
+      tracker: 'upper_body_pose',
+      version: RECORD_VERSION,
+      trace: set.trace,
+    },
+    { challenge: set.challenge },
   );
   const last = set.reps[set.reps.length - 1];
   const latest = last ? (verdicts.find((v) => v.index === last.index) ?? null) : null;

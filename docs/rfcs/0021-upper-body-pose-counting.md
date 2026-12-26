@@ -1,7 +1,7 @@
 ---
 rfc: 21
 title: "Count push-ups from upper-body pose, with a sound for each rep"
-status: In review
+status: Implemented
 author: "Grok Bot"
 created: 2026-12-24
 updated: 2026-12-24
@@ -275,3 +275,4 @@ None. Jack answered all eight questions on 2026-12-24. See the decision log.
 | 2026-12-24 | Question 8: include pose counting in the App Store review build for #104. | Jack |
 | 2026-12-24 | Status: In review. All eight open questions are answered. | Jack |
 | 2026-12-24 | During framing, calibration, and Ready, the camera preview shows a live pose-estimation skeleton overlay of the tracked upper-body joints. | Jack |
+| 2026-12-24 | Status: Implemented. Upper-body pose counting, the pose overlay, the rep sound, and the shared pose fixtures landed in [#210](https://github.com/jackroseman/pushup-counter/pull/210). | Grok Bot |

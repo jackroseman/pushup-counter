@@ -2,7 +2,7 @@
 // transformer and changes one thing before it runs: in the files listed below, `Platform.OS`
 // reads as 'ios' on web. Expo inlines Platform.OS at build time, so on web
 // `Platform.OS === 'ios'` would otherwise become `false` and src/sensors.ts would report that
-// this "phone" has no Face ID camera, before the simulator is ever asked. The change is made
+// this "phone" has no camera, before the simulator is ever asked. The change is made
 // in memory while bundling; the source files are not modified.
 /* global __dirname */
 const path = require('path');

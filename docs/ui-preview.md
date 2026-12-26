@@ -18,8 +18,8 @@ Backend calls go to canned data, so nothing ever reaches Supabase.
 
 **It isn't** an iPhone. Nothing here exercises:
 
-* the TrueDepth camera, ARKit face tracking or the face mesh (the face view is a black field)
-* Core Motion, haptics, speech timing, the silent switch, notifications
+* the front camera, Vision pose tracking, or the live pose overlay (the framing card shows a still of the upper body)
+* Core Motion, haptics, the rep sound, the silent switch, notifications
 * native iOS pieces: the native tab bar, SF Symbols (the web shows the app's SVG fallback icons),
   native sheets and pickers, Sign in with Apple
 * real device performance (60 fps, the JS thread under load) or iOS font rendering (on Linux the
@@ -76,7 +76,7 @@ failed and saves `zz-failed.png` beside that flow's other screenshots.
 | Flow | What it shows |
 | --- | --- |
 | `today` | Today for a signed-in user, 22 of 50 done, league and challenge cards |
-| `set-flow` | Start a set → "Lay your phone flat" → level locks → 3-2-1 → 7 push-ups (**the count is checked**) → End set → summary → Done → Today |
+| `set-flow` | Start a set → "Prop your phone up" → framing → 3-2-1 → 7 push-ups (**the count is checked**) → End set → summary → Done → Today |
 | `phone-moved` | Push-ups, then the phone is picked up: the set ends on its own |
 | `summary` | A 38-rep set (a new best set, checked) → summary → Set details → All sets |
 | `compete` | League board, "How the league works", Challenges, a challenge, the New challenge sheet |
@@ -164,11 +164,11 @@ the preview bundle is built:
 2. `tools/preview/resolver.js` swaps three web modules while bundling:
    * `modules/pushup-sensors/src/PushupSensorsModule.web.ts` (always "unsupported") →
      `shims/PushupSensorsModule.ts`, the sensor simulator
-   * `modules/pushup-sensors/src/FaceMeshView.tsx` → a black field (no camera in a browser)
+   * `modules/pushup-sensors/src/PosePreviewView.tsx` → a still of the upper body (no camera in a browser)
    * `expo-secure-store` (has no web version) → `localStorage`, so a signed-in session can be seeded
 3. `tools/preview/babelTransformer.js` makes `Platform.OS` read `'ios'` in `src/sensors.ts` only.
    Expo turns `Platform.OS === 'ios'` into `false` when it builds for the web, so without this the
-   app would decide it has no Face ID camera before asking the simulator.
+   app would decide it has no camera before asking the simulator.
 4. The build bakes in a fake backend address (`https://rr-preview.supabase.co`) and ignores any
    local `.env` files.
 5. `build.js` checks that the simulator and the fake address made it into the bundle, and fails if
@@ -184,22 +184,22 @@ the native fingerprint.
 and `tools/preview/shims/PushupSensorsModule.ts` (the module that emits the events) stand in for
 the iPhone's sensors:
 
-* **Face distance** (`onFaceDistance`, ~30 Hz): 0.42 m at the top. Each push-up is a smooth dip
-  of 0.27 m (a "Full" rep) and back up, taking `periodMs` (default 2200 ms).
-* **Gravity** (`onGravity`, 20 Hz): `flat` (under the app's 8° "flat" limit), `lean` (about 11°:
-  not flat enough to start, not "moved"), or `tilt` (about 26°: past the 15° "phone moved" limit).
-* **Stalled** gravity sends a reading every 700 ms instead of every 50 ms, so the level step never
-  locks. Use it to hold the "Lay your phone flat" screen still.
-* **Face lost** sends "not tracked" readings.
+* **Pose** (`onPose`, ~30 Hz): a synthetic upper body at the top. Each push-up is a smooth
+  shoulder-to-wrist drop (a "Full" rep) and back up, taking `periodMs` (default 2200 ms).
+* **Gravity** (`onGravity`, 20 Hz): setup records the current orientation. `tilt` moves the
+  phone past the 15° "phone moved" limit.
+* **Stalled** gravity sends a reading every 700 ms instead of every 50 ms, so setup never
+  locks. Use it to hold the "Prop your phone up" screen still.
+* **Pose lost** drops wrist confidence so the framing card can show missing wrists.
 
 In the page it is `window.previewSim`:
 
 ```js
-previewSim.flat()                 // lay the phone flat
-previewSim.lean()                 // a few degrees off: the level step waits
-previewSim.tilt()                 // pick the phone up (ends a running set)
-previewSim.stall(true)            // slow gravity readings: level never locks
-previewSim.loseFace() / previewSim.findFace()
+previewSim.flat()                 // hold the setup orientation
+previewSim.lean()                 // a nearby orientation
+previewSim.tilt()                 // move the phone (ends a running set)
+previewSim.stall(true)            // slow gravity readings: setup never locks
+previewSim.losePose() / previewSim.findPose()
 previewSim.startReps(1100, 5)     // 5 push-ups, 1.1 s each, then hold at the top
 previewSim.startReps(1100)        // keep going...
 previewSim.stopReps()             // ...finish the push-up in progress, then hold
@@ -213,7 +213,7 @@ In flows use `ctx.sim.*` (the same methods) and `ctx.doReps(n, periodMs)`, which
 the app ignores reps that come too close together.
 
 In the interactive window (`run web`), click the page once, then use these keys: `f` flat,
-`l` lean, `t` tilt, `s` stall on/off, `r` push-ups on/off, `x` face lost/found.
+`l` lean, `t` tilt, `s` stall on/off, `r` push-ups on/off, `x` pose lost/found.
 
 ## The mock backend
 

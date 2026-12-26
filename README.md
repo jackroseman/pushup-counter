@@ -4,11 +4,11 @@ Formerly "Pushup Counter". App Store / TestFlight name: **Rep Royale: Push-up Ba
 The home-screen name is **Rep Royale** (`expo.name` in `app.json`). The slug, URL scheme
 (`pushupcounter://`) and bundle ids keep the old name on purpose.
 
-Put a Face ID iPhone face-up on the floor under your chest and do push-ups. The app uses
-the **TrueDepth / Face ID camera (ARKit)** to measure how far your face is from the phone
-and **counts every rep from that depth**. You don't need to touch the phone. Each rep is
-scored **Full**, **Good** or **Too shallow**. A live depth chart plots distance while you
-work.
+Prop an iPhone about 3 to 4 feet in front of you and do push-ups. The app uses the
+**front camera** to follow your shoulders and wrists and **counts every
+rep from that motion**. You don't need to touch the phone. Each counted rep plays a
+short sound. Each rep is scored **Full**, **Good** or **Too shallow**. A live depth
+chart plots how far your shoulders drop toward your wrists.
 
 The app is **dark only**. After a short onboarding you land on three tabs: **Today**,
 **Compete** and **You**. You can set a daily goal, join a friends league, and start
@@ -55,7 +55,7 @@ works**. People who already have the app skip this.
 
 Today's date, a ring and count toward the daily goal (if you have one), a week strip, and
 shortcuts into the league and any challenge that needs a move. **Start a set** begins the
-set flow. Phones without Face ID see an explanation instead of Start.
+set flow. Phones without a camera see an explanation instead of Start.
 
 ### Compete
 
@@ -83,8 +83,7 @@ history list.
 ### Settings
 
 * **Daily goal**
-* **Count out loud:** on by default; when it is on, the app speaks the rep count during
-  a set
+* **Rep sound:** on by default; when it is on, a short sound plays for each counted rep
 * **Notifications**, plus **Daily reminder** and **Quiet hours** when a goal is set (or
   "Set a daily goal to get reminders")
 * When signed in: **Pass ping** (a friend passes you) and **Sunday recap** (how your week
@@ -93,17 +92,17 @@ history list.
 
 ### A set
 
-1. **Lay your phone flat.** A level shows until the phone is level.
-2. **Center your face.** The live face view, with Phone flat / Centered. An (i) opens
-   How it works.
-3. **Ready.** A 3-2-1 countdown: "Keep looking down at your phone." **Start over** goes
-   back to centering.
+1. **Prop your phone up.** About 3 to 4 feet away, facing you or at an angle.
+2. **Get into the top position.** The live camera preview shows your upper body, with
+   Shoulders and Wrists. Hold still with your arms straight. An (i) opens How it works.
+3. **Ready.** A 3-2-1 countdown: "Hold the top position." **Start over** goes back to
+   framing.
 4. **Counting.** The big count, a quality pill for the last rep, and a **Live depth**
-   chart with "Face centered" or "Can't see your face." A speaker button mutes the voice
-   for this set. **End set** finishes (or **Finish attempt** in a challenge). Closing
-   after you have reps asks whether to discard the set.
-5. If the phone stops lying flat, the set ends on **Set ended** ("Your phone moved") with
-   the reps so far, then Start another set or Done.
+   chart with "In frame" or a missing-joint warning. A speaker button mutes the rep
+   sound for this set. **End set** finishes (or **Finish attempt** in a challenge).
+   Closing after you have reps asks whether to discard the set.
+5. If the propped phone leaves its setup tilt, the set ends on **Set ended** ("Your
+   phone moved") with the reps so far, then Start another set or Done.
 6. **Summary.** The count first, a quiet badge, today's progress and the depth split;
    **Done**, then **Challenge a friend** and **Set details**.
 7. **Set details.** Reps, time, pace, the depth split and a pace curve. **Delete set**
@@ -126,8 +125,8 @@ Requirements:
 * **Node 22** (what CI uses)
 * An **Apple Developer Program** membership to sign device builds
 * An Expo account, already linked to this project
-* A **Face ID iPhone** running iOS 26 or later. Counting needs the TrueDepth camera.
-  On other phones the app explains that it can't count.
+* An **iPhone** running iOS 26 or later with a camera. Face ID is not required.
+  On a phone without a camera the app explains that it can't count.
 
 **Install the dev client once** (and again after each native change). Get the latest
 `development` build from expo.dev → the project → Builds and open its page on the
@@ -314,72 +313,71 @@ By-hand commands and rollback steps are in [docs/RELEASING.md](docs/RELEASING.md
 
 ```
 modules/pushup-sensors (Swift)          src/core (pure TypeScript, unit-tested)
-  ARKit face anchor  --{distance m,       RepDetector  --> Rep {quality, depthRatio, timing}
+  Vision upper-body pose --{joints,       RepDetector  --> Rep {quality, depthRatio, timing}
     tracked, ts} @≤30 Hz-->               judgeSet     --> which reps count (same rule as the server)
-                                          Calibrator   --> top distance (median of a 2 s hold)
-                                          TraceRecorder--> 10 Hz distance trace
+                                          PoseCalibrator --> top span (median of a 2 s hold)
+                                          TraceRecorder--> 10 Hz drop-ratio trace
                                           analysis     --> SetAnalysis (tempo, depth, …)
-  Core Motion gravity --> tilt            TiltMonitor  --> ends the set if the phone isn't flat
+  Core Motion gravity --> setup tilt      SetupTiltMonitor --> ends the set if the phone moves
 ```
 
 * **Native module** (`modules/pushup-sensors`):
-  * `startFaceDistance(maxHz)` / `stopFaceDistance()`: an `ARSession` with
-    `ARFaceTrackingConfiguration` (no camera preview). On each frame, the distance
-    between the face anchor and the camera is throttled to about 30 Hz. Emits
-    `onFaceDistance {distance, tracked, timestamp, offsetX?, offsetY?, pitch?, yaw?, roll?}`
-    and `onFaceTrackingError`. The session lives in a shared `FaceSessionHub`; a
-    watchdog restarts it if frames stop for more than 2 s while the app is active.
-  * `<FaceMeshView>`: the native face view (iOS), bound to that same session. It renders
-    the ARKit face mesh, not the camera image, and starts no second camera session.
-  * `isFaceTrackingSupported()`: `ARFaceTrackingConfiguration.isSupported`. If it
-    returns false, or the camera is denied, the app says it can't count.
-  * Gravity / tilt: Core Motion samples, used to require a flat phone and to end the
-    set if it is picked up.
-  * `enablePlaybackAudioSession()`: spoken counts can be heard with the silent switch
-    on.
-* **Rep detection** (`src/core/repDetector.ts`) is a depth state machine:
-  * Distances are smoothed with a 3-sample median.
-    `ratio = (top − d) / (top − bottom)`, where `top` is your calibrated distance and
-    `bottom` is 17.8 cm (7.0 in), the face-anchor distance where ARKit stops tracking for
-    everyone (RFC 0002).
-  * **top**: ratio ≤ 0.25. **down**: you leave the top zone (that moment is the rep
-    start). **bottom reached**: ratio ≥ 0.40. **counted**: you return to the top zone.
-    A dip that never reaches 0.40 is discarded. Reps closer than 400 ms apart are
+  * `startPoseTracking(maxHz)` / `stopPoseTracking()`: an `AVCaptureSession` on the
+    front camera and `VNDetectHumanBodyPoseRequest`. On each frame, head, shoulders,
+    elbows, and wrists are emitted at about 30 Hz as normalized points. Emits
+    `onPose` and `onPoseTrackingError`. Counting and the preview share one session.
+  * `<PosePreviewView>`: the live camera preview with a pose skeleton overlay of the
+    tracked joints. Display only.
+  * `isPoseTrackingSupported()`: true when this iPhone has a front camera. Face ID is
+    not required. If it returns false, or the camera is denied, the app says it can't
+    count.
+  * Gravity: Core Motion samples, used to record the setup tilt and to end the set if
+    the propped phone moves.
+  * `enablePlaybackAudioSession()` and `playRepSound()`: the rep sound can be heard
+    with the silent switch on.
+* **Rep detection** (`src/core/repDetector.ts`) is a pose depth state machine:
+  * The shoulder-to-wrist span is smoothed with a 3-sample median.
+    `ratio = (top − current) / top`, where `top` is the calibrated span at the top of
+    the push-up (RFC 0021).
+  * **top**: ratio ≤ 0.12. **down**: you leave the top zone (that moment is the rep
+    start). **bottom reached**: ratio ≥ 0.22. **counted**: you return to the top zone.
+    A dip that never reaches 0.22 is discarded. Reps closer than 400 ms apart are
     ignored.
-  * Scoring by the deepest tracked ratio: ≥ 0.90 **Full**, ≥ 0.70 **Good**, otherwise
-    **Too shallow**.
-  * Tracking gaps. ARKit often loses your face near the bottom and finds it again near
-    the top. Losing it after a steady descent counts as the bottom, and the last raw
-    distance before the loss is the rep's depth, so it can be Full. A rep whose face was
-    lost earlier on the way down (heading toward the phone, gap 200 ms to 2.5 s, back at
-    the top without going deeper) still counts, as **Good**, and is saved with
-    `depthInferred`. The database checks that the trace shows the gap.
+  * Scoring by the deepest tracked ratio: ≥ 0.45 **Full**, ≥ 0.30 **Good**, otherwise
+    **Too shallow**. Counting uses the shoulder-to-wrist drop only.
+  * Tracking gaps. If the wrists or shoulders leave the frame after a steady descent,
+    a short gap can still count as **Good** when the drop was already underway. The
+    database checks that the trace shows the gap.
   * Timing per rep: `descentMs` (bottom − start), `ascentMs` (completion − bottom),
     `intervalMs` (completion − previous completion).
 * **Which reps count** (`src/core/counting.ts`): a rep counts when it is Good or Full and
-  passes the server's plausibility checks (too quick, after the set ended, never went
-  down, not deep enough, a gap rep without a gap in the trace, and on a challenge set a
-  bottom that isn't in the trace). `judgeSet` is the phone's copy of the database's
-  `rep_metrics` rule, the one rule the app duplicates (RFC 0002). The live count, the
-  set summary, Recent and All Sets use it, and show the server's number once it has the
-  set. Shared fixtures (`supabase/tests/fixtures/counting.json`) run through both copies
-  in CI. The counting settings are bundled in `src/core/detectorConfig.json`; CI checks
-  them against the newest `detector_configs` row.
-* **Guided calibration** (`src/core/guidance.ts`): `evaluatePose` checks face,
-  distance, centering and head angle and picks one hint; `HoldTracker` fills a 2 s
-  hold only while the distance stays steady; `CalibrationGuide` runs the `Calibrator`
-  (median of that hold) once the hold completes. The on-screen UI is
-  `src/session/FaceCentering.tsx`.
+  passes the server's plausibility checks (too quick, after the set ended, not deep
+  enough, missing pose at the bottom, a gap rep
+  without a gap in the trace, and on a challenge set a bottom that isn't in the trace).
+  `judgeSet` is the phone's copy of the database's `rep_metrics` rule, the one rule the
+  app duplicates (RFC 0002, RFC 0021). The live count, the set summary, Recent and All
+  Sets use it, and show the server's number once it has the set. Shared fixtures
+  (`supabase/tests/fixtures/counting.json` and `pose-counting.json`) run through both
+  copies in CI. The counting settings are bundled in `src/core/detectorConfig.json`; CI
+  checks them against the newest `detector_configs` row. Older Face ID sets keep scoring
+  under algorithm version 4.
+* **Guided calibration** (`src/core/guidance.ts`): `evaluatePose` checks that the
+  shoulders and wrists are in view, that the light is enough, and that the arms are
+  straight when elbows are visible; `HoldTracker` fills a 2 s hold only while the span stays steady;
+  `CalibrationGuide` runs the `PoseCalibrator` (median of that hold) once the hold
+  completes. The on-screen UI is `src/session/FaceCentering.tsx`.
 * **Charts** (`src/components/charts.tsx`, `react-native-svg`): `DistanceChart`,
   `LiveDistanceChart` (redraws from a ref buffer so sensor events don't re-render the
   screen) and `PaceCurve` on Set details.
-* **Speech.** Settings → Count out loud, and the in-set speaker button, control whether
-  the count is spoken. There are no haptics.
+* **Rep sound.** Settings → Rep sound, and the in-set speaker button, control whether
+  each counted rep plays a short sound. The sound plays even when the silent switch is
+  on. There are no haptics.
 
 Saved with each set (`SessionRecord`): the reps (timestamps, depth, quality, timing),
-a distance **trace** downsampled to 10 Hz (every bucket of a tracking gap is `null`), and
-`faceSampleHz`, the face samples per second received while counting. Metrics are recomputed from that data
-when a set is opened (`src/core/analysis.ts`), so older sets still open.
+a drop-ratio **trace** downsampled to 10 Hz (every bucket of a tracking gap is `null`),
+and `poseSampleHz`, the pose samples per second received while counting. Metrics are
+recomputed from that data when a set is opened (`src/core/analysis.ts`), so older sets
+still open.
 
 ---
 
@@ -397,7 +395,7 @@ src/progress/                 goals, today/you models, formatters, nudges
 src/battles/                  challenge model, API, caches, New challenge, upload queue
 src/backend/                  Supabase client, identity, sync, notifications
 src/storage/                  AsyncStorage history and settings
-src/components/               charts, the lay-flat level, notification prompt
+src/components/               charts, notification prompt
 modules/pushup-sensors/       local Expo Module (ios/*.swift, android/*.kt, src/*.ts)
 supabase/                     migrations, Edge Functions, database tests
 docs/developer-guide.md       architecture principle, how the app is put together
@@ -414,13 +412,12 @@ __tests__/                    Jest tests
 
 ## 9. Limitations
 
-* **Needs a Face ID iPhone running iOS 26, and a real device.** The simulator, older
-  iPhones and Android phones can't count; the app explains this instead of showing
-  Start. iPhone X / XS / XR have no iOS 26 and stay on the 1.2.x store build.
-* ARKit face tracking is designed for faces roughly 20 cm–1 m away, and very close to
-  the phone it often loses the face (handled as described above). Lighting, beards,
-  hats and glasses can all affect it. Keep your face over the phone.
-* The camera is used only on the device to estimate distance. No images are saved or
+* **Needs an iPhone running iOS 26 with a camera, and a real device.** The simulator
+  and Android phones can't count; the app explains this instead of showing Start.
+  Face ID is not required.
+* Pose tracking needs the shoulders and wrists in view, and enough light. Step
+  back so the arms stay in frame. Dim light can keep a set from starting.
+* The camera is used only on the device to estimate pose. No images are saved or
   uploaded.
 * Settings from older versions are migrated: the removed "Depth-only counting,"
   haptics and "Speak quality" toggles are dropped. Older saved sets still open.

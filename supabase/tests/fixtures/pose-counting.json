@@ -1,0 +1,971 @@
+{
+  "about": "RFC 0021 pose counting fixtures. Jest and supabase/tests share these cases.",
+  "cases": [
+    {
+      "name": "Pose clean front set",
+      "challenge": false,
+      "expected": [
+        {
+          "index": 1,
+          "quality": "full",
+          "reason": null,
+          "counts": true
+        },
+        {
+          "index": 2,
+          "quality": "full",
+          "reason": null,
+          "counts": true
+        }
+      ],
+      "set": {
+        "startedAt": 1764000100000,
+        "endedAt": 1764000102545,
+        "version": 2,
+        "tracker": "upper_body_pose",
+        "calibratedTopDistance": null,
+        "calibratedTopSpan": 0.33999999999999997,
+        "calibratedElbowAngle": 180,
+        "reps": [
+          {
+            "index": 1,
+            "timestamp": 1764000101023,
+            "startedAt": 1764000100330,
+            "bottomAt": 1764000100594,
+            "bottomDistance": null,
+            "topDistance": null,
+            "faceLostAtBottom": false,
+            "depthInferred": false,
+            "quality": "full",
+            "bottomDepthRatio": 0.9799999999999999,
+            "minElbowAngle": 2.5254309249901694,
+            "headBob": false,
+            "poseLostAtBottom": false
+          },
+          {
+            "index": 2,
+            "timestamp": 1764000102079,
+            "startedAt": 1764000101386,
+            "bottomAt": 1764000101650,
+            "bottomDistance": null,
+            "topDistance": null,
+            "faceLostAtBottom": false,
+            "depthInferred": false,
+            "quality": "full",
+            "bottomDepthRatio": 0.9799999999999999,
+            "minElbowAngle": 2.5254309249901694,
+            "headBob": false,
+            "poseLostAtBottom": false
+          }
+        ],
+        "trace": [
+          [
+            0,
+            0
+          ],
+          [
+            100,
+            0
+          ],
+          [
+            200,
+            0.08166666666666682
+          ],
+          [
+            300,
+            0.32666666666666666
+          ],
+          [
+            400,
+            0.5716666666666667
+          ],
+          [
+            500,
+            0.8166666666666668
+          ],
+          [
+            600,
+            0.9799999999999999
+          ],
+          [
+            700,
+            0.8983333333333332
+          ],
+          [
+            800,
+            0.6533333333333333
+          ],
+          [
+            900,
+            0.40833333333333327
+          ],
+          [
+            1000,
+            0.16333333333333333
+          ],
+          [
+            1100,
+            0
+          ],
+          [
+            1200,
+            0
+          ],
+          [
+            1300,
+            0.16333333333333333
+          ],
+          [
+            1400,
+            0.40833333333333344
+          ],
+          [
+            1500,
+            0.6533333333333333
+          ],
+          [
+            1600,
+            0.8983333333333332
+          ],
+          [
+            1700,
+            0.9799999999999999
+          ],
+          [
+            1800,
+            0.8166666666666665
+          ],
+          [
+            1900,
+            0.5716666666666664
+          ],
+          [
+            2000,
+            0.32666666666666666
+          ],
+          [
+            2100,
+            0.08166666666666682
+          ]
+        ],
+        "traceResolutionMs": 100
+      }
+    },
+    {
+      "name": "Pose 45 degree set",
+      "challenge": false,
+      "expected": [
+        {
+          "index": 1,
+          "quality": "full",
+          "reason": null,
+          "counts": true
+        }
+      ],
+      "set": {
+        "startedAt": 1764000100000,
+        "endedAt": 1764000101489,
+        "version": 2,
+        "tracker": "upper_body_pose",
+        "calibratedTopDistance": null,
+        "calibratedTopSpan": 0.33999999999999997,
+        "calibratedElbowAngle": 180,
+        "reps": [
+          {
+            "index": 1,
+            "timestamp": 1764000100990,
+            "startedAt": 1764000100363,
+            "bottomAt": 1764000100594,
+            "bottomDistance": null,
+            "topDistance": null,
+            "faceLostAtBottom": false,
+            "depthInferred": false,
+            "quality": "full",
+            "bottomDepthRatio": 0.7500000000000001,
+            "minElbowAngle": 47.48192289514233,
+            "headBob": false,
+            "poseLostAtBottom": false
+          }
+        ],
+        "trace": [
+          [
+            0,
+            0
+          ],
+          [
+            100,
+            0
+          ],
+          [
+            200,
+            0.06249999999999998
+          ],
+          [
+            300,
+            0.24999999999999992
+          ],
+          [
+            400,
+            0.4375
+          ],
+          [
+            500,
+            0.625
+          ],
+          [
+            600,
+            0.7500000000000001
+          ],
+          [
+            700,
+            0.6875000000000001
+          ],
+          [
+            800,
+            0.5
+          ],
+          [
+            900,
+            0.3124999999999999
+          ],
+          [
+            1000,
+            0.12499999999999996
+          ]
+        ],
+        "traceResolutionMs": 100
+      }
+    },
+    {
+      "name": "Pose shallow dip",
+      "challenge": false,
+      "expected": [
+        {
+          "index": 1,
+          "quality": "shallow",
+          "reason": null,
+          "counts": false
+        }
+      ],
+      "set": {
+        "startedAt": 1764000100000,
+        "endedAt": 1764000101489,
+        "version": 2,
+        "tracker": "upper_body_pose",
+        "calibratedTopDistance": null,
+        "calibratedTopSpan": 0.33999999999999997,
+        "calibratedElbowAngle": 180,
+        "reps": [
+          {
+            "index": 1,
+            "timestamp": 1764000100924,
+            "startedAt": 1764000100429,
+            "bottomAt": 1764000100594,
+            "bottomDistance": null,
+            "topDistance": null,
+            "faceLostAtBottom": false,
+            "depthInferred": false,
+            "quality": "shallow",
+            "bottomDepthRatio": 0.26,
+            "minElbowAngle": 95.1469436049046,
+            "headBob": false,
+            "poseLostAtBottom": false
+          }
+        ],
+        "trace": [
+          [
+            0,
+            0
+          ],
+          [
+            100,
+            0
+          ],
+          [
+            200,
+            0.021666666666666658
+          ],
+          [
+            300,
+            0.08666666666666663
+          ],
+          [
+            400,
+            0.15166666666666663
+          ],
+          [
+            500,
+            0.21666666666666667
+          ],
+          [
+            600,
+            0.26
+          ],
+          [
+            700,
+            0.23833333333333334
+          ],
+          [
+            800,
+            0.17333333333333334
+          ],
+          [
+            900,
+            0.10833333333333328
+          ],
+          [
+            1000,
+            0.043333333333333316
+          ]
+        ],
+        "traceResolutionMs": 100
+      }
+    },
+    {
+      "name": "Pose head bob with no shoulder drop",
+      "challenge": false,
+      "expected": [],
+      "set": {
+        "startedAt": 1764000100000,
+        "endedAt": 1764000101225,
+        "version": 2,
+        "tracker": "upper_body_pose",
+        "calibratedTopDistance": null,
+        "calibratedTopSpan": 0.33999999999999997,
+        "calibratedElbowAngle": 180,
+        "reps": [],
+        "trace": [
+          [
+            0,
+            0
+          ],
+          [
+            100,
+            0
+          ],
+          [
+            200,
+            0.05000000000000005
+          ],
+          [
+            300,
+            0.05000000000000005
+          ],
+          [
+            400,
+            0.05000000000000005
+          ],
+          [
+            500,
+            0.05000000000000005
+          ],
+          [
+            600,
+            0
+          ],
+          [
+            700,
+            0
+          ],
+          [
+            800,
+            0
+          ]
+        ],
+        "traceResolutionMs": 100
+      }
+    },
+    {
+      "name": "Pose wrists leaving the frame",
+      "challenge": false,
+      "expected": [
+        {
+          "index": 1,
+          "quality": "full",
+          "reason": null,
+          "counts": true
+        }
+      ],
+      "set": {
+        "startedAt": 1764000100000,
+        "endedAt": 1764000102116,
+        "version": 2,
+        "tracker": "upper_body_pose",
+        "calibratedTopDistance": null,
+        "calibratedTopSpan": 0.33999999999999997,
+        "calibratedElbowAngle": 180,
+        "reps": [
+          {
+            "index": 1,
+            "timestamp": 1764000101551,
+            "startedAt": 1764000100363,
+            "bottomAt": 1764000100792,
+            "bottomDistance": null,
+            "topDistance": null,
+            "faceLostAtBottom": true,
+            "depthInferred": false,
+            "quality": "full",
+            "bottomDepthRatio": 0.9,
+            "minElbowAngle": 13.724461181343347,
+            "headBob": false,
+            "poseLostAtBottom": true
+          }
+        ],
+        "trace": [
+          [
+            0,
+            0
+          ],
+          [
+            100,
+            0
+          ],
+          [
+            200,
+            0.06249999999999998
+          ],
+          [
+            300,
+            0.24999999999999992
+          ],
+          [
+            400,
+            0.4375
+          ],
+          [
+            500,
+            null
+          ],
+          [
+            600,
+            null
+          ],
+          [
+            700,
+            null
+          ],
+          [
+            800,
+            null
+          ],
+          [
+            900,
+            null
+          ],
+          [
+            1000,
+            null
+          ],
+          [
+            1100,
+            0.9
+          ],
+          [
+            1200,
+            0.825
+          ],
+          [
+            1300,
+            0.675
+          ],
+          [
+            1400,
+            0.4500000000000001
+          ],
+          [
+            1500,
+            0.22500000000000006
+          ],
+          [
+            1600,
+            0
+          ],
+          [
+            1700,
+            0
+          ]
+        ],
+        "traceResolutionMs": 100
+      }
+    },
+    {
+      "name": "Pose dim-light low confidence",
+      "challenge": false,
+      "expected": [],
+      "set": {
+        "startedAt": 1764000100000,
+        "endedAt": 1764000101687,
+        "version": 2,
+        "tracker": "upper_body_pose",
+        "calibratedTopDistance": null,
+        "calibratedTopSpan": 0.33999999999999997,
+        "calibratedElbowAngle": 180,
+        "reps": [],
+        "trace": [
+          [
+            0,
+            null
+          ],
+          [
+            100,
+            null
+          ],
+          [
+            200,
+            null
+          ],
+          [
+            300,
+            null
+          ],
+          [
+            400,
+            null
+          ],
+          [
+            500,
+            null
+          ],
+          [
+            600,
+            null
+          ],
+          [
+            700,
+            null
+          ],
+          [
+            800,
+            null
+          ],
+          [
+            900,
+            null
+          ],
+          [
+            1000,
+            null
+          ],
+          [
+            1100,
+            null
+          ],
+          [
+            1200,
+            null
+          ]
+        ],
+        "traceResolutionMs": 100
+      }
+    },
+    {
+      "name": "Pose bounce faster than the debounce",
+      "challenge": false,
+      "expected": [
+        {
+          "index": 1,
+          "quality": "full",
+          "reason": null,
+          "counts": true
+        },
+        {
+          "index": 2,
+          "quality": "full",
+          "reason": "faster_than_detector_allows",
+          "counts": false
+        }
+      ],
+      "set": {
+        "startedAt": 1764000100000,
+        "endedAt": 1764000102000,
+        "version": 2,
+        "tracker": "upper_body_pose",
+        "calibratedTopDistance": null,
+        "calibratedTopSpan": 0.34,
+        "calibratedElbowAngle": 170,
+        "reps": [
+          {
+            "index": 1,
+            "timestamp": 1764000100900,
+            "startedAt": 1764000100300,
+            "bottomAt": 1764000100600,
+            "bottomDistance": null,
+            "topDistance": null,
+            "faceLostAtBottom": false,
+            "depthInferred": false,
+            "quality": "full",
+            "bottomDepthRatio": 0.95,
+            "minElbowAngle": 80,
+            "headBob": false,
+            "poseLostAtBottom": false
+          },
+          {
+            "index": 2,
+            "timestamp": 1764000101100,
+            "startedAt": 1764000100950,
+            "bottomAt": 1764000101020,
+            "bottomDistance": null,
+            "topDistance": null,
+            "faceLostAtBottom": false,
+            "depthInferred": false,
+            "quality": "full",
+            "bottomDepthRatio": 0.95,
+            "minElbowAngle": 80,
+            "headBob": false,
+            "poseLostAtBottom": false
+          }
+        ],
+        "trace": [
+          [
+            0,
+            0
+          ],
+          [
+            300,
+            0.2
+          ],
+          [
+            600,
+            0.95
+          ],
+          [
+            900,
+            0
+          ],
+          [
+            1020,
+            0.95
+          ],
+          [
+            1100,
+            0
+          ]
+        ],
+        "traceResolutionMs": 80
+      }
+    },
+    {
+      "name": "Pose challenge bottom not in the trace",
+      "challenge": true,
+      "challengeCounted": 0,
+      "expected": [
+        {
+          "index": 1,
+          "quality": "full",
+          "reason": "not_in_trace",
+          "counts": false
+        },
+        {
+          "index": 2,
+          "quality": "full",
+          "reason": "not_in_trace",
+          "counts": false
+        }
+      ],
+      "set": {
+        "startedAt": 1764000100000,
+        "endedAt": 1764000102545,
+        "version": 2,
+        "tracker": "upper_body_pose",
+        "calibratedTopDistance": null,
+        "calibratedTopSpan": 0.33999999999999997,
+        "calibratedElbowAngle": 180,
+        "reps": [
+          {
+            "index": 1,
+            "timestamp": 1764000101023,
+            "startedAt": 1764000100330,
+            "bottomAt": 1764000100594,
+            "bottomDistance": null,
+            "topDistance": null,
+            "faceLostAtBottom": false,
+            "depthInferred": false,
+            "quality": "full",
+            "bottomDepthRatio": 0.9799999999999999,
+            "minElbowAngle": 2.5254309249901694,
+            "headBob": false,
+            "poseLostAtBottom": false
+          },
+          {
+            "index": 2,
+            "timestamp": 1764000102079,
+            "startedAt": 1764000101386,
+            "bottomAt": 1764000101650,
+            "bottomDistance": null,
+            "topDistance": null,
+            "faceLostAtBottom": false,
+            "depthInferred": false,
+            "quality": "full",
+            "bottomDepthRatio": 0.9799999999999999,
+            "minElbowAngle": 2.5254309249901694,
+            "headBob": false,
+            "poseLostAtBottom": false
+          }
+        ],
+        "trace": [
+          [
+            0,
+            0
+          ],
+          [
+            100,
+            0
+          ],
+          [
+            200,
+            0
+          ],
+          [
+            300,
+            0
+          ],
+          [
+            400,
+            0
+          ],
+          [
+            500,
+            0
+          ],
+          [
+            600,
+            0
+          ],
+          [
+            700,
+            0
+          ],
+          [
+            800,
+            0
+          ],
+          [
+            900,
+            0
+          ],
+          [
+            1000,
+            0
+          ],
+          [
+            1100,
+            0
+          ],
+          [
+            1200,
+            0
+          ],
+          [
+            1300,
+            0
+          ],
+          [
+            1400,
+            0
+          ],
+          [
+            1500,
+            0
+          ],
+          [
+            1600,
+            0
+          ],
+          [
+            1700,
+            0
+          ],
+          [
+            1800,
+            0
+          ],
+          [
+            1900,
+            0
+          ],
+          [
+            2000,
+            0
+          ],
+          [
+            2100,
+            0
+          ]
+        ],
+        "traceResolutionMs": 100
+      }
+    },
+    {
+      "name": "Pose head bob still counts from shoulder-to-wrist drop",
+      "challenge": true,
+      "challengeCounted": 1,
+      "expected": [
+        {
+          "index": 1,
+          "quality": "full",
+          "reason": null,
+          "counts": true
+        }
+      ],
+      "set": {
+        "startedAt": 1764000100000,
+        "endedAt": 1764000102000,
+        "version": 2,
+        "tracker": "upper_body_pose",
+        "calibratedTopDistance": null,
+        "calibratedTopSpan": 0.34,
+        "calibratedElbowAngle": 170,
+        "reps": [
+          {
+            "index": 1,
+            "timestamp": 1764000101200,
+            "startedAt": 1764000100400,
+            "bottomAt": 1764000100800,
+            "bottomDistance": null,
+            "topDistance": null,
+            "faceLostAtBottom": false,
+            "depthInferred": false,
+            "quality": "full",
+            "bottomDepthRatio": 0.95,
+            "minElbowAngle": 80,
+            "headBob": true,
+            "poseLostAtBottom": false
+          }
+        ],
+        "trace": [
+          [
+            0,
+            0
+          ],
+          [
+            400,
+            0.2
+          ],
+          [
+            800,
+            0.95
+          ],
+          [
+            1200,
+            0
+          ]
+        ],
+        "traceResolutionMs": 400
+      }
+    },
+    {
+      "name": "Pose missing wrists at the bottom",
+      "challenge": false,
+      "expected": [
+        {
+          "index": 1,
+          "quality": null,
+          "reason": "missing_pose_at_bottom",
+          "counts": false
+        }
+      ],
+      "set": {
+        "startedAt": 1764000100000,
+        "endedAt": 1764000102000,
+        "version": 2,
+        "tracker": "upper_body_pose",
+        "calibratedTopDistance": null,
+        "calibratedTopSpan": 0.34,
+        "calibratedElbowAngle": 170,
+        "reps": [
+          {
+            "index": 1,
+            "timestamp": 1764000101200,
+            "startedAt": 1764000100400,
+            "bottomAt": 1764000100800,
+            "bottomDistance": null,
+            "topDistance": null,
+            "faceLostAtBottom": true,
+            "depthInferred": false,
+            "quality": "good",
+            "bottomDepthRatio": null,
+            "minElbowAngle": null,
+            "headBob": false,
+            "poseLostAtBottom": true
+          }
+        ],
+        "trace": [
+          [
+            0,
+            0
+          ],
+          [
+            400,
+            0.3
+          ],
+          [
+            800,
+            null
+          ],
+          [
+            1200,
+            0
+          ]
+        ],
+        "traceResolutionMs": 400
+      }
+    },
+    {
+      "name": "Pose elbow angle does not block a deep drop",
+      "challenge": false,
+      "expected": [
+        {
+          "index": 1,
+          "quality": "full",
+          "reason": null,
+          "counts": true
+        }
+      ],
+      "set": {
+        "startedAt": 1764000100000,
+        "endedAt": 1764000102000,
+        "version": 2,
+        "tracker": "upper_body_pose",
+        "calibratedTopDistance": null,
+        "calibratedTopSpan": 0.34,
+        "calibratedElbowAngle": 170,
+        "reps": [
+          {
+            "index": 1,
+            "timestamp": 1764000101200,
+            "startedAt": 1764000100400,
+            "bottomAt": 1764000100800,
+            "bottomDistance": null,
+            "topDistance": null,
+            "faceLostAtBottom": false,
+            "depthInferred": false,
+            "quality": "full",
+            "bottomDepthRatio": 0.95,
+            "minElbowAngle": 160,
+            "headBob": false,
+            "poseLostAtBottom": false
+          }
+        ],
+        "trace": [
+          [
+            0,
+            0
+          ],
+          [
+            400,
+            0.2
+          ],
+          [
+            800,
+            0.95
+          ],
+          [
+            1200,
+            0
+          ]
+        ],
+        "traceResolutionMs": 400
+      }
+    }
+  ]
+}

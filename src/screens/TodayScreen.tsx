@@ -31,7 +31,7 @@ export function TodayScreen({
   date: string;
   banner?: string | null;
   note?: string | null;
-  /** False on iPhones without a Face ID camera: no Start button. */
+  /** False when this phone has no camera: no Start button. */
   depth: boolean;
   onStart: () => void;
   onGoal: () => void;
@@ -86,7 +86,7 @@ export function TodayScreen({
         />
       ) : (
         <Text variant="subhead" align="center" style={styles.start}>
-          This iPhone can't count reps. It needs a Face ID camera.
+          This iPhone can't count reps. It needs a camera.
         </Text>
       )}
 

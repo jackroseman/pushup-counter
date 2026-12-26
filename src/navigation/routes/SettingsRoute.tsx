@@ -118,8 +118,8 @@ export function SettingsRoute({ navigation }: Props<'Settings'>) {
       <SettingsScreen
         goalValue={goalValue(remote.doc)}
         onGoal={() => navigation.navigate('GoalSetup')}
-        countOutLoud={settings.countOutLoud}
-        onCountOutLoud={(countOutLoud) => updateSettings({ ...settings, countOutLoud })}
+        repSound={settings.repSound}
+        onRepSound={(repSound) => updateSettings({ ...settings, repSound })}
         notificationsValue={permission === 'granted' ? 'On' : permission == null ? '' : 'Off'}
         onNotifications={onNotifications}
         reminderValue={nudges.dailyNudge ? clockLabel(nudges.nudgeLocalTime) : 'Off'}

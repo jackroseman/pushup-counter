@@ -12,8 +12,8 @@ function render(signedIn: boolean) {
       <SettingsScreen
         goalValue="50 a day"
         onGoal={noop}
-        countOutLoud={false}
-        onCountOutLoud={noop}
+        repSound={false}
+        onRepSound={noop}
         notificationsValue="On"
         onNotifications={noop}
         reminderValue="6:00 PM"
@@ -44,6 +44,17 @@ function render(signedIn: boolean) {
   });
   return renderer;
 }
+
+describe('Settings Rep sound', () => {
+  it('shows the Rep sound switch', () => {
+    const renderer = render(true);
+    const titles = renderer.root.findAllByProps({ icon: 'speaker' }).map((n) => n.props.title);
+    expect(titles).toContain('Rep sound');
+    act(() => {
+      renderer.unmount();
+    });
+  });
+});
 
 describe('Settings Support links', () => {
   it('shows Privacy Policy, Support, and Contact support whether or not the person is signed in', () => {

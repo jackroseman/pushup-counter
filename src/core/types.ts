@@ -28,6 +28,8 @@ export type CountedQuality = 'full' | 'good';
 /** Alias for DetectorGrade, kept for existing imports. */
 export type RepQuality = DetectorGrade;
 
+export type SetTracker = 'face_distance' | 'upper_body_pose';
+
 export interface Rep {
   index: RepNumber;
   timestamp: number;
@@ -51,18 +53,30 @@ export interface Rep {
    * back at the top, but no tracked sample reached the count depth (added in detector v3).
    */
   depthInferred?: boolean;
+
+  /** Pose sets: deepest shoulder-to-wrist drop ratio in the rep. */
+  bottomDepthRatio?: number | null;
+  /** Pose sets: smallest elbow angle seen, degrees. Null when elbows were not visible. */
+  minElbowAngle?: number | null;
+  /** Pose sets: head dropped without a matching shoulder drop. */
+  headBob?: boolean;
+  /** Pose sets: wrists or shoulders left the frame at the bottom. */
+  poseLostAtBottom?: boolean;
 }
 
 export interface Calibration {
   topDistance: number;
 }
 
+export interface PoseCalibration {
+  topSpan: number;
+}
+
 export interface DetectorConfig {
   minRepIntervalMs: number;
   /**
-   * Bottom of the depth scale (meters): the face-anchor distance a full rep reaches. ARKit's
-   * face anchor sits behind the face and tracking stops at about 7 in (17.8 cm) for everyone,
-   * so that shared, reachable distance is the bottom (RFC 0002).
+   * Bottom of the depth scale. Face sets: the face-anchor distance a full rep reaches.
+   * Pose sets: 0, because the drop ratio is measured against the calibrated top span.
    */
   floorDistance: number;
   fullRatio: number;
@@ -78,6 +92,8 @@ export interface DetectorConfig {
   minGapMs: number;
   /** A longer tracking gap never counts a rep by itself, ms. */
   maxGapMs: number;
+  /** Pose: Vision confidence floor for a joint to count as visible. */
+  jointConfidence?: number;
 }
 
 /**
@@ -97,6 +113,20 @@ export const DEFAULT_CONFIG: DetectorConfig = {
   smoothingWindow: bundled.smoothingWindow,
   minGapMs: bundled.minGapMs,
   maxGapMs: bundled.maxGapMs,
+  jointConfidence: bundled.jointConfidence,
+};
+
+/** Published Face ID config (algorithm version 4). Old sets keep scoring with these numbers. */
+export const FACE_V4_CONFIG: DetectorConfig = {
+  minRepIntervalMs: 400,
+  floorDistance: 0.178,
+  fullRatio: 0.9,
+  goodRatio: 0.7,
+  minCountRatio: 0.4,
+  topZoneRatio: 0.25,
+  smoothingWindow: 3,
+  minGapMs: 200,
+  maxGapMs: 2500,
 };
 
 export function distanceForRatio(top: number, ratio: number, floorDistance: number = DEFAULT_CONFIG.floorDistance): number {

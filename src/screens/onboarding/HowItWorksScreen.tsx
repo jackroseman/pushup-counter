@@ -1,15 +1,14 @@
 import React from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
-import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
+import { Image, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button, Card, Icon, type IconName, Text, space, radius } from '../../ui';
 import { color, gutter } from '../../ui/tokens';
 import { OnboardingBar } from './OnboardingBar';
 
 const STEPS: { icon: IconName; title: string; detail: string }[] = [
-  { icon: 'phone', title: 'Put your phone on the floor', detail: 'Screen up, under your chest.' },
-  { icon: 'face', title: 'Get into position', detail: 'Look down at the phone. It counts each rep you do.' },
-  { icon: 'speaker', title: 'Listen for the count', detail: 'Reps are counted out loud, so you never need to look.' },
+  { icon: 'phone', title: 'Prop your phone up', detail: 'About 3 to 4 feet away, facing you or at an angle.' },
+  { icon: 'face', title: 'Get into position', detail: 'Keep your shoulders and arms in view.' },
+  { icon: 'speaker', title: 'Listen for each rep', detail: 'A sound plays when a rep counts, so you never need to look.' },
 ];
 
 export function HowItWorksScreen({
@@ -53,13 +52,7 @@ export function HowItWorksScreen({
           </View>
         ))}
         <Card padding={0} style={styles.art}>
-          <Svg width={300} height={130} viewBox="0 0 300 130" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Line x1={10} y1={120} x2={290} y2={120} stroke={color.tertiary} strokeWidth={1.5} />
-            <Rect x={128} y={113} width={44} height={7} rx={2} fill={color.label} />
-            <Path d="M60 98 L150 82 L250 96" stroke={color.label} strokeWidth={3} fill="none" strokeLinecap="round" />
-            <Circle cx={150} cy={70} r={11} stroke={color.label} strokeWidth={3} fill="none" />
-            <Path d="M95 92 L92 120 M215 92 L222 120" stroke={color.label} strokeWidth={3} strokeLinecap="round" />
-          </Svg>
+          <Image source={require('../../../assets/setup-illustration.jpg')} style={styles.artImage} resizeMode="cover" accessibilityIgnoresInvertColors />
         </Card>
       </ScrollView>
       <View style={[styles.pad, styles.footer]}>
@@ -79,6 +72,7 @@ const styles = StyleSheet.create({
   tile: { width: 52, height: 52, borderRadius: radius.list, backgroundColor: color.elevated, alignItems: 'center', justifyContent: 'center' },
   grow: { flex: 1, minWidth: 0 },
   gap: { marginTop: space.hair },
-  art: { marginTop: space[30], height: 150, alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' },
+  art: { marginTop: space[30], height: 150, overflow: 'hidden' },
+  artImage: { width: '100%', height: '100%' },
   footer: { paddingTop: space.xs, paddingBottom: space.tight },
 });

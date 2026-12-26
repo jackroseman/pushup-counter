@@ -8,7 +8,7 @@ import { TodayScreen } from '../../screens/TodayScreen';
 import { useBackend } from '../../backend/BackendProvider';
 import { useIdentity, isReadyProfile } from '../../backend/IdentityProvider';
 import { fetchMyLeague, loadLeagueCache, saveLeagueCache, type LeagueBoard } from '../../backend/leagueClient';
-import { faceTrackingSupported } from '../../sensors';
+import { poseTrackingSupported } from '../../sensors';
 import { deviceTimeZone } from '../../backend/profile';
 import { supabase } from '../../backend/supabase';
 import { api } from '../../battles/api';
@@ -137,7 +137,7 @@ export function TodayRoute({ navigation }: TabProps<'Today'>) {
         date={formatTodaySubtitle(now, zone)}
         banner={banner}
         note={doc.newestSetAway ? TRAVEL_NOTE : null}
-        depth={faceTrackingSupported()}
+        depth={poseTrackingSupported()}
         onStart={() => navigation.navigate('Session')}
         onGoal={() => navigation.navigate('GoalSetup')}
         onLeague={() => navigation.navigate('Compete', { segment: 'league' })}

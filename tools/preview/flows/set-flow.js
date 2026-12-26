@@ -1,18 +1,17 @@
-// The core loop: Today -> Start a set -> lay the phone flat -> 3-2-1 -> 7 push-ups -> End set ->
+// The core loop: Today -> Start a set -> prop the phone -> framing -> 3-2-1 -> 7 push-ups -> End set ->
 // summary -> back to Today. Fails if the app does not count exactly 7 reps.
 module.exports = {
   order: 2,
-  description: 'Start a set, lay flat, countdown, 7 simulated reps (checked), summary, back to Today',
+  description: 'Start a set, prop the phone, countdown, 7 simulated reps (checked), summary, back to Today',
   options: { user: 'regular' },
   run: async ({ shot, tap, waitFor, pause, sim, doReps }) => {
     await pause(1500); // Today: ring fills, count settles
     await shot('today');
-    await sim.lean(); // a few degrees off flat: the level step waits
     await tap(/^(Start a set|Start another set)$/, { wait: 1800 });
-    await shot('lay-flat');
-    await sim.flat(); // level locks, then the 3-2-1 starts
-    await pause(1200);
-    await shot('level-locked');
+    await shot('prop-phone');
+    await waitFor(/Get into the top position/, 15000);
+    await pause(800);
+    await shot('framing');
     await waitFor(/Ready/, 30000);
     await pause(1200);
     await shot('countdown');

@@ -81,12 +81,16 @@ function why(v: RepVerdict): Why {
     case 'rep_too_short':
       return 'too quick';
     case 'bottom_above_top':
+    case 'head_bob':
       return "didn't go down";
     case 'after_set_end':
       return 'after the set ended';
     case 'inferred_without_gap':
     case 'not_in_trace':
+    case 'missing_pose_at_bottom':
       return "couldn't be checked";
+    case 'elbows_disagree':
+      return 'not deep enough';
     case null:
       return v.quality === 'shallow' ? 'not deep enough' : "couldn't be checked";
   }

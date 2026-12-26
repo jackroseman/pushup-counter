@@ -35,7 +35,12 @@ function linePath(points: DistanceSample[], x: (t: number) => number, y: (d: num
   return p;
 }
 
-export function repBottoms(samples: DistanceSample[], reps: RepMarker[], lookbackMs = 2500): { rep: RepMarker; t: number; d: number }[] {
+export function repBottoms(
+  samples: DistanceSample[],
+  reps: RepMarker[],
+  lookbackMs = 2500,
+  dropScale = false,
+): { rep: RepMarker; t: number; d: number }[] {
   const out: { rep: RepMarker; t: number; d: number }[] = [];
   let prev = -Infinity;
   for (const rep of reps) {
@@ -43,7 +48,8 @@ export function repBottoms(samples: DistanceSample[], reps: RepMarker[], lookbac
     let best: DistanceSample | null = null;
     for (const s of samples) {
       if (s.t < from || s.t > rep.t || s.d === null) continue;
-      if (!best || s.d < (best.d as number)) best = s;
+      if (!best) best = s;
+      else if (dropScale ? s.d > (best.d as number) : s.d < (best.d as number)) best = s;
     }
     if (best) out.push({ rep, t: best.t, d: best.d as number });
     prev = rep.t;
@@ -82,12 +88,14 @@ export function DistanceChart({
   let y: (d: number) => number;
   let lines: { label: string; y: number; stroke: string; text: string; bold?: boolean }[] = [];
   if (top !== null) {
-    const full = distanceForRatio(top, DEFAULT_CONFIG.fullRatio);
-    const good = distanceForRatio(top, DEFAULT_CONFIG.goodRatio);
-    const k = (fullY - topY) / Math.max(1e-6, top - full);
-    y = (d: number) => Math.max(2, Math.min(height - 2, topY + (top - d) * k));
+    const dropScale = top === 0;
+    const full = dropScale ? DEFAULT_CONFIG.fullRatio : distanceForRatio(top, DEFAULT_CONFIG.fullRatio);
+    const good = dropScale ? DEFAULT_CONFIG.goodRatio : distanceForRatio(top, DEFAULT_CONFIG.goodRatio);
+    const origin = dropScale ? 0 : top;
+    const k = (fullY - topY) / Math.max(1e-6, dropScale ? full : top - full);
+    y = (d: number) => Math.max(2, Math.min(height - 2, topY + (dropScale ? d - origin : origin - d) * k));
     lines = [
-      { label: 'Top', y: y(top), stroke: color.fill.ringTrack, text: color.fill.chartLabel },
+      { label: 'Top', y: y(origin), stroke: color.fill.ringTrack, text: color.fill.chartLabel },
       { label: 'Good', y: y(good), stroke: color.separator, text: color.fill.chartLabel },
       { label: 'Full', y: fullY, stroke: color.fill.signalLine, text: color.signal, bold: true },
     ];
@@ -99,7 +107,7 @@ export function DistanceChart({
   }
   const span = Math.max(1, tEnd - tStart);
   const x = (t: number) => ((t - tStart) / span) * plotW;
-  const dots = repBottoms(samples, reps).filter((b) => b.t >= tStart && b.t <= tEnd);
+  const dots = repBottoms(samples, reps, 2500, top === 0).filter((b) => b.t >= tStart && b.t <= tEnd);
   let last: DistanceSample | null = null;
   for (let i = samples.length - 1; i >= 0; i--) {
     if (samples[i].d !== null) {

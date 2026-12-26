@@ -139,7 +139,7 @@ ${inviter ? `<p class="handle">@${esc(inviter.username)}</p>` : ''}`;
 <p class="lead">${description}</p>
 ${installSteps(cfg, who, code)}
 ${fallbackCard(inviter)}
-<p class="note">Needs an iPhone with Face ID and iOS 26 or later.</p>
+<p class="note">Needs an iPhone with a camera and iOS 26 or later.</p>
 ${inviter ? copyScript : ''}`;
   return { status: 200, html: page({ title, description, url, body, origin }) };
 }
@@ -182,7 +182,7 @@ function mailTo(cfg = config) {
 function legalPage({ title, description, path, inner, cfg = config }) {
   const body = `<a class="brand" href="/">${ICON(32)}Rep Royale</a>
 <h1>${esc(title)}</h1>
-<p class="updated">Last updated December 3, 2026</p>
+<p class="updated">Last updated December 24, 2026</p>
 ${inner}
 ${siteLinks(cfg)}`;
   return page({
@@ -210,8 +210,8 @@ function renderPrivacy(cfg = config) {
 <p>When you are signed in, your sets are backed up so you can keep your history and compete with friends. A backed-up set includes when it started and ended, your time zone, how many reps you did, timing for each rep, why the set ended, and the app version. If you set a daily goal, we store that goal and your streak. If you join a challenge, we store your participation and results.</p>
 
 <h3>How the phone counts reps</h3>
-<p>During a set, Rep Royale uses the front camera and Face ID hardware to follow the distance between your face and the phone. Counting happens on the phone. We do not upload photos or video of you.</p>
-<p>We do upload measurements from that face tracker with each backed-up set: the distance from your face to the phone at points during the set, whether your face was lost at the bottom of a rep, a downsampled distance trace, and a calibrated top distance. This is used to score the set and to keep a backup. We do not use it for advertising, marketing, or data mining.</p>
+<p>During a set, Rep Royale uses the front camera to follow your head, shoulders, elbows, and wrists. Counting happens on the phone. We do not upload photos or video of you.</p>
+<p>We do upload measurements from that pose tracker with each backed-up set: the shoulder-to-wrist drop at points during the set, whether those joints were lost at the bottom of a rep, elbow and head checks, a downsampled drop trace, and a calibrated top span. This is used to score the set and to keep a backup. We do not use it for advertising, marketing, or data mining.</p>
 
 <h3>Friends</h3>
 <p>If you add friends or send invite links, we store those friendships and links. Friends can see your username, display name, and the workout and challenge information the app shows them.</p>
@@ -227,7 +227,7 @@ function renderPrivacy(cfg = config) {
 
 <h2>What we do not collect</h2>
 <ul>
-<li>Photos or video of your face. Those never leave the phone.</li>
+<li>Photos or video of you. Those never leave the phone.</li>
 <li>Your email address, phone number, or mailing address.</li>
 <li>Your precise or approximate location. Time zone is not a map location.</li>
 <li>Your iPhone contacts. You add friends with a username or an invite link.</li>
@@ -284,7 +284,7 @@ function renderPrivacy(cfg = config) {
 
 function renderSupport(cfg = config) {
   const email = esc(cfg.CONTACT_EMAIL);
-  const inner = `<p class="lede">Rep Royale is an iPhone app that counts your push-ups with the front camera and lets you challenge friends. It needs an iPhone with Face ID and iOS 26 or later.</p>
+  const inner = `<p class="lede">Rep Royale is an iPhone app that counts your push-ups with the front camera and lets you challenge friends. It needs an iPhone with a camera and iOS 26 or later.</p>
 
 <h2>Contact</h2>
 <p>Email <a href="${mailTo(cfg)}">${email}</a>. This is the public address for support and privacy questions.</p>
@@ -297,7 +297,7 @@ function renderSupport(cfg = config) {
 <h3>How do I get the app?</h3>
 <p>Rep Royale is on TestFlight today and is being prepared for the App Store. The <a href="/">home page</a> has the current download steps.</p>
 <h3>How does the counter work?</h3>
-<p>During a set, the front camera follows the distance between your face and the phone. Photos and video stay on the phone. See the <a href="${esc(cfg.PRIVACY_PATH)}">privacy policy</a> for what is backed up.</p>
+<p>During a set, the front camera follows your head, shoulders, and arms. Photos and video stay on the phone. See the <a href="${esc(cfg.PRIVACY_PATH)}">privacy policy</a> for what is backed up.</p>
 <h3>How do I add friends?</h3>
 <p>Share your invite link, or look someone up by username in the app.</p>
 <h3>How do I report or block someone?</h3>

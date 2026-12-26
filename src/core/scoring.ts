@@ -7,6 +7,12 @@ export function depthRatio(top: number, bottom: number, floorDistance: number): 
   return Math.max(0, Math.min(1, r));
 }
 
+/** Pose drop: (top span − current span) / top span. */
+export function poseDropRatio(topSpan: number, currentSpan: number): number {
+  if (!(topSpan > 0) || !Number.isFinite(currentSpan)) return 0;
+  return Math.max(0, Math.min(1, (topSpan - currentSpan) / topSpan));
+}
+
 export function qualityForRatio(ratio: number, config: Pick<DetectorConfig, 'fullRatio' | 'goodRatio'>): RepQuality {
   if (ratio >= config.fullRatio) return 'full';
   if (ratio >= config.goodRatio) return 'good';

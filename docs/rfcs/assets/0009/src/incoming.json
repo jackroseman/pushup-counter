@@ -1,0 +1,23 @@
+[
+  {
+    "user_id": "00a20e5e-e848-4ceb-a89c-17f60a432f8d",
+    "username": "mellyt",
+    "display_name": "Melissa Trout",
+    "relation": "incoming",
+    "since": "2026-12-01T11:12:00+00:00"
+  },
+  {
+    "user_id": "d66c8a3a-bcd8-496e-b793-91f0528c4882",
+    "username": "megs",
+    "display_name": "Meghan Roseman",
+    "relation": "incoming",
+    "since": "2026-11-30T22:40:00+00:00"
+  },
+  {
+    "user_id": "050dda5a-c080-4d6d-9221-06fa0227b5c0",
+    "username": "samepstein_cousin",
+    "display_name": "Sam Epstein",
+    "relation": "incoming",
+    "since": "2026-11-29T20:05:00+00:00"
+  }
+]

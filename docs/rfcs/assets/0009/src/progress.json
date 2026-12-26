@@ -1,0 +1,308 @@
+{
+  "rest": false,
+  "sets": [
+    {
+      "timeZone": "America/New_York",
+      "startedAt": 1795626000000,
+      "receivedAt": 1795626060000,
+      "clientSetId": "set-2026-11-25",
+      "countedReps": 184
+    },
+    {
+      "timeZone": "America/New_York",
+      "startedAt": 1795712400000,
+      "receivedAt": 1795712460000,
+      "clientSetId": "set-2026-11-26",
+      "countedReps": 20
+    },
+    {
+      "timeZone": "America/New_York",
+      "startedAt": 1795798800000,
+      "receivedAt": 1795798860000,
+      "clientSetId": "set-2026-11-27",
+      "countedReps": 102
+    },
+    {
+      "timeZone": "America/New_York",
+      "startedAt": 1795885200000,
+      "receivedAt": 1795885260000,
+      "clientSetId": "set-2026-11-28",
+      "countedReps": 83
+    },
+    {
+      "timeZone": "America/New_York",
+      "startedAt": 1795971600000,
+      "receivedAt": 1795971660000,
+      "clientSetId": "set-2026-11-29",
+      "countedReps": 80
+    },
+    {
+      "timeZone": "America/New_York",
+      "startedAt": 1796058000000,
+      "receivedAt": 1796058060000,
+      "clientSetId": "set-2026-11-30",
+      "countedReps": 42
+    }
+  ],
+  "delta": 0,
+  "today": "2026-12-01",
+  "usual": 0,
+  "badges": [
+    {
+      "earnedOn": null,
+      "milestone": 1000,
+      "remaining": 451
+    },
+    {
+      "earnedOn": null,
+      "milestone": 10000,
+      "remaining": 9451
+    },
+    {
+      "earnedOn": null,
+      "milestone": 100000,
+      "remaining": 99451
+    }
+  ],
+  "charts": {
+    "day": [
+      {
+        "date": "2026-11-18",
+        "reps": 0,
+        "target": 50
+      },
+      {
+        "date": "2026-11-19",
+        "reps": 0,
+        "target": 50
+      },
+      {
+        "date": "2026-11-20",
+        "reps": 0,
+        "target": 50
+      },
+      {
+        "date": "2026-11-21",
+        "reps": 0,
+        "target": 50
+      },
+      {
+        "date": "2026-11-22",
+        "reps": 0,
+        "target": 50
+      },
+      {
+        "date": "2026-11-23",
+        "reps": 0,
+        "target": 50
+      },
+      {
+        "date": "2026-11-24",
+        "reps": 0,
+        "target": 50
+      },
+      {
+        "date": "2026-11-25",
+        "reps": 184,
+        "target": 50
+      },
+      {
+        "date": "2026-11-26",
+        "reps": 20,
+        "target": 50
+      },
+      {
+        "date": "2026-11-27",
+        "reps": 102,
+        "target": 50
+      },
+      {
+        "date": "2026-11-28",
+        "reps": 83,
+        "target": 50
+      },
+      {
+        "date": "2026-11-29",
+        "reps": 80,
+        "target": 50
+      },
+      {
+        "date": "2026-11-30",
+        "reps": 42,
+        "target": 50
+      },
+      {
+        "date": "2026-12-01",
+        "reps": 0,
+        "target": 50
+      }
+    ],
+    "week": [
+      {
+        "reps": 0,
+        "start": "2026-09-14"
+      },
+      {
+        "reps": 0,
+        "start": "2026-09-21"
+      },
+      {
+        "reps": 0,
+        "start": "2026-09-28"
+      },
+      {
+        "reps": 0,
+        "start": "2026-10-05"
+      },
+      {
+        "reps": 0,
+        "start": "2026-10-12"
+      },
+      {
+        "reps": 0,
+        "start": "2026-10-19"
+      },
+      {
+        "reps": 5,
+        "start": "2026-10-26"
+      },
+      {
+        "reps": 33,
+        "start": "2026-11-02"
+      },
+      {
+        "reps": 0,
+        "start": "2026-11-09"
+      },
+      {
+        "reps": 0,
+        "start": "2026-11-16"
+      },
+      {
+        "reps": 469,
+        "start": "2026-11-23"
+      },
+      {
+        "reps": 42,
+        "start": "2026-11-30"
+      }
+    ],
+    "month": [
+      {
+        "reps": 0,
+        "start": "2026-01-01"
+      },
+      {
+        "reps": 0,
+        "start": "2026-02-01"
+      },
+      {
+        "reps": 0,
+        "start": "2026-03-01"
+      },
+      {
+        "reps": 0,
+        "start": "2026-04-01"
+      },
+      {
+        "reps": 0,
+        "start": "2026-05-01"
+      },
+      {
+        "reps": 0,
+        "start": "2026-06-01"
+      },
+      {
+        "reps": 0,
+        "start": "2026-07-01"
+      },
+      {
+        "reps": 0,
+        "start": "2026-08-01"
+      },
+      {
+        "reps": 0,
+        "start": "2026-09-01"
+      },
+      {
+        "reps": 5,
+        "start": "2026-10-01"
+      },
+      {
+        "reps": 544,
+        "start": "2026-11-01"
+      },
+      {
+        "reps": 0,
+        "start": "2026-12-01"
+      }
+    ],
+    "lifetime": [
+      {
+        "total": 5,
+        "weekStart": "2026-10-26"
+      },
+      {
+        "total": 38,
+        "weekStart": "2026-11-02"
+      },
+      {
+        "total": 38,
+        "weekStart": "2026-11-09"
+      },
+      {
+        "total": 38,
+        "weekStart": "2026-11-16"
+      },
+      {
+        "total": 507,
+        "weekStart": "2026-11-23"
+      },
+      {
+        "total": 549,
+        "weekStart": "2026-11-30"
+      }
+    ]
+  },
+  "target": 50,
+  "goalMet": false,
+  "program": {
+    "name": "Custom goal",
+    "detail": "50 a day",
+    "status": "in_progress"
+  },
+  "records": {
+    "bestDay": {
+      "date": "2026-11-25",
+      "reps": 184
+    },
+    "bestSet": {
+      "date": "2026-11-25",
+      "reps": 50
+    },
+    "bestWeek": {
+      "date": "2026-11-23",
+      "reps": 469
+    },
+    "bestMonth": {
+      "date": "2026-11-01",
+      "reps": 544
+    }
+  },
+  "timeZone": "America/New_York",
+  "todayReps": 0,
+  "enrollments": [
+    {
+      "id": "741bbfa1-62e6-44f3-b10f-d824a684d806",
+      "endedOn": null,
+      "createdAt": "2026-11-07T20:30:50.116953+00:00",
+      "programId": null,
+      "startedOn": "2026-11-07",
+      "customDailyReps": 50,
+      "recordedTimeZone": "America/New_York"
+    }
+  ],
+  "lifetimeReps": 549,
+  "currentStreak": 0,
+  "longestStreak": 3
+}

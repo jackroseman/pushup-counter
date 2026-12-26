@@ -42,20 +42,27 @@ describe('RepDetector - pose counting', () => {
     const det = new RepDetector({}, cal);
     const reps = feed(det, [...hold(0, 5, 0), ...pushup(0.75, 5 * DT, { elbowFlex: 50 })]);
     expect(reps).toHaveLength(1);
-    expect(reps[0].quality).toBe('good');
+    expect(reps[0].quality).toBe('full');
   });
 
   it('does not count a shallow dip under the count line', () => {
     const det = new RepDetector({}, cal);
-    const reps = feed(det, [...hold(0, 5, 0), ...pushup(0.3, 5 * DT)]);
+    const reps = feed(det, [...hold(0, 5, 0), ...pushup(0.15, 5 * DT)]);
     expect(reps).toHaveLength(0);
   });
 
   it('grades a dip between the count line and Good as Shallow', () => {
     const det = new RepDetector({}, cal);
-    const reps = feed(det, [...hold(0, 5, 0), ...pushup(0.5, 5 * DT)]);
+    const reps = feed(det, [...hold(0, 5, 0), ...pushup(0.26, 5 * DT)]);
     expect(reps).toHaveLength(1);
     expect(reps[0].quality).toBe('shallow');
+  });
+
+  it('grades a real full push-up drop of about 35% as Good', () => {
+    const det = new RepDetector({}, cal);
+    const reps = feed(det, [...hold(0, 5, 0), ...pushup(0.35, 5 * DT)]);
+    expect(reps).toHaveLength(1);
+    expect(reps[0].quality).toBe('good');
   });
 
   it('does not count a head bob with no shoulder drop', () => {
@@ -131,7 +138,7 @@ describe('RepDetector - pose counting', () => {
     let t = 0;
     feed(det, hold(0, 5, t));
     t = 5 * DT;
-    feed(det, ramp(0, 0.3, 8, t));
+    feed(det, ramp(0, 0.15, 8, t));
     t += 8 * DT;
     const lostFor = Math.ceil(2600 / DT);
     expect(feed(det, Array.from({ length: lostFor }, (_, i) => poseAt(t + i * DT, { drop: 0.9, wrists: false })))).toHaveLength(0);

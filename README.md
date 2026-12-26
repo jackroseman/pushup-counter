@@ -339,11 +339,11 @@ modules/pushup-sensors (Swift)          src/core (pure TypeScript, unit-tested)
   * The shoulder-to-wrist span is smoothed with a 3-sample median.
     `ratio = (top − current) / top`, where `top` is the calibrated span at the top of
     the push-up (RFC 0021).
-  * **top**: ratio ≤ 0.25. **down**: you leave the top zone (that moment is the rep
-    start). **bottom reached**: ratio ≥ 0.40. **counted**: you return to the top zone.
-    A dip that never reaches 0.40 is discarded. Reps closer than 400 ms apart are
+  * **top**: ratio ≤ 0.12. **down**: you leave the top zone (that moment is the rep
+    start). **bottom reached**: ratio ≥ 0.22. **counted**: you return to the top zone.
+    A dip that never reaches 0.22 is discarded. Reps closer than 400 ms apart are
     ignored.
-  * Scoring by the deepest tracked ratio: ≥ 0.90 **Full**, ≥ 0.70 **Good**, otherwise
+  * Scoring by the deepest tracked ratio: ≥ 0.45 **Full**, ≥ 0.30 **Good**, otherwise
     **Too shallow**. Counting uses the shoulder-to-wrist drop only.
   * Tracking gaps. If the wrists or shoulders leave the frame after a steady descent,
     a short gap can still count as **Good** when the drop was already underway. The

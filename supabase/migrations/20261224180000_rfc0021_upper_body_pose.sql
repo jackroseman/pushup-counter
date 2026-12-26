@@ -19,7 +19,7 @@ insert into public.detector_configs (
     algorithm_version, floor_distance_m, full_ratio, good_ratio, min_count_ratio,
     top_zone_ratio, min_rep_interval_ms, smoothing_window,
     min_elbow_flex_deg, head_bob_drop, joint_confidence)
-values (6, 0, 0.9, 0.7, 0.4, 0.25, 400, 3, null, null, 0.3)
+values (6, 0, 0.45, 0.30, 0.22, 0.12, 400, 3, null, null, 0.3)
 on conflict on constraint detector_configs_settings_key do nothing;
 
 -- Match published rows, including the pose fields on versions 5 and 6. Older apps omit those

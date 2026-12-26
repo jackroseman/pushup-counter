@@ -307,7 +307,7 @@ function judgePoseSet(set: StoredSet): RepVerdict[] {
       !points.some(([t, d]) => d === null && t >= (rep.startedMs ?? 0) && t <= rep.completedMs)
     )
       reason = 'inferred_without_gap';
-    else if (rep.poseLostAtBottom && !rep.depthInferred && (ratio === null || ratio < (cfg?.minCountRatio ?? 0.4)))
+    else if (rep.poseLostAtBottom && !rep.depthInferred && (ratio === null || ratio < (cfg?.minCountRatio ?? DEFAULT_CONFIG.minCountRatio)))
       reason = 'missing_pose_at_bottom';
     else if (
       set.challenge &&

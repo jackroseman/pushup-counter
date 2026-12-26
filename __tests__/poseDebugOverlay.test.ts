@@ -48,6 +48,6 @@ describe('pose debug readout', () => {
         state: 'down',
         joints: '4/4',
       }),
-    ).toEqual(['Drop 48%', 'Span 0.14 / 0.27', 'down · 4/4', 'Good ≥70% · Full ≥90%']);
+    ).toEqual(['Drop 48%', 'Span 0.14 / 0.27', 'down · 4/4', 'Good ≥30% · Full ≥45%']);
   });
 });

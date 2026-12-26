@@ -157,7 +157,7 @@
       "expected": [
         {
           "index": 1,
-          "quality": "good",
+          "quality": "full",
           "reason": null,
           "counts": true
         }
@@ -180,7 +180,7 @@
             "topDistance": null,
             "faceLostAtBottom": false,
             "depthInferred": false,
-            "quality": "good",
+            "quality": "full",
             "bottomDepthRatio": 0.7500000000000001,
             "minElbowAngle": 47.48192289514233,
             "headBob": false,
@@ -266,7 +266,7 @@
             "faceLostAtBottom": false,
             "depthInferred": false,
             "quality": "shallow",
-            "bottomDepthRatio": 0.5,
+            "bottomDepthRatio": 0.26,
             "minElbowAngle": 95.1469436049046,
             "headBob": false,
             "poseLostAtBottom": false
@@ -283,39 +283,39 @@
           ],
           [
             200,
-            0.04166666666666665
+            0.021666666666666658
           ],
           [
             300,
-            0.1666666666666666
+            0.08666666666666663
           ],
           [
             400,
-            0.2916666666666666
+            0.15166666666666663
           ],
           [
             500,
-            0.4166666666666667
+            0.21666666666666667
           ],
           [
             600,
-            0.5
+            0.26
           ],
           [
             700,
-            0.45833333333333337
+            0.23833333333333334
           ],
           [
             800,
-            0.33333333333333354
+            0.17333333333333334
           ],
           [
             900,
-            0.20833333333333326
+            0.10833333333333328
           ],
           [
             1000,
-            0.0833333333333333
+            0.043333333333333316
           ]
         ],
         "traceResolutionMs": 100
@@ -381,7 +381,7 @@
       "expected": [
         {
           "index": 1,
-          "quality": "good",
+          "quality": "full",
           "reason": null,
           "counts": true
         }

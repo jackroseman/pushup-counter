@@ -11,7 +11,7 @@ import { SessionRecord } from '../storage/history';
 import { Settings } from '../storage/settings';
 import { PosePreviewView } from '../../modules/pushup-sensors';
 import { poseDebugOverlayEnabled, poseDebugReadoutLines } from '../session/poseDebugOverlay';
-import { Button, Card, Countdown, IconButton, PendingNamesRow, QualityPill, RollingNumber, Text, color, gutter, heroLineHeight, heroTrim, type, hit, space, radius } from '../ui';
+import { Button, Card, Countdown, IconButton, PendingNamesRow, QualityPill, RollingNumber, Text, color, gutter, hero, heroLineHeight, heroTrim, type, hit, space, radius } from '../ui';
 
 function SetBar({
   title,
@@ -186,19 +186,19 @@ export function SessionScreen({
                   <Countdown value={n} progress={countdownProgress(n, COUNTDOWN_SECONDS)} total={COUNTDOWN_SECONDS} />
                 </View>
               </>
-            ) : counting ? (
-              <View style={styles.debugReadout} pointerEvents="none">
-                {debugLines.map((line) => (
-                  <Text key={line} variant="caption" weight="600" style={styles.debugLine}>
-                    {line}
-                  </Text>
-                ))}
-              </View>
-            ) : (
+            ) : counting ? null : (
               <FaceCenteringOverlay guide={state.guide} />
             )}
           </View>
-          {counting ? null : locked ? (
+          {counting ? (
+            <View style={styles.debugReadout} pointerEvents="none">
+              {debugLines.map((line) => (
+                <Text key={line} variant="caption" weight="600" style={styles.debugLine}>
+                  {line}
+                </Text>
+              ))}
+            </View>
+          ) : locked ? (
             <View style={styles.readyWrap}>
               <Text variant="title2" align="center" style={styles.readyTitle}>
                 Ready
@@ -228,9 +228,9 @@ export function SessionScreen({
               <View accessible accessibilityLabel={`${state.count} reps`} accessibilityLiveRegion="polite">
                 <RollingNumber
                   value={state.count}
-                  distance={Math.round(type.counter.fontSize * 0.13)}
+                  distance={Math.round(space[90] * 0.13)}
                   render={(n) => (
-                    <Text style={styles.count} allowFontScaling={false}>
+                    <Text style={styles.debugCount} allowFontScaling={false}>
                       {n}
                     </Text>
                   )}
@@ -396,19 +396,22 @@ const styles = StyleSheet.create({
   muted: { opacity: 0.4 },
   idleTitle: { marginBottom: space.md },
   idleHint: { marginTop: space.sm, maxWidth: 300 },
-  debugCameraWrap: { paddingTop: space.sm },
-  debugCard: { height: 168 },
+  debugCameraWrap: { paddingTop: space.sm, alignItems: 'center' },
+  debugCard: { height: space.block * 5, aspectRatio: 3 / 4, alignSelf: 'center' },
   debugReadout: {
-    position: 'absolute',
-    left: space.sm,
-    right: space.sm,
-    bottom: space.sm,
+    marginTop: space.xs,
+    alignSelf: 'stretch',
     paddingHorizontal: space.sm,
     paddingVertical: space.xs,
     borderRadius: radius.card,
-    backgroundColor: color.fill.scrim,
+    backgroundColor: color.surface,
     gap: space.xxs,
   },
   debugLine: { color: color.label },
+  debugCount: {
+    ...hero(space[90]),
+    color: color.label,
+    marginVertical: -heroTrim(space[90]),
+  },
   debugCountWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });

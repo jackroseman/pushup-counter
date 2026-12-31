@@ -1,0 +1,96 @@
+diff --git a/src/screens/compete/FriendsScreen.tsx b/src/screens/compete/FriendsScreen.tsx
+index 1724bc7..5799f2b 100644
+--- a/src/screens/compete/FriendsScreen.tsx
++++ b/src/screens/compete/FriendsScreen.tsx
+@@ -4,7 +4,6 @@ import { useFocusEffect } from '@react-navigation/native';
+ import AsyncStorage from '@react-native-async-storage/async-storage';
+ 
+ import { fetchMyLeague } from '../../backend/leagueClient';
+-import { normalizeUsername } from '../../backend/profile';
+ import { supabase } from '../../backend/supabase';
+ import { api } from '../../battles/api';
+ import { friendRowSubtitle } from '../../battles/friendsView';
+@@ -22,7 +21,8 @@ export const FriendsScreen = forwardRef<FriendsScreenHandle, { onOpenFriend: (f:
+     const [rows, setRows] = useState<Friend[] | null>(null);
+     const [weekReps, setWeekReps] = useState<Map<string, number> | null>(null);
+     const [query, setQuery] = useState('');
+-    const [results, setResults] = useState<Friend[] | null>(null);
++    const [results, setResults] = useState<Friend[] | 'loading' | 'error' | null>(null);
++    const [retry, setRetry] = useState(0);
+     const [error, setError] = useState<string | null>(null);
+     const [info, setInfo] = useState<string | null>(null);
+     const searchSeq = useRef(0);
+@@ -52,18 +52,19 @@ export const FriendsScreen = forwardRef<FriendsScreenHandle, { onOpenFriend: (f:
+     );
+ 
+     useEffect(() => {
+-      const q = normalizeUsername(query).replace(/^@/, '');
++      const q = query.trim();
+       if (!supabase || q.length < 2) {
+         setResults(null);
+         return undefined;
+       }
+       const seq = ++searchSeq.current;
++      setResults('loading');
+       const t = setTimeout(async () => {
+         const r = await api.searchUsers(supabase!, q);
+-        if (seq === searchSeq.current) setResults(r.ok ? r.data : []);
++        if (seq === searchSeq.current) setResults(r.ok ? r.data : 'error');
+       }, 300);
+       return () => clearTimeout(t);
+-    }, [query, rows]);
++    }, [query, rows, retry]);
+ 
+     const act = async (fn: () => Promise<{ ok: boolean; message?: string }>, done?: string) => {
+       setError(null);
+@@ -108,21 +109,30 @@ export const FriendsScreen = forwardRef<FriendsScreenHandle, { onOpenFriend: (f:
+           <TextInput
+             ref={input}
+             style={styles.searchInput}
+-            placeholder={empty ? 'Search by username' : 'Search'}
++            placeholder="Search by name or username"
+             placeholderTextColor={color.tertiary}
+             autoCapitalize="none"
+             autoCorrect={false}
+             value={query}
+             onChangeText={setQuery}
+             returnKeyType="search"
+-            accessibilityLabel="Search by username"
++            accessibilityLabel="Search by name or username"
+             maxFontSizeMultiplier={MAX_FONT_SIZE_MULTIPLIER}
+           />
+         </View>
+ 
+-        {results ? (
++        {results === 'loading' ? <ActivityIndicator style={styles.searching} color={color.secondary} /> : null}
++        {results === 'error' ? (
++          <ListGroup style={styles.results}>
++            <ListRow title="Couldn't search. Try again." onPress={() => setRetry((n) => n + 1)} />
++          </ListGroup>
++        ) : null}
++        {Array.isArray(results) ? (
+           <ListGroup style={styles.results}>
+             {results.length === 0 ? <ListRow title="No one found" /> : null}
++            {results.length === 0 ? (
++              <ListRow title="Invite with a link" leading={<Icon name="share" size={18} color={color.label} />} chevron onPress={onInvite} />
++            ) : null}
+             {results.map((f) => (
+               <ListRow
+                 key={f.userId}
+@@ -172,7 +182,7 @@ export const FriendsScreen = forwardRef<FriendsScreenHandle, { onOpenFriend: (f:
+           <EmptyState
+             icon="people"
+             title="No friends yet"
+-            message="Send a link to the people you work out with."
++            message="Search by name or username, or send a link to the people you work out with."
+             actionTitle="Invite with a link"
+             actionIcon="share"
+             onAction={onInvite}
+@@ -279,6 +289,7 @@ const styles = StyleSheet.create({
+   },
+   searchInput: { flex: 1, color: color.label, fontSize: type.body.fontSize, paddingVertical: space.xs },
+   results: { marginTop: space.sm },
++  searching: { marginTop: space.md },
+   note: { marginTop: space.xs, marginHorizontal: space.xxs },
+   loading: { marginTop: space.block },
+   invite: { marginTop: space.md },

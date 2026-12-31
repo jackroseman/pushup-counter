@@ -35,7 +35,6 @@ const board = (total: LeagueTotalRow[], weekEnd = '2026-11-29'): LeagueBoard => 
   weekEnd,
   timeZone: 'America/New_York',
   total,
-  improvement: [],
 });
 const LEAGUE = board([row('j', 'Jack', 212, 1), row(ME, 'Sunny', 168, 2), row('b', 'Brett', 131, 3), row('m', 'Mia', 96, 4)]);
 
